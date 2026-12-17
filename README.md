@@ -39,7 +39,7 @@ Copy `.dev.vars.example` to `.dev.vars` (never commit `.dev.vars`).
    ```
 3. Create the staging D1 database:
    ```bash
-   pnpm exec cf d1 create pycshop-staging
+   pnpm exec cf d1 create --name pycshop-staging --jurisdiction eu --read-replication-mode disabled
    ```
 4. Add repository secrets in GitHub (`Settings -> Secrets and variables -> Actions`):
    - `CLOUDFLARE_API_TOKEN` (scoped to Workers Scripts edit + D1 edit)
