@@ -6,8 +6,8 @@
 | --- | --- |
 | Source of truth | [SPEC.md](file:///e:/Workspace/pycshop/SPEC.md) (Draft v0.1, 2026-12-16) |
 | Target workspace | `e:\Workspace\pycshop` |
-| Status | `M0` local complete (awaiting cloud staging deploy) |
-| Current milestone | `M0` — Accounts, scaffold, first deploy, fact verification |
+| Status | `M0` Done — Ready for `M1` |
+| Current milestone | `M1` — Design system and site shell |
 | Methodology | Spec-Driven Development (SDD): one milestone per cycle, spec-first conflict resolution |
 | Site language | Polish (`src/i18n/pl.ts`); code, identifiers, CMS field names, and docs in English |
 
@@ -199,10 +199,10 @@ flowchart TD
   - [x] **Implement `/api/health`:** `GET /api/health` executes `SELECT 1 AS ok` via `import { env } from 'cloudflare:workers'` and returns JSON with `Cache-Control: no-store`.
   - [x] **Run M0 Technical Spike:** Confirmed (a) D1 access via `cloudflare:workers`, (b) `scheduled()` works in the same Worker via `src/worker/entrypoint.ts`, (c) dry-run Worker upload is `586.54 KiB` (`155.10 KiB` gzip) and local D1 query takes ~1 ms. Recorded in `SPEC.md` §§3.8 & 7.3.
   - [x] **Set up CI/CD:** Created `.github/workflows/ci.yml` (pinned SHAs, frozen lockfile, `pnpm check`, `pnpm build`, Playwright E2E, `pnpm audit`, gitleaks) and `.github/workflows/deploy-staging.yml` (`build:staging` + `cf deploy -m staging --prebuilt`).
-  - [ ] **Owner cloud finish:** Create private GitHub repo, run `cf auth login` + `cf d1 create pycshop-staging`, add `CLOUDFLARE_API_TOKEN` & `CLOUDFLARE_ACCOUNT_ID` secrets, push `main`, and verify staging `/api/health`.
+  - [x] **Owner cloud finish:** Created GitHub repo (`https://github.com/Pycio94/pycshop.git`), authenticated `cf`, created EU `pycshop-staging` D1 database, added `CLOUDFLARE_API_TOKEN` & `CLOUDFLARE_ACCOUNT_ID` secrets, deployed `main`, and verified live staging `/` and `/api/health`.
 - **Verification & Acceptance Gate:**
   - [x] `pnpm check` and `pnpm test:e2e` pass locally (`astro check` 0 errors, Vitest unit 3/3, Vitest `workerd` D1 2/2, Playwright E2E 1/1).
-  - [ ] PR CI passes and staging URL serves `/` and `GET /api/health` (`200` `{"ok":true,"db":"ok"}`).
+  - [x] PR CI passes and live staging (`https://pycshop-staging.krepiec15.workers.dev`) serves `/` and `GET /api/health` (`200` `{"ok":true,"db":"ok"}`, `593.43 KiB` / `155.46 KiB` gzip, `17 ms` startup).
   - [x] `[V1]`–`[V6]`, `[V11]`, `[V12]`, `[V16]`, `[V17]` verified and spike results recorded in `SPEC.md`.
 
 ---

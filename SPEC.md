@@ -1040,7 +1040,7 @@ Standard commands (defined in M0): `pnpm dev`, `pnpm check` (lint, typecheck, te
 
 | ID | Milestone | Depends on | Size | Status |
 | --- | --- | --- | --- | --- |
-| M0 | Accounts, scaffold, first deploy, fact verification | None | S | In progress (local complete; awaiting cloud staging deploy) |
+| M0 | Accounts, scaffold, first deploy, fact verification | None | S | Done |
 | M1 | Design system and site shell | M0 | M | Not started |
 | M2 | CMS and content pipeline | M0 | M | Not started |
 | M3 | Home page: hero, drop states, product stages | M1, M2 | L | Not started |
@@ -1069,8 +1069,8 @@ Size: S is under one working session, M is one to two, L is two to four. The def
 - *Owner tasks:* private GitHub repository; free Cloudflare account; Sanity account; decide brand name and buy the domain (Appendix B, question 1). A placeholder name is acceptable at this stage.
 - *Deliverables:* Astro (`7.5`) with strict TypeScript (`5.9`), Tailwind (`4.3` via `@tailwindcss/vite`), Preact (`11.3`); ESLint, Prettier, `astro check`; Vitest (`5.1` + `@cloudflare/vitest-plugin`) and Playwright (`1.66`) with one smoke test each; `cloudflare.config.ts` (`cf/config`); CI (lint, typecheck, tests, build, gitleaks); automatic deploy to staging; `AGENTS.md` and `.github/copilot-instructions.md` (section 6.7); README with commands; `.dev.vars.example`; an empty staging D1 database bound to the Worker.
 - *Verification:* Appendix A items V1–V6, V11, V12, V16, V17 verified against official docs/registries and recorded in this file.
-- *Spike (completed locally):* (a) D1 access confirmed via `import { env } from 'cloudflare:workers'`, (b) `scheduled()` handler confirmed in the same Worker via `entrypoint: './src/worker/entrypoint.ts'`, (c) dry-run Worker bundle is `586.54 KiB` (`155.10 KiB` gzip) vs 64 MiB limit; local `workerd` D1 query takes ~1 ms vs 10 ms Free CPU cap.
-- *Acceptance:* local `pnpm check` and `pnpm test:e2e` pass. Pending owner cloud setup: PR CI green, staging URL serves placeholder page, and staging `GET /api/health` returns ok after a real D1 query.
+- *Spike (completed):* (a) D1 access confirmed via `import { env } from 'cloudflare:workers'`, (b) `scheduled()` handler confirmed in the same Worker via `entrypoint: './src/worker/entrypoint.ts'`, (c) live staging Worker upload is `593.43 KiB` (`155.46 KiB` gzip) with `17 ms` startup vs 64 MiB limit; local `workerd` D1 query takes ~1 ms vs 10 ms Free CPU cap.
+- *Acceptance:* Passed (`2026-12-17`). Local `pnpm check` and `pnpm test:e2e` pass, PR CI is green, and live staging (`https://pycshop-staging.krepiec15.workers.dev`) serves the Polish placeholder at `/` and `200` `{"ok":true,"db":"ok"}` at `/api/health` against EU `pycshop-staging` D1.
 
 **M1. Design system and site shell**
 - *Deliverables:* tokens (color, type scale, spacing, radii, motion). Self-hosted variable fonts with Latin Extended-A and adjusted fallback metrics. Layout, header, footer, skip link, focus styles. `Reveal` utility and reduced-motion base. 404 and 500 pages. Non-production `/dev/components` gallery.
