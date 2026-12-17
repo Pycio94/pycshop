@@ -1,0 +1,564 @@
+# pycshop: Spec-Driven Development (SDD) Implementation Plan
+
+> Derived strictly from [SPEC.md](file:///e:/Workspace/pycshop/SPEC.md) (Draft v0.1). Every architectural decision (`D#`), invariant (`I#`), volatile fact (`[V#]`), file path, and acceptance gate traces back to `SPEC.md`.
+
+| Field | Value |
+| --- | --- |
+| Source of truth | [SPEC.md](file:///e:/Workspace/pycshop/SPEC.md) (Draft v0.1, 2026-12-16) |
+| Target workspace | `e:\Workspace\pycshop` |
+| Status | `M0` local complete (awaiting cloud staging deploy) |
+| Current milestone | `M0` — Accounts, scaffold, first deploy, fact verification |
+| Methodology | Spec-Driven Development (SDD): one milestone per cycle, spec-first conflict resolution |
+| Site language | Polish (`src/i18n/pl.ts`); code, identifiers, CMS field names, and docs in English |
+
+---
+
+## 1. SDD Governance & Workflow Loop
+
+Work proceeds **strictly one milestone at a time** (or one bounded step inside a milestone). Never improvise architecture, schema, API shapes, or motion effects in code without updating `SPEC.md` first.
+
+### Mandatory Milestone Execution Loop
+
+1. **Check prerequisites & `[V#]` tags:** Confirm upstream milestones, required owner answers (Appendix B), and any `[V#]` facts assigned to the milestone are resolved against official documentation.
+2. **Reconcile `SPEC.md` gaps first:** Resolve any item in Section 3 (Spec Reconciliation Queue) for the current milestone by updating `SPEC.md` *before* writing code.
+3. **Implement scoped deliverables:** Write only the modules, migrations, UI, and tests belonging to the active milestone.
+4. **Run automated & manual gates:** Execute `pnpm check`, integration/E2E/axe/Lighthouse checks, and milestone-specific tests.
+5. **Update `SPEC.md` & `PLAN.md`:** Record spike outcomes, remove verified `[V#]` tags from `SPEC.md`, update the `SPEC.md` §7.2 progress table and the checklists in this file, and update `README.md` if commands changed.
+6. **Stop & demo on staging:** Confirm the owner can verify the milestone on the staging URL before starting the next milestone.
+
+---
+
+## 2. Architectural Constitution (Non-Negotiable Guardrails)
+
+These rules from `SPEC.md` §§0.2–0.4, §2, §3, §5, and §6.7 apply to **every** milestone:
+
+1. **Static first (`D2`, §0.4):** Public pages (`/`, `/produkty/[slug]`, `/archiwum`, `/archiwum/[slug]`, `/o-mnie`, legal pages) are prerendered at build time from Sanity. The live shop **never** calls Sanity at runtime.
+2. **Server authority (§0.4, §5.2):** The browser is never trusted for price, stock, shipping cost, or time. All times are UTC epoch milliseconds; display converts to `Europe/Warsaw` via `Intl`.
+3. **Money in integer grosz (§3.3):** All monetary values are integers (`*_minor` in `PLN`), formatted only in the UI with `Intl.NumberFormat('pl-PL')`.
+4. **Database enforces inventory (`D23`, `I1`–`I6`):**
+   - `I1`: `sold >= 0` and `reserved >= 0` (`CHECK`).
+   - `I2`: `sold + reserved <= edition_size + stock_adjustment` (`CHECK`).
+   - `I3`: `reserved` equals sum of quantities in active holds.
+   - `I4`: `sold` equals sum of quantities in paid-or-later orders.
+   - `I5`: Holds only transition forward from `active` (`WHERE status = 'active'`).
+   - `I6`: Orders use the price snapshot from hold creation (`reservation_items.unit_price_minor`).
+   - **Single-writer rule (§2.3):** Only `src/lib/domain/inventory.ts` may mutate `variants.reserved` or `variants.sold`.
+5. **Zero fixed monthly cost (`D6`, §0.2, §1.2):** Every service must remain on a commercial-use-allowed free tier until traffic/waitlist tripwires dictate an explicit upgrade decision.
+6. **Strict motion & performance budgets (`D5`, §§2.5–2.6, §2.12):**
+   - Animate only `transform` and `opacity`; no scrubbed/scroll-linked JS effects; no disallowed effects (sparkles, WebGL, parallax, auto-advancing carousels).
+   - Never hide or animate the LCP element on load.
+   - `prefers-reduced-motion: reduce` and no-JS render plain vertical flow; `min(42svh, 300px)` sticky mobile cap; plain flow when viewport height `< 600px`.
+   - Budgets: LCP `<= 2.0s` lab (`<= 2.5s` field), CLS `<= 0.02` lab (`<= 0.1` field), INP `<= 150ms` lab (`<= 200ms` field), Home JS `<= 70 KB` gzip, Home CSS `<= 25 KB` gzip, Fonts `<= 60 KB` (max 2 WOFF2 files with Latin Extended-A), Mobile Hero `<= 150 KB`, Initial transfer `<= 500 KB`.
+7. **Accessibility by default (§2.10):** WCAG 2.1 AA, semantic HTML, native `<dialog>` for `CartDrawer` and `GalleryViewer`, `44x44px` minimum touch targets, `tabular-nums` counters, axe-core blocking in CI.
+8. **Security by default (§5):** Strict Zod validation (max 8 KB body, unknown fields rejected), parameterized Drizzle queries, strict CSP without script `unsafe-inline`, Cloudflare Access + server-side JWT validation on `/admin/*` & `/api/admin/*`, no PII in logs, encrypted backups.
+9. **Thin vendor adapters (§0.4):** `EmailProvider`, `PaymentProvider`, shipping, Turnstile, and rate limiting sit behind `src/lib/adapters/`.
+10. **Polish copy centralization (§2.3, §6.7):** All UI strings live in `src/i18n/pl.ts`.
+11. **Zero guessed facts (§6.7):** Do not assume volatile external limits/APIs; verify `[V#]` tags against official docs before coding against them.
+
+---
+
+## 3. Owner Prerequisites & Pre-Implementation Spec Reconciliation
+
+### 3.1 Owner Input Gates (from `SPEC.md` Appendix B & §8)
+
+| Question / Gate | Topic | Blocks Milestone | Notes |
+| --- | --- | --- | --- |
+| `#1` | Brand name & domain name; GitHub, Cloudflare, Sanity accounts | `M0` | Placeholder name acceptable in M0; real domain needed before M9/M19 |
+| `#2` | Visual direction (references, typography, color mood) | `M1` | Needed to lock `tokens.css` & fonts |
+| `#3` | Photography & video plan | `M2` | Shot list in Appendix C.3 serves as baseline |
+| `#4` | Drop rhythm (frequency, day/hour, designs/units) | `M2`, `M6` | Appendix C.1 provides sample schedule/counts |
+| `#10` | About page text & archive projects | `M2`, `M4` | Appendix C.2 provides sample archive projects |
+| `#5`, `#6` | Purchase caps (`max_per_order`, `max_items_per_order`) & hold length (default 10 min) | `M7` | Required before locking reservation defaults |
+| `#7`, `#8` | Support email & expected launch waitlist size | `M9` | Governs Resend/Brevo daily cap check |
+| `#9` | Shipping carriers, parcel sizes, flat prices | `G2` (`M13`) | Launches manual Paczkomat flow |
+| `G1` | Payments planning session (BLIK/cards, fees, provider) | `M12` (Launch blocker) | Fake provider bridges `M8`–`M11` |
+| `G2` | Shipping planning session (InPost widget, price table) | `M13` (Launch blocker) | Manual labels in v1; API deferred |
+| `G3` | Legal & compliance pack (terms, privacy, GPSR magnet warnings, JDG VAT/invoicing, licensing) | `M14` (Launch blocker) | No real sales before `G3` completes |
+
+### 3.2 Pre-Implementation Spec Reconciliation Queue
+
+Architectural gaps identified during spec review must be written into `SPEC.md` **before** implementing the affected milestone so `SPEC.md` remains the single source of truth:
+
+| Target Milestone | Spec Gap to Reconcile in `SPEC.md` First | Target `SPEC.md` Section |
+| --- | --- | --- |
+| `M2` / `M3` | Add `VariantSelector` component/island contract specifying variant-to-price, `StockBadge`, `AddToCart`, and `Reel`/`GalleryViewer` photo sync. | `§2.4`, `§2.12` |
+| `M5` | Replace derived-SKU `variants.id` PK with immutable Sanity surrogate (`productId:variantKey`) + `sku UNIQUE`; add `ip_hash` and `extended_at` to `reservations`; add `UNIQUE` on `orders.reservation_id` (drop redundant `reservations.order_id`); add optional `billing_data` JSON column on `orders` for Polish JDG VAT/NIP; mandate `Math.round(pricePln * 100)` during Sanity sync. | `§3.2`, `§3.7`, `§7.3 M2` |
+| `M7` | Check `(session_hash, idempotency_key)` + payload hash *before* Step 5b (avoiding `UNIQUE` vs `CHECK` collision); enforce `is_active = 1` and active `drop_id` inside the atomic D1 batch; define short-TTL Turnstile session verification state (or per-reserve Turnstile); align `D13` rate limiting (Workers Rate Limiting / DO, never D1 rows) with §3.8 cleanup; enforce `Origin`/`Sec-Fetch-Site` on all mutating `/api/v1/*`. | `§3.4`, `§3.8`, `§5.2`, `§5.4` |
+| `M8` / `M11` | Un-defer `POST /api/v1/checkout` contract (implementable with `FakePaymentProvider` in M8/M11, real provider in M12); include server-computed shipping options/prices in reservation responses and `priceMinor` in `GET /api/v1/stock`; couple `pending_payment` order expiry/cancellation to hold release/expiry; fix order state machine (`expired -> paid / refund_required`); preserve `I4` on damaged non-restocked cancellation (`sold -= qty; stock_adjustment -= qty`). | `§3.4`, `§3.5`, `§3.6`, `§4.2` |
+| `M9` | Add `confirm_token_expires_at` and `unsubscribe_token_hash` (or stateless HMAC) to `waitlist_subscribers`; specify RFC 8058 `POST /api/v1/waitlist/unsubscribe` handling for mail-client one-click POSTs; add Resend `/emails/batch` + atomic `email_outbox` locking (`status = 'sending'`) + `Idempotency-Key`; add secondary non-email owner alert channel (Sentry / push webhook) for `outbox dead-letter`. | `§3.2`, `§3.6`, `§4.3`, `§6.4` |
+| `M10` / `M15` | Specify Web Crypto JWKS caching + fail-closed local-dev admin mode + stateless admin CSRF token binding; split `SESSION_HMAC_SECRET`, `IP_HMAC_SECRET`, and unkeyed SHA-256 random tokens; send `Referrer-Policy: no-referrer`, mask PII, and scrub tokens from logs/Sentry on `/zamowienie/[token]` and `/lista/*`; set `COOP: same-origin-allow-popups` on `/kasa`; switch production Sanity deploy to explicit dispatch & build before `sync-catalog`. | `§3.3`, `§5.3`, `§5.5`, `§5.6`, `§6.2` |
+
+---
+
+## 4. Architecture & Execution Blueprint
+
+### 4.1 Milestone Dependency Graph
+
+```mermaid
+flowchart TD
+    M0["Wave 0: M0 Scaffold, Deploy, Spike & V-Checks"]
+    M1["Wave 1A: M1 Design System & Shell"]
+    M2["Wave 1A: M2 Sanity CMS & Pipeline"]
+    M3["Wave 1A: M3 Home Reel & Drop States"]
+    M4["Wave 1A: M4 Product Pages, Archive & SEO"]
+    M5["Wave 1B: M5 D1 Schema, Sync & Sentry"]
+    M6["Wave 1B: M6 Live Drop & Stock API"]
+    M7["Wave 1B: M7 Reservation Engine & Sweeper"]
+    M8["Wave 2: M8 Cart Drawer & Checkout Shell"]
+    M9["Wave 2: M9 Waitlist & Email Outbox"]
+    M10["Wave 2: M10 Admin Area + Access"]
+    M11["Wave 3: M11 Order Lifecycle + Reconcile"]
+    G1M12["Wave 4: G1 + M12 Payments"]
+    G2M13["Wave 4: G2 + M13 Shipping"]
+    G3M14["Wave 4: G3 + M14 Legal & Compliance"]
+    M15["Wave 5: M15 Security Hardening"]
+    M16["Wave 5: M16 Backups, Alerts & Runbook"]
+    M17["Wave 5: M17 Perf & A11y Real Devices"]
+    M18["Wave 5: M18 Load Test & Dress Rehearsal"]
+    M19["Wave 5: M19 Production Launch"]
+
+    M0 --> M1
+    M0 --> M2
+    M0 --> M5
+    M1 --> M3
+    M2 --> M3
+    M3 --> M4
+    M5 --> M6
+    M3 --> M6
+    M5 --> M7
+    M3 --> M8
+    M6 --> M8
+    M7 --> M8
+    M1 --> M9
+    M5 --> M9
+    M5 --> M10
+    M7 --> M10
+    M7 --> M11
+    M8 --> M11
+    M9 --> M11
+    M10 --> M11
+    M11 --> G1M12
+    M11 --> G2M13
+    M4 --> G3M14
+    M9 --> G3M14
+    M11 --> G3M14
+    G1M12 --> M15
+    G2M13 --> M15
+    G3M14 --> M15
+    M5 --> M16
+    M11 --> M16
+    M4 --> M17
+    M8 --> M17
+    M10 --> M17
+    G1M12 --> M18
+    G2M13 --> M18
+    M15 --> M18
+    M16 --> M18
+    M17 --> M18
+    G3M14 --> M19
+    M18 --> M19
+```
+
+*(Per `SPEC.md` §7.2, Front-end track `M1`–`M4` and Back-end track `M5`–`M7` can run in sequence or swap order after `M0`.)*
+
+### 4.2 Core Contracts Summary
+
+- **Rendering split (`SPEC.md` §2.1–2.2):**
+  - Static prerendered: `/`, `/produkty/[slug]`, `/archiwum`, `/archiwum/[slug]`, `/o-mnie`, legal routes.
+  - On-demand Worker routes: `/kasa`, `/zamowienie/[token]`, `/lista/potwierdz`, `/lista/wypisz`, `/admin/*`, `/api/*`.
+  - Dev-only: `/dev/*` (excluded from production).
+- **Column ownership (`SPEC.md` §3.1–3.2):**
+  - Sanity -> D1 `sync-catalog`: `drops` (`id`, `slug`, `title`, `opens_at`, `closes_at`, `announce_at`, `max_items_per_order`, `hold_minutes`, `catalog_version`, `synced_at`), `products`, `variants` (`sku`, `label`, `price_minor`, `edition_size`, `max_per_order`, `parcel_size`, `weight_g`, `is_active`) — **blocked after `opens_at` unless manual override**.
+  - Runtime only: `variants.sold`, `variants.reserved`, `drops.announced_at`, `reservations`, `reservation_items`, `orders`, `order_items`, `payments`, `payment_events`, `waitlist_subscribers`, `email_outbox`, `audit_log`, `counters`.
+  - Admin only: `drops.sales_enabled`, `drops.closed_early_at`, `variants.stock_adjustment`, order fulfilment/cancellation actions.
+- **Standard Verification Commands (`SPEC.md` §6.7):**
+  `pnpm dev` | `pnpm check` (lint, typecheck, unit/integration tests) | `pnpm test:e2e` | `pnpm db:migrate:local` | `pnpm db:seed` | `pnpm sync:catalog` | `pnpm build`.
+
+---
+
+## 5. Milestone-by-Milestone Execution Plan
+
+---
+
+### Wave 0 — Foundation & Technical Validation
+
+#### `M0`: Accounts, scaffold, first deploy, fact verification
+- **Goal & Spec Refs:** Establish repo, strict TypeScript Astro + Preact + Tailwind + Cloudflare Workers + D1 scaffold, CI/CD staging deploy, verify critical `[V#]` facts, and execute the M0 adapter spike. (`SPEC.md` §§1.1, 2.3, 6.1–6.2, 6.7, 7.3 M0, Appendix A)
+- **Dependencies:** Owner prerequisite `#1` (GitHub repo, Cloudflare account, Sanity account; placeholder domain allowed).
+- **Key Files:**
+  - `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.json`, `astro.config.mjs`, `cloudflare.config.ts`, `drizzle.config.ts`
+  - `AGENTS.md`, `.github/copilot-instructions.md`, `README.md`, `.dev.vars.example`, `.gitignore`, `public/_headers`
+  - `.github/workflows/ci.yml`, `.github/workflows/deploy-staging.yml`, `.github/dependabot.yml`
+  - `src/env.d.ts`, `src/lib/security/env.ts`, `src/lib/http/health.ts`, `src/pages/api/health.ts`, `src/pages/index.astro`, `src/worker/{entrypoint,scheduled}.ts`
+  - `vitest.config.ts`, `vitest.workers.config.ts`, `playwright.config.ts`, `tests/unit/smoke.test.ts`, `tests/integration/health.test.ts`, `tests/e2e/smoke.spec.ts`
+- **Ordered Steps:**
+  - [x] **Verify `[V#]` docs first:** Verified `[V1]`–`[V6]`, `[V11]`, `[V12]`, `[V16]`, `[V17]` against official docs/registries; updated `SPEC.md` and cleaned verified tags (`[V5]` WAF/Bot Fight Mode deferred to M7/M15).
+  - [x] **Initialize toolchain:** Installed `pnpm@12.29` (`minimumReleaseAge: 1440`), `astro@7.5`, `@astrojs/cloudflare@15.0`, `@astrojs/preact@6.1`, `tailwindcss@4.3` (`@tailwindcss/vite`), `typescript@5.9`, ESLint, Prettier, `astro check`, `vitest@5.1` + `@cloudflare/vitest-plugin@1.12`, Playwright `1.66`, `cf@1.1`.
+  - [x] **Author governance files:** Created `AGENTS.md`, `.github/copilot-instructions.md`, and `README.md` with standard commands (`SPEC.md` §6.7).
+  - [x] **Configure Cloudflare & D1 locally:** Configured `cloudflare.config.ts` (`DB` D1 binding, `ENVIRONMENT`, `* * * * *` cron trigger), `.dev.vars.example`, and `src/lib/security/env.ts` (`PUBLIC_` secret guard).
+  - [x] **Implement `/api/health`:** `GET /api/health` executes `SELECT 1 AS ok` via `import { env } from 'cloudflare:workers'` and returns JSON with `Cache-Control: no-store`.
+  - [x] **Run M0 Technical Spike:** Confirmed (a) D1 access via `cloudflare:workers`, (b) `scheduled()` works in the same Worker via `src/worker/entrypoint.ts`, (c) dry-run Worker upload is `586.54 KiB` (`155.10 KiB` gzip) and local D1 query takes ~1 ms. Recorded in `SPEC.md` §§3.8 & 7.3.
+  - [x] **Set up CI/CD:** Created `.github/workflows/ci.yml` (pinned SHAs, frozen lockfile, `pnpm check`, `pnpm build`, Playwright E2E, `pnpm audit`, gitleaks) and `.github/workflows/deploy-staging.yml` (`build:staging` + `cf deploy -m staging --prebuilt`).
+  - [ ] **Owner cloud finish:** Create private GitHub repo, run `cf auth login` + `cf d1 create pycshop-staging`, add `CLOUDFLARE_API_TOKEN` & `CLOUDFLARE_ACCOUNT_ID` secrets, push `main`, and verify staging `/api/health`.
+- **Verification & Acceptance Gate:**
+  - [x] `pnpm check` and `pnpm test:e2e` pass locally (`astro check` 0 errors, Vitest unit 3/3, Vitest `workerd` D1 2/2, Playwright E2E 1/1).
+  - [ ] PR CI passes and staging URL serves `/` and `GET /api/health` (`200` `{"ok":true,"db":"ok"}`).
+  - [x] `[V1]`–`[V6]`, `[V11]`, `[V12]`, `[V16]`, `[V17]` verified and spike results recorded in `SPEC.md`.
+
+---
+
+### Wave 1A — Front-End & Content Track
+
+#### `M1`: Design system and site shell
+- **Goal & Spec Refs:** Build visual tokens, self-hosted Polish typography, base layout, accessibility shell, `Reveal` utility, error pages, and `/dev/components`. (`SPEC.md` §§2.3–2.6, 2.8, 2.10, 7.3 M1)
+- **Dependencies:** `M0`, Owner prerequisite `#2` (visual direction).
+- **Key Files:**
+  - `public/fonts/*.woff2`, `src/styles/tokens.css`, `src/styles/base.css`, `src/styles/motion.css`
+  - `src/i18n/pl.ts`
+  - `src/lib/motion/reduced-motion.ts`, `src/lib/motion/reveal.ts`
+  - `src/layouts/BaseLayout.astro`, `src/components/ui/*` (`Button`, `Badge`, `Dialog`, `Icon`, `VisuallyHidden`)
+  - `src/components/sections/{SiteHeader,SiteFooter,SkipLink}.astro`
+  - `src/pages/404.astro`, `src/pages/500.astro`, `src/pages/dev/components.astro`
+  - `scripts/check-contrast.ts`
+- **Ordered Steps:**
+  - [ ] Self-host <= 2 variable WOFF2 font files (`<= 60 KB` total) subsetted with **Latin Extended-A** (`ą ć ę ł ń ó ś ź ż`), preloaded with `font-display: swap` and adjusted `size-adjust`/`ascent-override`.
+  - [ ] Define color, fluid `clamp()` type/spacing, radii, `scrollbar-gutter: stable`, `svh`/`dvh`, `--reel-aspect`, and `--dur-*`/`--ease-*` tokens in `tokens.css`.
+  - [ ] Build `BaseLayout.astro` with `lang="pl"`, skip link, landmarks, reserved footer legal/consent gate slots, `html.js` initializer + `<noscript>` and 3s reveal failsafe.
+  - [ ] Implement `src/lib/motion/reduced-motion.ts` and `reveal.ts` (one shared `IntersectionObserver`, one-shot entrances, instant fallback under `prefers-reduced-motion: reduce`).
+  - [ ] Build UI primitives, `404`/`500` pages, and non-production `/dev/components` gallery.
+- **Verification & Acceptance Gate:**
+  - Automated token contrast script passes WCAG AA (`>= 4.5:1` normal text, `>= 3:1` large text/UI/focus rings).
+  - Playwright + axe-core finds zero serious/critical issues on shell and `/dev/components`.
+  - Manual keyboard tab-order check, `360px`/`768px`/`1280px` & `200%` zoom layout check, `CLS = 0`, and `prefers-reduced-motion` check pass.
+
+#### `M2`: CMS and content pipeline
+- **Goal & Spec Refs:** Provision Sanity Studio schemas, build-time Zod-validated query layer, media helpers, Appendix C demo fixtures, and staging/prod webhook trigger. (`SPEC.md` §§1.1 D8/D10/D24, 2.7, 3.1, 7.3 M2, Appendix A `[V7, V18]`, Appendix C)
+- **Dependencies:** `M0`, Owner prerequisites `#3`, `#4`, `#10`. Reconcile `VariantSelector` photo-linking schema needs first.
+- **Key Files:**
+  - `studio/` (`siteSettings`, `drop`, `product` with `variants[]`, `project`, `page` schemas)
+  - `src/lib/cms/client.ts`, `src/lib/cms/queries.ts`, `src/lib/cms/schemas.ts` (Zod)
+  - `src/components/media/{MediaImage,MediaVideo}.astro`
+- **Ordered Steps:**
+  - [ ] Verify `[V7]` and `[V18]` against Sanity docs and update `SPEC.md`.
+  - [ ] Create Sanity Studio schemas with strict validation: required `alt` (unless explicitly decorative), minimum photo long edge `>= 2000px`, unique SKU, `pricePln` multiples of `0.01`, `edition_size >= 0`, `parcel_size` (`A`/`B`/`C`), `weight_g`, and optional variant-to-photo mapping.
+  - [ ] Seed **Appendix C** demo content in Sanity: scheduled drop `drop-01-swiateczny-crash` (4 products, 8 variants), ended drop `drop-00-jesienny-crash` (2 products), and 3 archive `project` items.
+  - [ ] Build typed Zod-validated Sanity fetchers (`published` for production, `drafts` via `SANITY_READ_TOKEN` for staging) and generate static `catalog.json` display artifact at build time.
+  - [ ] Implement `MediaImage` (Sanity CDN `auto=format`, `q=75`, `srcset`/`sizes`, LQIP/dominant-color placeholder without `filter: blur()`) and `MediaVideo` (`720p`/`1080p` MP4 `<= 3 MB`, `preload="none"`, poster, `IntersectionObserver` >= 50% play/pause, pause button for > 5s, `Save-Data` & reduced-motion aware).
+  - [ ] Wire Sanity webhook -> GitHub workflow dispatch for staging auto-rebuild (keep production publish manual/gated per reconciliation).
+- **Verification & Acceptance Gate:**
+  - Editing a draft in Sanity updates staging within ~5 minutes.
+  - Invalid CMS fixture (missing alt text, bad SKU, < 2000px image) fails the build cleanly with a readable Zod/validation error.
+  - Blocking Sanity network access at runtime leaves the built staging site 100% functional.
+
+#### `M3`: Home page: hero, drop states, product stages
+- **Goal & Spec Refs:** Implement the static Hero, `DropHeader`, `ProductChapter`, `Reel` scrollytelling stage, `PhotoGrid`, lazy `GalleryViewer`, `VariantSelector` (reconciled), and build-time drop state fixtures. (`SPEC.md` §§2.4, 2.5, 2.8, 2.12, 7.3 M3)
+- **Dependencies:** `M1`, `M2`. Reconcile `VariantSelector` in `SPEC.md` first.
+- **Key Files:**
+  - `src/pages/index.astro`, `src/pages/dev/states.astro`
+  - `src/components/sections/{Hero,DropHeader,ProductChapter,PhotoGrid,WaitlistCta}.astro`
+  - `src/components/islands/{GalleryViewer,VariantSelector}.tsx`
+  - `src/lib/motion/reel.ts`
+- **Ordered Steps:**
+  - [ ] Build static `Hero` + `DropHeader`: cover LCP image (`fetchpriority="high"`, preloaded with `imagesrcset`, never animated on load, never video), brand intro, drop status block, non-looping scroll cue.
+  - [ ] Implement `ProductChapter` and `Reel` (`src/lib/motion/reel.ts`, `<= 4 KB` gzip): single DOM vertical flow upgraded only when JS + `prefers-reduced-motion: no-preference` + viewport height `>= 600px`.
+  - [ ] Enforce `Reel` mechanics from §2.12: fixed `--reel-aspect`, `>= 1024px` 2-col sticky, `< 1024px` top sticky capped at `min(42svh, 300px)` with matching `scroll-padding-*`, one shared `IntersectionObserver`, discrete CSS crossfades (`300-350ms` intra-product, `600-700ms` + `scale(1.03->1)` inter-product), fast-scroll coalescing, max 3 populated media layers, `img.decode()` before promoting incoming photo, `aria-hidden="true"` on sticky visual layer.
+  - [ ] Implement `PhotoGrid` (`#photos`) and on-demand `GalleryViewer` (`<= 10 KB` gzip): native `<dialog>` `showModal()`, `150-200ms` fade, CSS `scroll-snap-type: x mandatory`, `44x44px` controls, `tabular-nums` counter, keyboard (`ArrowLeft`/`ArrowRight`/`Home`/`End`/`Esc`), neighbor preloading (`i-1`, `i`, `i+1`), `aria-live="polite"` announcements.
+  - [ ] Implement `VariantSelector` synchronizing selected variant label, price, and linked reel photo without scroll jump.
+  - [ ] Create `/dev/states` (non-prod) rendering all drop states (`none`, `upcoming`, `live`, `paused`, `sold_out`, `closed`) from fixtures.
+- **Verification & Acceptance Gate:**
+  - Mobile Lighthouse Performance `>= 90`, CLS `<= 0.02`, LCP `<= 2.0s` (throttled), home JS `<= 70 KB` gzip, CSS `<= 25 KB` gzip, hero image `<= 150 KB`, initial transfer `<= 500 KB`.
+  - Chrome DevTools 4x CPU throttle + real mid-range Android 10s scroll trace: no frame `> 50ms`, target `<= 16.7ms` (60 FPS), idle CPU ~`0%`.
+  - Switching photos produces zero layout shift and zero blank frames; no disallowed effects from §2.5; reduced-motion & no-JS renders expose 100% of content.
+
+#### `M4`: Product pages, archive, SEO
+- **Goal & Spec Refs:** Build `/produkty/[slug]`, `/archiwum`, `/archiwum/[slug]`, `/o-mnie`, reserved legal route stubs, and complete technical SEO/structured data. (`SPEC.md` §§2.2, 2.5, 2.9, 2.12, 7.3 M4, Appendix C.2)
+- **Dependencies:** `M3`.
+- **Key Files:**
+  - `src/pages/produkty/[slug].astro`, `src/pages/archiwum/index.astro`, `src/pages/archiwum/[slug].astro`, `src/pages/o-mnie.astro`
+  - `src/components/sections/ArchiveGrid.astro`, `src/components/Seo.astro`
+  - `public/robots.txt`, `astro.config.mjs` (sitemap integration)
+- **Ordered Steps:**
+  - [ ] Build `/produkty/[slug]` reusing `Reel`, `ProductChapter`, `PhotoGrid` (`#photos`), `GalleryViewer`, specs, story, and mobile sticky action bar (`scroll-padding-bottom` safe).
+  - [ ] Build `/archiwum`, `/archiwum/[slug]`, and `/o-mnie` populated with Appendix C.2 ended drops (`"Zakończono"`) and portfolio projects.
+  - [ ] Build `Seo.astro`: unique `<title>` & meta description, canonical URL, `Organization`, `WebSite`, `BreadcrumbList`, and `Product`+`Offer` JSON-LD, plus `1200x630` hotspot-cropped Open Graph / Twitter images.
+  - [ ] Configure `sitemap.xml` (public routes only), `robots.txt` (blocking `/admin`, `/api`, `/kasa`, `/zamowienie`), and staging `noindex` meta/header.
+  - [ ] Optionally evaluate cross-document View Transitions (`[V11]`) and keep **only** if mid-range mobile motion budget passes.
+- **Verification & Acceptance Gate:**
+  - Lighthouse SEO `100` and Accessibility `100` on all page templates.
+  - JSON-LD validates cleanly; `sitemap.xml` excludes private/transactional routes; link checker passes with zero broken links.
+
+---
+
+### Wave 1B — Back-End, Inventory & Live State Track
+
+#### `M5`: Database foundation, catalog sync, observability baseline
+- **Goal & Spec Refs:** Provision staging & production D1 databases, Drizzle schema & SQL migrations (`CHECK` constraints), idempotent `sync-catalog` with freeze guard, structured logging, and Sentry integration. (`SPEC.md` §§1.1 D7/D15/D24, 3.1–3.4, 3.7, 6.4, 7.3 M5, Appendix A `[V3, V15]`)
+- **Dependencies:** `M0`. **Reconcile `SPEC.md` §3.2 schema updates first** (surrogate `variants.id` + `sku UNIQUE`, `ip_hash` & `extended_at` on `reservations`, `UNIQUE` on `orders.reservation_id`, optional `billing_data` JSON on `orders`, `Math.round` price conversion).
+- **Key Files:**
+  - `src/db/schema.ts`, `src/db/client.ts`, `migrations/*.sql`
+  - `scripts/sync-catalog.ts`, `scripts/seed-dev.ts`
+  - `src/lib/http/{handler,error-format,logger}.ts`
+- **Ordered Steps:**
+  - [ ] Verify `[V3]` and `[V15]` (D1 limits, Time Travel, Sentry Cloudflare SDK & EU region) and update `SPEC.md`.
+  - [ ] Define Drizzle schema & SQL migrations for all tables (`drops`, `products`, `variants`, `reservations`, `reservation_items`, `orders`, `order_items`, `payments`, `payment_events`, `waitlist_subscribers`, `email_outbox`, `audit_log`, `counters`) including `CHECK` constraints (`I1`, `I2`) and `reservations_due` / IP indexes.
+  - [ ] Implement `scripts/seed-dev.ts` using Appendix C fixtures for local development & Playwright E2E.
+  - [ ] Implement `scripts/sync-catalog.ts`: reads Sanity, computes `Math.round(pricePln * 100)`, prints readable diff, rejects overlapping active/upcoming drops, deactivates removed variants (`is_active = 0`) instead of deleting, refuses price/edition changes once `now >= opens_at` unless `allow_live_changes=true` + written reason (audit-logged), and **never** writes runtime or admin-owned columns.
+  - [ ] Wire server-side Sentry + structured JSON request logs (`event`, `requestId`, `route`, `status`, `ms`, zero PII).
+- **Verification & Acceptance Gate:**
+  - Migrations apply cleanly from empty local and staging D1 databases.
+  - Running `sync-catalog` twice produces a zero-change second run and preserves `sold`, `reserved`, and `stock_adjustment`.
+  - Integration tests prove freeze guard blocks live price/edition edits and `CHECK` constraint rejects `sold + reserved > edition_size + stock_adjustment`.
+  - Deliberate test error reaches Sentry staging project.
+
+#### `M6`: Drop state and live stock
+- **Goal & Spec Refs:** Implement pure `getDropState`, edge-cached public drop/stock endpoints, `server-clock` offset sync, and `DropStatus` / `StockBadge` islands. (`SPEC.md` §§2.4, 2.11, 3.5, 3.6, 7.3 M6)
+- **Dependencies:** `M3`, `M5`.
+- **Key Files:**
+  - `src/lib/domain/drop-state.ts`, `src/lib/domain/money.ts`
+  - `src/pages/api/v1/drop.ts`, `src/pages/api/v1/stock.ts`
+  - `src/lib/client/server-clock.ts`
+  - `src/components/islands/{DropStatus,StockBadge}.tsx`
+- **Ordered Steps:**
+  - [ ] Implement pure `getDropState(drop, now, availability)` covering `none`, `upcoming`, `live`, `paused`, `sold_out`, `closed` with UTC epoch millisecond comparisons.
+  - [ ] Implement `GET /api/v1/drop` and `GET /api/v1/stock` with 5s edge caching clamped near `opens_at` (`min(5, floor(secondsUntilOpensAt))`), returning `serverNow`, variant stock state (`in_stock`, `low` when `<= 3`, `held`, `sold_out`), exact count only when `<= 3`, and authoritative `priceMinor`.
+  - [ ] Implement `server-clock.ts` (`serverNow - Date.now()`), `DropStatus.tsx` (fixed dimensions, visually hidden full Polish sentence, visual digits `aria-hidden`), and `StockBadge.tsx`.
+  - [ ] Implement polling rules: initial load refresh, max 15s + ~20% jitter while live & visible, stop when sold out/closed, immediate refresh on `visibilitychange`.
+- **Verification & Acceptance Gate:**
+  - Vitest unit tests verify every `getDropState` transition, exact `opens_at`/`closes_at` second boundaries, and Europe/Warsaw DST dates.
+  - Playwright E2E with fake clock proves a page loaded before `opens_at` unlocks within 1s of opening without reload, polling stops when hidden or sold out, and hydration causes `0` CLS.
+  - Worker CPU time and D1 rows read per request are logged and verified well within Free-tier budgets.
+
+#### `M7`: Reservation engine
+- **Goal & Spec Refs:** Build the atomic D1 reservation engine, idempotency, session cookie, Turnstile, layered rate limiting, minute cron sweeper, and `check-invariants`. (`SPEC.md` §§1.1 D12/D13/D22/D23, 3.3, 3.4, 3.6, 3.8, 5.4, 7.3 M7)
+- **Dependencies:** `M5`, Owner prerequisites `#5`, `#6`. **Reconcile `SPEC.md` §3.4 & §5.4 gaps first** (idempotency check before Step 5b, atomic `is_active` & active-drop enforcement in batch, Turnstile verification scope, non-D1 rate-limiting backend, mutating API `Origin`/`Sec-Fetch-Site` check).
+- **Key Files:**
+  - `src/lib/domain/inventory.ts` (exclusive writer of `reserved` and `sold`)
+  - `src/lib/adapters/{turnstile,rate-limit}.ts`, `src/lib/http/session.ts`, `src/lib/security/hmac.ts`
+  - `src/pages/api/v1/reservations/index.ts`, `src/pages/api/v1/reservations/current.ts`
+  - `src/worker/scheduled.ts` (or sibling cron Worker per M0 spike)
+  - `scripts/check-invariants.ts`
+- **Ordered Steps:**
+  - [ ] Implement `__Host-sid` session cookie (`HttpOnly; Secure; SameSite=Lax; Path=/`) hashed with `SESSION_HMAC_SECRET`, plus daily-salted `ip_hash` (`IP_HMAC_SECRET`).
+  - [ ] Implement `Turnstile` adapter (test keys in local/staging) and rate-limiting adapter (Workers Rate Limiting binding / DO: `6/min` per `ip_hash`, `4/min` per session, max 1 active hold/session, max 10 active holds/`ip_hash`).
+  - [ ] Implement `POST /api/v1/reservations` in `src/lib/domain/inventory.ts`:
+    - Zod validation (<= 5 line items, no duplicate variants, per-variant `max_per_order`, drop `max_items_per_order`, `expectedTotalMinor` drift check -> `PRICE_CHANGED`).
+    - Idempotency lookup `(session_hash, idempotency_key)` + payload hash check prior to mutating state.
+    - Drop `live` state & active-drop membership check.
+    - Single atomic `db.batch()`: expire due holds -> release prior active hold for session (respecting any active `pending_payment` guard) -> insert `reservations` & `reservation_items` (enforcing `is_active = 1` atomically) -> increment `variants.reserved` (guarded by `CHECK`).
+    - Catch `CHECK` failure -> re-read availability -> `409 INSUFFICIENT_STOCK`.
+    - Return hold `id`, `expiresAt`, server-computed items/totals/shipping options, and `serverNow`.
+  - [ ] Implement `GET /api/v1/reservations/current` and `DELETE /api/v1/reservations/current` (idempotent release).
+  - [ ] Implement minute cron expired-hold sweeper and `scripts/check-invariants.ts` verifying `I1`–`I6`.
+- **Verification & Acceptance Gate (All 8 Required Tests from `SPEC.md` §3.4):**
+  1. 100 parallel `reserve` calls on a 1-piece variant yield **1 success** and **99 `INSUFFICIENT_STOCK`**.
+  2. Multi-item cart where item #2 is sold out holds **nothing** (atomic rollback).
+  3. Expired holds release via both sweeper and next `reserve` call; repeated release is a no-op.
+  4. Duplicate `Idempotency-Key` returns identical reservation; mismatched payload rejects cleanly.
+  5. Randomized property-based operation sequences never violate `I1`–`I6`.
+  6. Stale `expectedTotalMinor` returns `PRICE_CHANGED` with current server prices.
+  7. Admin `stock_adjustment` below `sold + reserved` is rejected by DB `CHECK`.
+  8. Branch coverage of `src/lib/domain/inventory.ts` is **`>= 90%`**.
+
+---
+
+### Wave 2 — Shopping UX, Communication & Operations
+
+#### `M8`: Cart and slide-over checkout shell
+- **Goal & Spec Refs:** Build client cart store, accessible `<dialog>` `CartDrawer`, `AddToCart`, live stock/price-change recovery, and `/kasa` checkout shell wired to `FakePaymentProvider`. (`SPEC.md` §§2.4, 2.10, 2.11, 3.6, 4.1, 7.3 M8)
+- **Dependencies:** `M3`, `M6`, `M7`. **Reconcile `POST /api/v1/checkout` contract & shipping preview response in `SPEC.md` first.**
+- **Key Files:**
+  - `src/lib/client/cart-store.ts` (`cart:v1` localStorage)
+  - `src/components/islands/{AddToCart,CartButton,CartDrawer,CheckoutForm}.tsx`
+  - `src/pages/kasa.astro`, `src/pages/api/v1/checkout.ts`
+  - `src/lib/adapters/payments/{types,fake}.ts`
+- **Ordered Steps:**
+  - [ ] Implement `cart-store.ts` (`{variantId, qty}` under `cart:v1`, pruned against `catalog.json`, never holding authoritative prices).
+  - [ ] Implement `AddToCart` (honoring `max_per_order`, disabled until `live`, optional direct buy path) and `CartButton` (`client:idle`, `tabular-nums` count bump).
+  - [ ] Implement `CartDrawer` (`<dialog>` `showModal()`, heavy internals lazy-loaded on first open, polite `aria-live` announcements, Turnstile pre-warmed on drawer open, triggers `POST /api/v1/reservations`).
+  - [ ] Build `/kasa` + `CheckoutForm` (`client:load`, `noindex`): synced hold timer (announced at 5 min, 1 min, expiry), contact details (`name`, `email`, `phone` with proper `autocomplete`/`inputmode`), shipping method selector (server-computed prices), `PRICE_CHANGED` / `INSUFFICIENT_STOCK` / `RESERVATION_EXPIRED` recovery UI, and `FakePaymentProvider` `"Pay (test)"` action.
+- **Verification & Acceptance Gate:**
+  - Playwright E2E covers add, reload persistence, checkout, hold countdown, expiry recovery, sold-out-mid-checkout, price-changed flow, and tampered `localStorage` rejection.
+  - Complete keyboard-only & screen-reader verification; `360px` mobile viewport check; `0` CLS on drawer open/close; axe-core clean.
+
+#### `M9`: Waitlist and email foundation
+- **Goal & Spec Refs:** Build `EmailProvider` (Resend + local file transport), durable `email_outbox` + retry/dead-letter cron, Polish email templates, double opt-in waitlist, and domain email DNS. (`SPEC.md` §§1.1 D11, 3.6, 3.8, 4.3, 7.3 M9, Appendix A `[V8]`)
+- **Dependencies:** `M1`, `M5`, Owner prerequisites `#1` (domain), `#7`, `#8`. **Reconcile `SPEC.md` §3.2 & §4.3** (`confirm_token_expires_at`, `unsubscribe_token_hash`, RFC 8058 `List-Unsubscribe-Post`, Resend batch API + outbox row lock, secondary dead-letter alert).
+- **Key Files:**
+  - `src/lib/adapters/email/{types,resend,local}.ts`, `src/lib/email/templates/*.ts`
+  - `src/pages/api/v1/waitlist/index.ts`, `src/pages/api/v1/waitlist/{confirm,unsubscribe}.ts`
+  - `src/pages/lista/{potwierdz,wypisz}.astro`
+- **Ordered Steps:**
+  - [ ] Verify `[V8]` (Resend/Brevo daily & monthly limits, batch API, EU region) and update `SPEC.md`.
+  - [ ] Implement `EmailProvider` (Resend HTTP `fetch` + batch support + `Idempotency-Key` in prod; console + `.dev/emails/*.html` in local dev) and HTML+text inline-CSS Polish templates.
+  - [ ] Implement durable `email_outbox` worker step in cron (atomic `status = 'sending'` claim, `1m -> 5m -> 30m` backoff, dead-letter + secondary owner alert).
+  - [ ] Implement waitlist signup (`POST /api/v1/waitlist` with Turnstile, rate limits, uniform anti-enumeration response), double opt-in confirm page (button-triggered POST so email scanners cannot auto-confirm), and unsubscribe page + RFC 8058 one-click `POST`.
+  - [ ] Configure SPF, DKIM, and DMARC (`p=none` initially) on the real domain.
+- **Verification & Acceptance Gate:**
+  - Vitest snapshot & link checks pass on all Polish email templates.
+  - Integration tests confirm uniform signup responses, confirm/unsubscribe token validation, `dedupe_key` duplicate prevention, and backoff -> dead-letter + alert on provider failure.
+  - Manual render check of sent test emails in Gmail + one other email client.
+
+#### `M10`: Admin (operations) area
+- **Goal & Spec Refs:** Protect `/admin/*` & `/api/admin/*` with Cloudflare Access + server JWT validation and build mobile-usable operations pages with full audit logging. (`SPEC.md` §§1.1 D9/D14, 3.7, 5.3, 7.3 M10, Appendix A `[V10]`)
+- **Dependencies:** `M5`, `M7`. **Reconcile `SPEC.md` §5.3** (Web Crypto JWKS caching, fail-closed local dev auth gate, stateless admin CSRF token binding).
+- **Key Files:**
+  - `src/lib/security/{access-jwt,admin-csrf}.ts`
+  - `src/pages/admin/{index,orders,stock,waitlist,audit}.astro`, `src/pages/admin/orders/[id].astro`
+  - `src/pages/api/admin/*.ts`
+- **Ordered Steps:**
+  - [ ] Verify `[V10]` (Cloudflare Access Free limits, IdP MFA, JWT validation) and update `SPEC.md`.
+  - [ ] Implement fail-closed `Cf-Access-Jwt-Assertion` verifier (signature via Web Crypto JWKS cache, `aud`, `iss`, `exp`, `email in ADMIN_EMAILS`), `Origin`/`Sec-Fetch-Site`, CSRF form token, `Cache-Control: no-store`, and `noindex`.
+  - [ ] Build mobile-friendly `/admin` views: dashboard (live drop status, free-tier/waitlist cap warnings), orders list & detail (with suspicious-pattern flags), stock correction (`stock_adjustment` + mandatory reason, `CHECK`-guarded), drop kill switch (`sales_enabled`) & close early + site rebuild trigger, waitlist count/CSV export/drop-alert preview & trigger, and `audit_log` viewer.
+- **Verification & Acceptance Gate:**
+  - Automated security tests prove missing, expired, wrong-`aud`, or non-allowlisted Access JWTs return `403` on every `/admin/*` and `/api/admin/*` route.
+  - Every admin mutation writes a before/after `audit_log` row.
+  - Admin area verified usable at `360px` mobile width.
+
+---
+
+### Wave 3 — End-to-End Order Lifecycle
+
+#### `M11`: Order lifecycle with the fake payment provider
+- **Goal & Spec Refs:** Connect holds -> orders -> fake payment -> fulfilment states -> buyer status page -> emails -> nightly reconciliation. (`SPEC.md` §§3.4–3.6, 3.8, 4.1, 4.3, 7.3 M11)
+- **Dependencies:** `M7`, `M8`, `M9`, `M10`. **Reconcile `SPEC.md` §3.5 & §3.4 order/expiry/damaged-restock rules first.**
+- **Key Files:**
+  - `src/lib/domain/{orders,order-state}.ts`
+  - `src/pages/zamowienie/[token].astro`, `src/pages/api/v1/orders/[token].ts`
+  - `src/pages/api/v1/webhooks/payments.ts` (behind `FakePaymentProvider` until M12)
+  - `scripts/check-invariants.ts` (nightly reconcile cron wiring)
+- **Ordered Steps:**
+  - [ ] Implement `orders` + `order_items` creation from active hold (`counters` atomic increment in batch), generating 128-bit base64url buyer token (SHA-256 hash stored).
+  - [ ] Implement SQL-guarded `order-state.ts` transitions (`pending_payment`, `paid`, `expired`, `packed`, `shipped`, `delivered`, `cancelled`, `refund_required`, `refunded`) including late-payment stock re-acquisition (`expired -> paid` or `expired -> refund_required`) and damaged-item non-restock (`sold -= qty; stock_adjustment -= qty`).
+  - [ ] Queue outbox emails in the same D1 batch as state transitions (confirmation, expired/failed optional, shipped with tracking, cancelled/refunded, owner alerts).
+  - [ ] Build `/zamowienie/[token]` (`noindex`, `Referrer-Policy: no-referrer`, masked PII, rate limited `30/min` per `ip_hash`).
+  - [ ] Wire daily `03:00 UTC` reconcile job calling `check-invariants` (`I3`, `I4`) and alerting on mismatch.
+- **Verification & Acceptance Gate:**
+  - Staging end-to-end journey completes with `FakePaymentProvider`.
+  - Automated scenario suite passes with zero `check-invariants` drift across: happy path, duplicate webhook event, out-of-order event, late payment with stock, late payment without stock (`refund_required`), cancel with restock, and cancel damaged without restock.
+  - Every state change writes an `audit_log` row and queues each email at most once (`dedupe_key`).
+
+---
+
+### Wave 4 — Deferred Planning Gates & Integrations (`G1`–`G3`)
+
+> Each gate **starts with a dedicated planning session that updates `SPEC.md`** before any implementation begins. All three are launch blockers (`M12` + `M13` manual flow + `M14`).
+
+#### `G1, M12`: Payments (Launch Blocker)
+- **Goal & Spec Refs:** Select Polish-compatible payment provider (BLIK, cards, Apple/Google Pay) within 0 PLN fixed budget, update `SPEC.md` §4.1/§5.5/§5.6, and swap out `FakePaymentProvider`. (`SPEC.md` §§1.1 D20, 4.1, 7.3 M12, 8)
+- **Dependencies:** `M11`.
+- **Key Files:** `src/lib/adapters/payments/<provider>.ts`, `src/pages/api/v1/webhooks/payments.ts`, `src/lib/security/csp.ts`.
+- **Ordered Steps:**
+  - [ ] **Gate `G1` Planning:** Shortlist providers, fees, BLIK/redirect/embedded UX, refund API, async webhooks, receipt/invoice interaction, CSP hosts, and secrets; update `SPEC.md`.
+  - [ ] Implement real `PaymentProvider` (`createPayment`, `parseWebhook`, `getPaymentStatus`, `refund`), verifying webhook signatures before parsing, recording `payment_events` idempotency, confirming status via provider API, and verifying `amount == orders.total_minor`.
+  - [ ] Align hold length / one-time hold extension (`extended_at`) with provider session timeout and set `/kasa` `COOP: same-origin-allow-popups` if needed.
+- **Verification & Acceptance Gate:**
+  - Blocking Vitest webhook suite passes: valid/invalid signatures, replay/duplicate, out-of-order, amount mismatch, late payment with/without stock, refund flow in provider sandbox on staging.
+
+#### `G2, M13`: Shipping (Launch Blocker for Manual Flow)
+- **Goal & Spec Refs:** Finalize InPost Paczkomat (+ optional courier) flat price table, integrate locker map widget in `/kasa`, and polish manual label/tracking workflow in `/admin`. (`SPEC.md` §§1.1 D21, 4.2, 7.3 M13, 8, Appendix A `[V20]`, Appendix B `#9`)
+- **Dependencies:** `M11`.
+- **Key Files:** `src/lib/adapters/shipping/`, `src/components/islands/CheckoutForm.tsx`, `src/pages/admin/orders/[id].astro`.
+- **Ordered Steps:**
+  - [ ] **Gate `G2` Planning:** Verify `[V20]` (InPost Geowidget token/terms, A/B/C dimensions, phone requirement), finalize server-side flat shipping table and multi-item parcel rules; update `SPEC.md`.
+  - [ ] Embed InPost locker selector in `/kasa` (lazy-loaded, accessible fallback, CSP updated), persist validated locker code/address in `orders.shipping_data`, and expose carrier-ready copy/print fields + tracking input in `/admin`.
+- **Verification & Acceptance Gate:**
+  - End-to-end checkout with real test locker selection computes shipping strictly on server, triggers `shipped` email on tracking entry, and passes CSP + `360px` mobile checks.
+
+#### `G3, M14`: Legal and compliance pack (Launch Blocker)
+- **Goal & Spec Refs:** Complete Polish e-commerce legal/tax compliance with qualified review/primary sources and implement all required pages, checkout disclosures, consent gates, and retention rules. (`SPEC.md` §§0.2, 5.7, 5.8, 7.3 M14, 8)
+- **Dependencies:** `M4`, `M9`, `M11`.
+- **Key Files:** Legal `.astro` pages / Sanity `page` docs, `SiteFooter.astro`, `CheckoutForm.tsx`, `WaitlistForm.tsx`, `src/worker/scheduled.ts` (retention job).
+- **Ordered Steps:**
+  - [ ] **Gate `G3` Planning:** Finalize terms of sale, privacy notice, cookie/analytics consent decision (Cloudflare Web Analytics + Sentry browser SDK), withdrawal/warranty/disputes, Omnibus/price rules, waitlist consent wording, GPSR product safety (non-toy decorative + 10×2 mm small-magnet warnings + commercial-design licensing clearance), Polish JDG VAT/invoicing (`billing_data`), and data retention periods; update `SPEC.md`.
+  - [ ] Publish legal pages, wire footer links, add mandatory checkout wording (`"Zamówienie z obowiązkiem zapłaty"`) & required checkboxes, implement consent gate, and enable real retention cleanup in daily cron.
+- **Verification & Acceptance Gate:**
+  - Legal & compliance checklist in `SPEC.md` §5.8 signed off; Playwright E2E verifies checkout rejects missing legal acknowledgments and `consent_version` is recorded on waitlist/orders.
+
+---
+
+### Wave 5 — Hardening, Verification & Production Launch
+
+#### `M15`: Security hardening
+- **Goal & Spec Refs:** Enforce strict CSP, tune rate limits from staging data, run full threat-model walkthrough, and verify secret isolation/rotation. (`SPEC.md` §§5.1–5.6, 6.3, 7.3 M15, Appendix A `[V17]`)
+- **Dependencies:** `M12`, `M13`, `M14`.
+- **Key Files:** `public/_headers`, `src/lib/security/csp.ts`, `tests/integration/security*.test.ts`.
+- **Ordered Steps:**
+  - [ ] Run `Content-Security-Policy-Report-Only` with violation reporting to Sentry on staging for ~1 week; resolve all violations, then enforce `Content-Security-Policy` (zero `unsafe-inline` for scripts `[V17]`).
+  - [ ] Verify HSTS ramp plan, `X-Content-Type-Options`, `Referrer-Policy` (`no-referrer` on token URLs), `Permissions-Policy`, `COOP`, `X-Frame-Options` / `frame-ancestors 'none'`, and cookie flags.
+  - [ ] Tune WAF + Worker rate limits from staging logs; verify `SESSION_HMAC_SECRET` / `IP_HMAC_SECRET` / token-hash separation and perform a staging secret-rotation test.
+  - [ ] Walk through every threat row in `SPEC.md` §5.1 with abuse tests and run `pnpm audit` + gitleaks.
+- **Verification & Acceptance Gate:**
+  - Security header snapshot & Access rejection tests are blocking and green; no `unsafe-inline` in `script-src`; external header scan (e.g. SecurityHeaders) scores **A or better** on staging.
+
+#### `M16`: Backups, alerts, and runbook
+- **Goal & Spec Refs:** Implement encrypted nightly D1 backups, uptime & business alerting (with non-email fallback), perform a timed restore drill, and finalize the drop-day runbook. (`SPEC.md` §§6.2, 6.4–6.6, 7.3 M16, Appendix A `[V19]`)
+- **Dependencies:** `M5`, `M11`.
+- **Key Files:** `.github/workflows/nightly-backup.yml`, `SPEC.md` §6.6 runbook.
+- **Ordered Steps:**
+  - [ ] Verify `[V19]` (R2 free quotas) if storing backups in R2, or configure encrypted GitHub artifact retention (30–90 days).
+  - [ ] Implement `.github/workflows/nightly-backup.yml` exporting production D1 and encrypting with `age` (public key in CI, private key offline).
+  - [ ] Configure free uptime monitor (`/api/health` + `/`) with phone push/email alerts and verify business alerts (`refund_required`, reconcile mismatch, outbox dead-letter, high hold-expiry rate, weekly >= 70% free-tier usage check).
+  - [ ] Execute a **timed restore drill** from an `age`-encrypted export into a scratch D1 database (target RPO `<= 24h`, RTO `<= 2h`) and record timings.
+- **Verification & Acceptance Gate:**
+  - Scratch restore drill succeeds and passes `check-invariants` within RTO; test alert reaches owner's phone; runbook covers break-glass Access recovery and Sanity dataset monthly export.
+
+#### `M17`: Performance and accessibility pass on real devices
+- **Goal & Spec Refs:** Switch Lighthouse CI to blocking, complete full screen-reader and low-end mobile verification, and lock all §2.6/§2.10 budgets. (`SPEC.md` §§2.5–2.10, 2.12, 6.3, 7.3 M17)
+- **Dependencies:** `M4`, `M8`, `M10`.
+- **Ordered Steps:**
+  - [ ] Flip `.github/workflows/ci.yml` Lighthouse CI budgets from warn to **blocking**.
+  - [ ] Run full NVDA (Windows) and VoiceOver (iOS/macOS) passes across Home (`Reel`), Product (`PhotoGrid`, `GalleryViewer`, `VariantSelector`), `CartDrawer`, `/kasa`, `/zamowienie/[token]`, and waitlist pages.
+  - [ ] Test on a real low/mid-range Android phone (4G/throttled CPU): verify 60 FPS scroll trace, `min(42svh, 300px)` reel + keyboard focus safety, `200%` zoom, `320px` width, and reduced-motion/no-JS fallback.
+- **Verification & Acceptance Gate:**
+  - Every metric in `SPEC.md` §2.6 passes in CI; accessibility sign-off checklist completed with zero open issues.
+
+#### `M18`: Load test and dress rehearsal
+- **Goal & Spec Refs:** Rehearse a realistic 100-user drop opening via k6 and run a live-like staging drop with 5–10 testers using the full §6.6 runbook. (`SPEC.md` §§1.2, 6.3, 6.6, 7.3 M18)
+- **Dependencies:** `M12`, `M13`, `M15`, `M16`, `M17`.
+- **Key Files:** `tests/load/drop-rehearsal.k6.js`.
+- **Ordered Steps:**
+  - [ ] Write k6 script simulating 100 concurrent virtual users browsing `/`, polling `/api/v1/drop` & `/api/v1/stock`, and attempting `/api/v1/reservations` + checkout on limited stock.
+  - [ ] Measure p95 latency, error rate, Workers CPU time, D1 read/write rows, and total dynamic Worker requests; confirm free-tier margin or record Workers Paid upgrade trigger.
+  - [ ] Run staging dress rehearsal with 5–10 human testers following `SPEC.md` §6.6 (`T-7d` to `T+1d`) end-to-end with test payments.
+- **Verification & Acceptance Gate:**
+  - Zero oversells (`check-invariants` clean), error rate `< 1%`, p95 latency target met and recorded, free-tier request extrapolation verified.
+
+#### `M19`: Production launch
+- **Goal & Spec Refs:** Provision production domain/DNS, Access policy, production secrets & migrations, soft-launch waitlist, monitor the first live drop, and capture post-mortem notes. (`SPEC.md` §§6.1–6.2, 6.6, 7.3 M19)
+- **Dependencies:** `M14`, `M18`.
+- **Ordered Steps:**
+  - [ ] Configure production custom domain DNS, Cloudflare SSL/TLS (`Always Use HTTPS`, TLS 1.2+), Cloudflare Access policy on `/admin/*` & `/api/admin/*`, and all Wrangler production secrets (`[V1]`–`[V20]` zero unresolved tags).
+  - [ ] Promote `main` -> `production` via `promote-production` workflow; verify `deploy-production` runs D1 backup -> migrations -> build -> `sync-catalog` -> deploy -> smoke test.
+  - [ ] Soft launch in portfolio + waitlist mode (`none` / `upcoming`), verify email deliverability and uptime monitor, then run Drop #01 following `SPEC.md` §6.6.
+  - [ ] On `T+1d`, run `check-invariants`, export/fulfil orders, and append retrospective notes to `SPEC.md`.
+- **Verification & Acceptance Gate:**
+  - Production launch checklist 100% complete, first live drop monitored with zero oversells, and retrospective notes appended to `SPEC.md`.
+
+---
+
+## 6. Volatile Facts (`[V1]`–`[V20]`) Verification Schedule
+
+Verify each tag against official documentation in its assigned milestone, update `SPEC.md` text with confirmed numbers/constraints, and remove the `[V#]` tag.
+
+| Target Milestone | Tags | Scope |
+| --- | --- | --- |
+| `M0` | `V1`–`V6`, `V11`, `V12`, `V16`, `V17` | Workers/D1/Rate-Limit/Access Free limits & commercial terms, `@astrojs/cloudflare` D1 + `scheduled`, D1 `batch()`, browser support, package versions/pnpm release-age, GitHub Actions private limits, Astro CSP & `_headers` |
+| `M2` | `V7`, `V18` | Sanity Free limits, commercial terms, EU region, MFA, webhooks, image CDN (`auto=format`, LQIP, video range requests) |
+| `M9` | `V8` | Resend Free daily/monthly caps, batch endpoint, EU region, domain limits, Brevo fallback |
+| `M10` | `V9`, `V10` | Turnstile limits/cookies; Cloudflare Access Free user cap, IdPs, MFA, JWT verification |
+| `M13` (`G2`) | `V20` | InPost Geowidget token/terms, A/B/C parcel dimensions, phone requirement, API access |
+| `M16` | `V19` | Cloudflare R2 free storage/operations/egress quotas (for backups & optional video offload) |
+
+---
+
+## 7. Reusable SDD Per-Milestone Definition of Done
+
+Copy/check before closing **any** milestone (`M0`–`M19`):
+
+- [ ] Pre-milestone `[V#]` checks and Section 3.2 `SPEC.md` reconciliations completed first.
+- [ ] All milestone acceptance criteria automated and passing (`pnpm check`, `pnpm test:e2e`, `check-invariants` where applicable).
+- [ ] Accessibility (`axe-core`, keyboard, contrast) and performance budgets (`SPEC.md` §2.6) remain green.
+- [ ] Security rules (`SPEC.md` §5: Zod edge validation, zero secrets in code/bundle, headers, parameterized Drizzle) verified.
+- [ ] No unresolved `[V#]` left in touched areas.
+- [ ] `SPEC.md` (progress table + any decision updates), `PLAN.md`, and `README.md` updated in the same change.
+- [ ] Verified live on the staging URL by the owner.

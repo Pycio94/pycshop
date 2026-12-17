@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+.astro/
+.cloudflare/
+.wrangler/
+
+# Local secrets & generated dev state
+.dev.vars
+.env
+.env.*
+!.dev.vars.example
+.dev/
+
+# Test & QA artifacts
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+coverage/
+
+# OS / Editor
+.DS_Store
+Thumbs.db

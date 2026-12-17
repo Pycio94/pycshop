@@ -1,0 +1,26 @@
+---
+import '../styles/base.css';
+import { pl } from '../i18n/pl';
+---
+
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={pl.placeholderMetaDescription} />
+    <title>{pl.placeholderTitle}</title>
+  </head>
+  <body class="min-h-dvh bg-neutral-50 text-neutral-900 antialiased">
+    <main class="mx-auto flex min-h-dvh max-w-2xl flex-col justify-center px-6 py-16">
+      <p class="text-xs font-medium tracking-widest text-neutral-500 uppercase">
+        {pl.placeholderEyebrow}
+      </p>
+      <h1 class="mt-3 text-3xl font-semibold tracking-tight text-neutral-950 sm:text-4xl">
+        {pl.siteName}
+      </h1>
+      <p class="mt-4 text-lg leading-relaxed text-neutral-700">{pl.placeholderHeading}</p>
+      <p class="mt-2 text-sm text-neutral-500">{pl.placeholderLead}</p>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,54 @@
+{
+  "name": "pycshop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0",
+    "pnpm": ">=12.0.0"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "build:staging": "astro build --mode staging",
+    "preview": "astro preview",
+    "check": "pnpm lint && pnpm format:check && astro check && pnpm test:unit && pnpm test:integration",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test:unit": "vitest run",
+    "test:integration": "vitest run --config vitest.workers.config.ts",
+    "test:e2e": "playwright test",
+    "db:migrate:local": "cf d1 migrations apply pycshop-staging --local",
+    "db:seed": "node --experimental-strip-types scripts/seed-dev.ts",
+    "sync:catalog": "node --experimental-strip-types scripts/sync-catalog.ts",
+    "cf:typegen": "astro sync"
+  },
+  "dependencies": {
+    "@astrojs/cloudflare": "^15.0.0",
+    "@astrojs/preact": "^6.1.7",
+    "@tailwindcss/vite": "^4.3.5",
+    "astro": "^7.5.2",
+    "drizzle-orm": "^0.45.4",
+    "preact": "^11.3.0",
+    "tailwindcss": "^4.3.5",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@cloudflare/vitest-plugin": "1.12.0",
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^24.19.5",
+    "cf": "^1.1.0",
+    "drizzle-kit": "^0.31.11",
+    "eslint": "^10.17.0",
+    "eslint-plugin-astro": "^1.1.2",
+    "prettier": "^3.10.3",
+    "prettier-plugin-astro": "^1.1.2",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2",
+    "wrangler": "~4.173.1"
+  }
+}

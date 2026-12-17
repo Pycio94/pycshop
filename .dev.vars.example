@@ -1,0 +1,11 @@
+# Local Wrangler secrets (copy to .dev.vars; never commit real values)
+ENVIRONMENT="local"
+SESSION_HMAC_SECRET="local-dev-session-hmac-secret-change-me"
+IP_HMAC_SECRET="local-dev-ip-hmac-secret-change-me"
+TURNSTILE_SECRET_KEY="1x0000000000000000000000000000000AA"
+RESEND_API_KEY=""
+SANITY_READ_TOKEN=""
+ACCESS_TEAM_DOMAIN=""
+ACCESS_AUD=""
+ADMIN_EMAILS=""
+SENTRY_DSN=""
