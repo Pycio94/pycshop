@@ -1,0 +1,55 @@
+---
+import { pl } from '../../i18n/pl';
+import Icon from './Icon.astro';
+
+interface Props {
+  id: string;
+  title: string;
+  class?: string;
+}
+
+const { id, title, class: className = '' } = Astro.props;
+const titleId = `${id}-title`;
+---
+
+<dialog
+  id={id}
+  aria-labelledby={titleId}
+  class:list={[
+    'pyc-dialog surface-raised m-auto w-[min(92vw,34rem)] rounded-[var(--radius-lg)] p-6 text-[var(--text-primary)]',
+    className,
+  ]}
+>
+  <div class="flex items-start justify-between gap-4">
+    <h2 id={titleId} class="text-xl font-semibold tracking-tight text-[var(--text-primary)]">
+      {title}
+    </h2>
+    <button
+      type="button"
+      data-dialog-close={id}
+      aria-label={pl.ui.close}
+      class="btn-press inline-flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full border border-[var(--border-control)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-raised-sm)]"
+    >
+      <Icon name="close" size={18} />
+    </button>
+  </div>
+  <div class="mt-4">
+    <slot />
+  </div>
+</dialog>
+
+<script is:inline define:vars={{ id }}>
+  (() => {
+    const dialog = document.getElementById(id);
+    if (!(dialog instanceof HTMLDialogElement)) return;
+
+    const closeBtn = dialog.querySelector(`[data-dialog-close="${id}"]`);
+    closeBtn?.addEventListener('click', () => dialog.close());
+
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog) {
+        dialog.close();
+      }
+    });
+  })();
+</script>

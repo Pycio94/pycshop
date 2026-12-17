@@ -60,6 +60,7 @@ Between drops the site shows the archive, a countdown to the next drop, and a wa
 | --- | --- | --- |
 | Drop size | Up to about 20 pieces per drop; about 100 people online at opening | No waiting room or virtual queue. Protect against bots and double-selling, not against huge crowds |
 | Product style (sample) | Flat multi-color PLA decorative window, fridge, and wall reliefs (about 60 to 185 mm, e.g. the MakerWorld *Window Clapper* style: optional 10×2 mm magnet pocket vs. flat back for tape, standard and 150% sizes; Appendix C) | Lightweight flat pieces fit InPost parcel size `A`. Variants cover size, mounting option, and colorway. G3 product safety must cover small-magnet and non-toy warnings. MakerWorld items are demo fixtures only; commercial sales require original or commercially licensed designs |
+| Visual direction | Cool tactile Neumorphism: porcelain-lavender surfaces (`#ECEFF7`, `#F6F8FC`, `#E2E7F2`), deep midnight-indigo ink (`#16182E`), cobalt-indigo accent (`#4338CA`), self-hosted `Plus Jakarta Sans Variable` (`49 KB`, `latin` + `latin-ext`) | Static embossed/inset shadows (never animated). All text and interactive border/focus pairs verified `>= 4.5:1` / `>= 3:1` WCAG 2.1 AA by `scripts/check-contrast.ts` |
 | Fulfilment | Ready stock, limited editions; several units per design; optional color or size variants | Stock is a counter per variant. No made-to-order or pre-order flow in v1 |
 | Market | Poland only; Polish site; PLN | One language, one currency, domestic shipping. Internationalization is deferred, but all UI text lives in one dictionary |
 | Business | Registered sole proprietorship (JDG), VAT payer | Prices are stored as final (gross) amounts. VAT and invoicing details are DEFERRED |
@@ -1041,7 +1042,7 @@ Standard commands (defined in M0): `pnpm dev`, `pnpm check` (lint, typecheck, te
 | ID | Milestone | Depends on | Size | Status |
 | --- | --- | --- | --- | --- |
 | M0 | Accounts, scaffold, first deploy, fact verification | None | S | Done |
-| M1 | Design system and site shell | M0 | M | Not started |
+| M1 | Design system and site shell | M0 | M | Done |
 | M2 | CMS and content pipeline | M0 | M | Not started |
 | M3 | Home page: hero, drop states, product stages | M1, M2 | L | Not started |
 | M4 | Product pages, archive, SEO | M3 | M | Not started |
@@ -1073,8 +1074,8 @@ Size: S is under one working session, M is one to two, L is two to four. The def
 - *Acceptance:* Passed (`2026-12-17`). Local `pnpm check` and `pnpm test:e2e` pass, PR CI is green, and live staging (`https://pycshop-staging.krepiec15.workers.dev`) serves the Polish placeholder at `/` and `200` `{"ok":true,"db":"ok"}` at `/api/health` against EU `pycshop-staging` D1.
 
 **M1. Design system and site shell**
-- *Deliverables:* tokens (color, type scale, spacing, radii, motion). Self-hosted variable fonts with Latin Extended-A and adjusted fallback metrics. Layout, header, footer, skip link, focus styles. `Reveal` utility and reduced-motion base. 404 and 500 pages. Non-production `/dev/components` gallery.
-- *Acceptance:* axe finds no serious or critical issues. Tab order is logical. Contrast of every token pair passes AA by script. CLS is 0 on the shell. Layout verified at 360, 768, and 1280 px. Reduced motion verified.
+- *Deliverables:* tokens (`src/styles/tokens.css`: cool tactile Neumorphism color, type scale, spacing, radii, static shadows, motion), `motion.css`, `base.css`. Self-hosted `Plus Jakarta Sans Variable` (`latin` + `latin-ext`, `49,076` bytes in 2 WOFF2 files) with adjusted fallback metrics. `BaseLayout`, `SiteHeader`, `SiteFooter`, `SkipLink`, UI primitives (`Button`, `Badge`, `Dialog`, `Icon`, `VisuallyHidden`). `reduced-motion` and `Reveal` utilities. `404` and `500` pages. Non-production `/dev/components` gallery (404 in production). `scripts/check-contrast.ts`.
+- *Acceptance:* Passed (`2026-12-17`). `scripts/check-contrast.ts` passes all 20 WCAG 2.1 AA pairs and font budget; Playwright + `@axe-core/playwright` (`4.14.1`, MPL-2.0) finds zero serious/critical issues across `/`, `/404`, `/dev/components`; zero horizontal overflow across `320`, `360`, `768`, `1280` px; `CLS = 0`; keyboard tab order, `<dialog>` `Esc`/focus restoration, and `prefers-reduced-motion` verified. Base CSS is `6.29 KB` gzip.
 
 **M2. CMS and content pipeline**
 - *Deliverables:* Sanity Studio with schemas `siteSettings`, `drop`, `product` (with `variants[]`), `project`, `page`. Validation rules: alt text required, price in multiples of 0.01, unique SKU, minimum image size. Demo content matching Appendix C (one ended drop, one scheduled drop, sample products, three archive projects). Typed, Zod-validated query layer used at build time. Image and video helpers. Sanity webhook to GitHub workflow dispatch. Staging builds drafts. Production builds published content only.
@@ -1256,7 +1257,7 @@ Verify each item against official documentation in M0 (or when its area is first
 | # | Question | Needed by |
 | --- | --- | --- |
 | 1 | Brand name and domain name | M0 (email DNS, Access, Turnstile need a domain) |
-| 2 | Visual direction: references you like, typography feel, color mood | M1 |
+| 2 | Visual direction: references you like, typography feel, color mood | M1 (Done: cool tactile Neumorphism + Plus Jakarta Sans Variable) |
 | 3 | Photography and video plan: who shoots, backgrounds, images per product | M2 |
 | 4 | Drop rhythm: how often, which day and hour, typical number of designs and units | M2, M6 |
 | 5 | Purchase limits: maximum per order for each variant and for the whole drop | M7 |

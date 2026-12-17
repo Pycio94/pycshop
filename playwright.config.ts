@@ -11,9 +11,9 @@ export default defineConfig({
     trace: 'on-first-retry',
   },
   webServer: {
-    command: 'pnpm preview --host 127.0.0.1 --port 4321',
+    command: 'pnpm build:staging && pnpm preview --host 127.0.0.1 --port 4321',
     url: 'http://127.0.0.1:4321/api/health',
     reuseExistingServer: !process.env.CI,
-    timeout: 60_000,
+    timeout: 90_000,
   },
 });

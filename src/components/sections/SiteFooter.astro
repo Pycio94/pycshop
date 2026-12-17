@@ -1,0 +1,43 @@
+---
+import { pl } from '../../i18n/pl';
+
+const legalLinks = [
+  { href: '/regulamin', label: pl.footer.terms },
+  { href: '/polityka-prywatnosci', label: pl.footer.privacy },
+  { href: '/cookies', label: pl.footer.cookies },
+  { href: '/dostawa-i-zwroty', label: pl.footer.shipping },
+];
+---
+
+<footer class="mt-auto border-t border-[var(--border-subtle)] bg-[var(--bg-sunken)]/70">
+  <div class="mx-auto flex max-w-[var(--container-max)] flex-col gap-6 px-4 py-10 sm:flex-row sm:items-start sm:justify-between sm:px-6">
+    <div class="space-y-1.5">
+      <p class="text-base font-bold tracking-tight text-[var(--text-primary)]">{pl.siteName}</p>
+      <p class="text-sm text-[var(--text-secondary)]">{pl.footer.tagline}</p>
+      <p class="text-xs text-[var(--text-muted)]">
+        {`${pl.footer.copyrightPrefix} ${pl.siteName}`}
+      </p>
+    </div>
+
+    <div class="space-y-3">
+      <h2 class="text-xs font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+        {pl.footer.legalHeading}
+      </h2>
+      <ul class="m-0 flex flex-wrap gap-x-5 gap-y-2 list-none p-0 text-sm">
+        {legalLinks.map((item) => (
+          <li>
+            <a
+              href={item.href}
+              class="nav-link inline-flex min-h-[44px] items-center text-[var(--text-secondary)] underline-offset-4 hover:underline"
+            >
+              {item.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+      <div data-consent-slot class="text-xs text-[var(--text-muted)]">
+        <slot name="consent">{pl.footer.consentPlaceholder}</slot>
+      </div>
+    </div>
+  </div>
+</footer>

@@ -1,0 +1,58 @@
+---
+import { pl } from '../../i18n/pl';
+
+interface Props {
+  currentPath?: string;
+}
+
+const { currentPath = Astro.url.pathname } = Astro.props;
+
+const links = [
+  { href: '/', label: pl.nav.home },
+  { href: '/archiwum', label: pl.nav.archive },
+  { href: '/o-mnie', label: pl.nav.about },
+];
+---
+
+<header class="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/92 backdrop-blur-sm">
+  <div class="mx-auto flex min-h-[var(--header-h)] max-w-[var(--container-max)] items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6">
+    <a
+      href="/"
+      class="inline-flex min-h-[44px] shrink-0 items-center gap-2 text-base font-bold tracking-tight text-[var(--text-primary)] no-underline sm:gap-2.5 sm:text-lg"
+    >
+      <span
+        aria-hidden="true"
+        class="surface-ink inline-flex h-7 w-7 items-center justify-center rounded-xl text-xs font-bold tracking-wider sm:h-8 sm:w-8"
+      >
+        P
+      </span>
+      <span>{pl.siteName}</span>
+    </a>
+
+    <nav aria-label={pl.nav.mainNavLabel} class="flex items-center gap-1 sm:gap-2">
+      <ul class="m-0 flex list-none items-center gap-0.5 p-0 sm:gap-2">
+        {links.map((link) => {
+          const isActive =
+            link.href === '/' ? currentPath === '/' : currentPath.startsWith(link.href);
+          return (
+            <li>
+              <a
+                href={link.href}
+                aria-current={isActive ? 'page' : undefined}
+                class:list={[
+                  'nav-link inline-flex min-h-[44px] items-center whitespace-nowrap rounded-full px-2.5 text-xs font-medium no-underline transition-colors duration-150 sm:px-3.5 sm:text-sm',
+                  isActive
+                    ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-raised-sm)]'
+                    : 'text-[var(--text-secondary)]',
+                ]}
+              >
+                {link.label}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+      <slot name="actions" />
+    </nav>
+  </div>
+</header>

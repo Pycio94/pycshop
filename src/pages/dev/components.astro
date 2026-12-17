@@ -1,0 +1,141 @@
+---
+import { env } from 'cloudflare:workers';
+import Badge from '../../components/ui/Badge.astro';
+import Button from '../../components/ui/Button.astro';
+import Dialog from '../../components/ui/Dialog.astro';
+import Icon from '../../components/ui/Icon.astro';
+import { pl } from '../../i18n/pl';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+export const prerender = false;
+
+if (env.ENVIRONMENT === 'production') {
+  return new Response(null, { status: 404 });
+}
+
+const swatches = [
+  { name: '--bg-canvas', value: '#ECEFF7', fg: '#16182E' },
+  { name: '--bg-surface', value: '#F6F8FC', fg: '#16182E' },
+  { name: '--bg-sunken', value: '#E2E7F2', fg: '#16182E' },
+  { name: '--bg-ink', value: '#16182E', fg: '#F6F8FC' },
+  { name: '--accent', value: '#4338CA', fg: '#FFFFFF' },
+];
+---
+
+<BaseLayout title={pl.dev.componentsTitle} noindex={true}>
+  <div class="mx-auto max-w-[var(--container-max)] space-y-10 px-4 py-12 sm:px-6">
+    <header class="surface-raised rounded-[var(--radius-lg)] p-6 sm:p-8">
+      <Badge tone="accent">DEV · M1</Badge>
+      <h1 class="mt-4 text-[var(--text-2xl)] font-bold tracking-tight text-[var(--text-primary)]">
+        {pl.dev.componentsHeading}
+      </h1>
+      <p class="mt-2 max-w-2xl text-[var(--text-base)] text-[var(--text-secondary)]">
+        {pl.dev.componentsLead}
+      </p>
+    </header>
+
+    <section class="space-y-4">
+      <h2 class="text-[var(--text-xl)] font-semibold text-[var(--text-primary)]">
+        {pl.dev.paletteSection}
+      </h2>
+      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        {swatches.map((swatch) => (
+          <div
+            class="surface-raised-sm rounded-[var(--radius-md)] p-4"
+            style={`background-color: ${swatch.value}; color: ${swatch.fg};`}
+          >
+            <p class="text-sm font-semibold">{swatch.name}</p>
+            <p class="tabular-nums mt-1 text-xs opacity-90">{swatch.value}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <section class="surface-raised space-y-4 rounded-[var(--radius-lg)] p-6 sm:p-8">
+      <h2 class="text-[var(--text-xl)] font-semibold text-[var(--text-primary)]">
+        {pl.dev.typographySection}
+      </h2>
+      <p class="tabular-nums text-[var(--text-lg)] font-medium text-[var(--text-primary)]">
+        {pl.dev.polishSample}
+      </p>
+      <p class="text-sm text-[var(--text-secondary)]">{pl.dev.polishSample}</p>
+    </section>
+
+    <section class="surface-raised space-y-6 rounded-[var(--radius-lg)] p-6 sm:p-8">
+      <h2 class="text-[var(--text-xl)] font-semibold text-[var(--text-primary)]">
+        {pl.dev.controlsSection}
+      </h2>
+
+      <div class="flex flex-wrap items-center gap-3">
+        <Button variant="primary">
+          <Icon name="cart" size={18} />
+          <span>{pl.dev.primaryAction}</span>
+        </Button>
+        <Button variant="secondary" href="/archiwum">
+          <span>{pl.dev.secondaryAction}</span>
+          <Icon name="arrow-right" size={18} />
+        </Button>
+        <Button variant="ghost">{pl.dev.ghostAction}</Button>
+        <Button id="dev-open-dialog" variant="secondary">
+          {pl.dev.openDialog}
+        </Button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <Badge tone="neutral">Neutral</Badge>
+        <Badge tone="accent">Drop #01</Badge>
+        <Badge tone="ok">
+          <Icon name="check" size={14} />
+          <span>Dostępny · 3 szt.</span>
+        </Badge>
+        <Badge tone="warn">
+          <Icon name="alert" size={14} />
+          <span>Ostatnia sztuka</span>
+        </Badge>
+        <Badge tone="danger">Wyprzedano</Badge>
+      </div>
+
+      <div class="max-w-md space-y-2">
+        <label
+          for="dev-sample-email"
+          class="block text-sm font-semibold text-[var(--text-primary)]"
+        >
+          {pl.dev.sampleInputLabel}
+        </label>
+        <input
+          id="dev-sample-email"
+          type="email"
+          autocomplete="email"
+          inputmode="email"
+          aria-describedby="dev-sample-email-hint"
+          placeholder={pl.dev.sampleInputPlaceholder}
+          class="surface-sunken min-h-[44px] w-full rounded-[var(--radius-sm)] border border-[var(--border-control)] px-3.5 py-2 text-[var(--text-base)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+        />
+        <p id="dev-sample-email-hint" class="text-xs text-[var(--text-secondary)]">
+          {pl.dev.sampleInputHint}
+        </p>
+      </div>
+    </section>
+
+    <section data-reveal="pending" class="surface-raised rounded-[var(--radius-lg)] p-6 sm:p-8">
+      <h2 class="text-[var(--text-xl)] font-semibold text-[var(--text-primary)]">
+        {pl.dev.revealSection}
+      </h2>
+      <p class="mt-2 text-[var(--text-base)] text-[var(--text-secondary)]">{pl.dev.revealBody}</p>
+    </section>
+  </div>
+
+  <Dialog id="dev-sample-dialog" title={pl.dev.dialogTitle}>
+    <p class="text-[var(--text-base)] text-[var(--text-secondary)]">{pl.dev.dialogBody}</p>
+  </Dialog>
+</BaseLayout>
+
+<script is:inline>
+  (() => {
+    const opener = document.getElementById('dev-open-dialog');
+    const dialog = document.getElementById('dev-sample-dialog');
+    if (opener && dialog instanceof HTMLDialogElement) {
+      opener.addEventListener('click', () => dialog.showModal());
+    }
+  })();
+</script>

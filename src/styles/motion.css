@@ -1,0 +1,89 @@
+/* Reveal entrances & tactile confirmations (SPEC.md §2.5) */
+
+html.js:not(.reveal-fallback) [data-reveal='pending'] {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
+[data-reveal='visible'],
+html.reveal-fallback [data-reveal] {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--dur-chapter) var(--ease-standard),
+    transform var(--dur-chapter) var(--ease-standard);
+}
+
+.btn-press {
+  transition:
+    transform var(--dur-fast) var(--ease-standard),
+    opacity var(--dur-fast) var(--ease-standard);
+}
+
+.btn-press:active {
+  transform: scale(0.98);
+}
+
+/* Native <dialog> backdrop & surface transition */
+dialog.pyc-dialog {
+  opacity: 0;
+  transform: translateY(8px) scale(0.99);
+  transition:
+    opacity var(--dur-fast) var(--ease-standard),
+    transform var(--dur-fast) var(--ease-standard),
+    display var(--dur-fast) allow-discrete,
+    overlay var(--dur-fast) allow-discrete;
+}
+
+dialog.pyc-dialog[open] {
+  opacity: 1;
+  transform: none;
+}
+
+@starting-style {
+  dialog.pyc-dialog[open] {
+    opacity: 0;
+    transform: translateY(8px) scale(0.99);
+  }
+}
+
+dialog.pyc-dialog::backdrop {
+  background-color: rgba(22, 24, 46, 0.45);
+  opacity: 0;
+  transition:
+    opacity var(--dur-fast) var(--ease-standard),
+    display var(--dur-fast) allow-discrete,
+    overlay var(--dur-fast) allow-discrete;
+}
+
+dialog.pyc-dialog[open]::backdrop {
+  opacity: 1;
+}
+
+@starting-style {
+  dialog.pyc-dialog[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  html.js [data-reveal],
+  html.js:not(.reveal-fallback) [data-reveal='pending'],
+  [data-reveal='visible'] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .btn-press,
+  .btn-press:active,
+  dialog.pyc-dialog,
+  dialog.pyc-dialog::backdrop {
+    transform: none;
+    transition: none;
+  }
+}

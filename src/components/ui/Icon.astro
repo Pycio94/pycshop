@@ -1,0 +1,42 @@
+---
+export type IconName = 'arrow-right' | 'close' | 'menu' | 'cart' | 'check' | 'alert';
+
+interface Props {
+  name: IconName;
+  size?: number;
+  class?: string;
+}
+
+const { name, size = 20, class: className = '' } = Astro.props;
+---
+
+<svg
+  width={size}
+  height={size}
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  aria-hidden="true"
+  class:list={['shrink-0', className]}
+>
+  {name === 'arrow-right' && <path d="M5 12h14M13 5l7 7-7 7" />}
+  {name === 'close' && <path d="M18 6L6 18M6 6l12 12" />}
+  {name === 'menu' && <path d="M4 7h16M4 12h16M4 17h16" />}
+  {name === 'cart' && (
+    <>
+      <circle cx="9" cy="20" r="1.5" />
+      <circle cx="18" cy="20" r="1.5" />
+      <path d="M3 4h2l2.4 11.2a1 1 0 001 .8h9.8a1 1 0 001-.8L21 7H6" />
+    </>
+  )}
+  {name === 'check' && <path d="M20 6L9 17l-5-5" />}
+  {name === 'alert' && (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 8v5M12 16h.01" />
+    </>
+  )}
+</svg>

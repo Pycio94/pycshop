@@ -1,0 +1,54 @@
+---
+interface Props {
+  variant?: 'primary' | 'secondary' | 'ghost';
+  href?: string;
+  type?: 'button' | 'submit' | 'reset';
+  disabled?: boolean;
+  class?: string;
+  id?: string;
+  ariaLabel?: string;
+}
+
+const {
+  variant = 'primary',
+  href,
+  type = 'button',
+  disabled = false,
+  class: className = '',
+  id,
+  ariaLabel,
+} = Astro.props;
+
+const variantStyles: Record<'primary' | 'secondary' | 'ghost', string> = {
+  primary:
+    'bg-[var(--bg-ink)] text-[var(--text-on-ink)] shadow-[var(--shadow-ink)] border border-transparent hover:bg-[var(--bg-ink-hover)]',
+  secondary:
+    'bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-control)] shadow-[var(--shadow-raised-sm)] hover:bg-[var(--bg-canvas)]',
+  ghost:
+    'bg-transparent text-[var(--text-primary)] border border-transparent hover:bg-[var(--bg-sunken)]',
+};
+
+const baseClasses =
+  'btn-press inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold no-underline cursor-pointer disabled:cursor-not-allowed disabled:opacity-55';
+---
+
+{href ? (
+  <a
+    id={id}
+    href={href}
+    aria-label={ariaLabel}
+    class:list={[baseClasses, variantStyles[variant], className]}
+  >
+    <slot />
+  </a>
+) : (
+  <button
+    id={id}
+    type={type}
+    disabled={disabled}
+    aria-label={ariaLabel}
+    class:list={[baseClasses, variantStyles[variant], className]}
+  >
+    <slot />
+  </button>
+)}

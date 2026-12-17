@@ -6,8 +6,8 @@
 | --- | --- |
 | Source of truth | [SPEC.md](file:///e:/Workspace/pycshop/SPEC.md) (Draft v0.1, 2026-12-16) |
 | Target workspace | `e:\Workspace\pycshop` |
-| Status | `M0` Done — Ready for `M1` |
-| Current milestone | `M1` — Design system and site shell |
+| Status | `M1` Done — Ready for `M2` (or `M5` in parallel) |
+| Current milestone | `M2` — CMS and content pipeline |
 | Methodology | Spec-Driven Development (SDD): one milestone per cycle, spec-first conflict resolution |
 | Site language | Polish (`src/i18n/pl.ts`); code, identifiers, CMS field names, and docs in English |
 
@@ -221,15 +221,15 @@ flowchart TD
   - `src/pages/404.astro`, `src/pages/500.astro`, `src/pages/dev/components.astro`
   - `scripts/check-contrast.ts`
 - **Ordered Steps:**
-  - [ ] Self-host <= 2 variable WOFF2 font files (`<= 60 KB` total) subsetted with **Latin Extended-A** (`ą ć ę ł ń ó ś ź ż`), preloaded with `font-display: swap` and adjusted `size-adjust`/`ascent-override`.
-  - [ ] Define color, fluid `clamp()` type/spacing, radii, `scrollbar-gutter: stable`, `svh`/`dvh`, `--reel-aspect`, and `--dur-*`/`--ease-*` tokens in `tokens.css`.
-  - [ ] Build `BaseLayout.astro` with `lang="pl"`, skip link, landmarks, reserved footer legal/consent gate slots, `html.js` initializer + `<noscript>` and 3s reveal failsafe.
-  - [ ] Implement `src/lib/motion/reduced-motion.ts` and `reveal.ts` (one shared `IntersectionObserver`, one-shot entrances, instant fallback under `prefers-reduced-motion: reduce`).
-  - [ ] Build UI primitives, `404`/`500` pages, and non-production `/dev/components` gallery.
+  - [x] Self-host <= 2 variable WOFF2 font files (`<= 60 KB` total) subsetted with **Latin Extended-A** (`ą ć ę ł ń ó ś ź ż`), preloaded with `font-display: swap` and adjusted `size-adjust`/`ascent-override` (`Plus Jakarta Sans Variable`, 2 files, `49,076` bytes).
+  - [x] Define cool tactile Neumorphism color, fluid `clamp()` type/spacing, radii, `scrollbar-gutter: stable`, `svh`/`dvh`, `--reel-aspect`, and `--dur-*`/`--ease-*` tokens in `tokens.css`.
+  - [x] Build `BaseLayout.astro` with `lang="pl"`, skip link, landmarks, reserved footer legal/consent gate slots, `html.js` initializer + `<noscript>` and 3s reveal failsafe.
+  - [x] Implement `src/lib/motion/reduced-motion.ts` and `reveal.ts` (one shared `IntersectionObserver`, one-shot entrances, instant fallback under `prefers-reduced-motion: reduce`).
+  - [x] Build UI primitives, `404`/`500` pages, and non-production `/dev/components` gallery (404 in production).
 - **Verification & Acceptance Gate:**
-  - Automated token contrast script passes WCAG AA (`>= 4.5:1` normal text, `>= 3:1` large text/UI/focus rings).
-  - Playwright + axe-core finds zero serious/critical issues on shell and `/dev/components`.
-  - Manual keyboard tab-order check, `360px`/`768px`/`1280px` & `200%` zoom layout check, `CLS = 0`, and `prefers-reduced-motion` check pass.
+  - [x] Automated token contrast script (`scripts/check-contrast.ts`) passes WCAG AA on all 20 token pairs and verifies font budget (`49,076 <= 61,440` bytes).
+  - [x] Playwright + `@axe-core/playwright` finds zero serious/critical issues on `/`, `/404`, and `/dev/components`.
+  - [x] Keyboard tab order, `<dialog>` focus restoration, `320px`/`360px`/`768px`/`1280px` zero overflow, `CLS = 0`, and `prefers-reduced-motion` verified (`BaseLayout` CSS `6.29 KB` gzip).
 
 #### `M2`: CMS and content pipeline
 - **Goal & Spec Refs:** Provision Sanity Studio schemas, build-time Zod-validated query layer, media helpers, Appendix C demo fixtures, and staging/prod webhook trigger. (`SPEC.md` §§1.1 D8/D10/D24, 2.7, 3.1, 7.3 M2, Appendix A `[V7, V18]`, Appendix C)

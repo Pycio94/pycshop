@@ -1,0 +1,28 @@
+---
+export type BadgeTone = 'neutral' | 'accent' | 'ok' | 'warn' | 'danger';
+
+interface Props {
+  tone?: BadgeTone;
+  class?: string;
+}
+
+const { tone = 'neutral', class: className = '' } = Astro.props;
+
+const toneStyles: Record<BadgeTone, string> = {
+  neutral: 'bg-[var(--bg-sunken)] text-[var(--text-secondary)] border-[var(--border-subtle)]',
+  accent: 'bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--border-subtle)]',
+  ok: 'bg-[var(--status-ok-bg)] text-[var(--status-ok-text)] border-transparent',
+  warn: 'bg-[var(--status-warn-bg)] text-[var(--status-warn-text)] border-transparent',
+  danger: 'bg-[var(--status-danger-bg)] text-[var(--status-danger-text)] border-transparent',
+};
+---
+
+<span
+  class:list={[
+    'tabular-nums inline-flex min-h-7 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold tracking-wide',
+    toneStyles[tone],
+    className,
+  ]}
+>
+  <slot />
+</span>

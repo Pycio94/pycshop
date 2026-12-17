@@ -1,0 +1,81 @@
+---
+import '../styles/base.css';
+import SiteFooter from '../components/sections/SiteFooter.astro';
+import SiteHeader from '../components/sections/SiteHeader.astro';
+import SkipLink from '../components/sections/SkipLink.astro';
+import { pl } from '../i18n/pl';
+
+interface Props {
+  title: string;
+  description?: string;
+  noindex?: boolean;
+}
+
+const { title, description = '', noindex = import.meta.env.MODE !== 'production' } = Astro.props;
+---
+
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{title}</title>
+    {description && <meta name="description" content={description} />}
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
+    <link
+      rel="preload"
+      href="/fonts/plus-jakarta-sans-latin-ext-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/fonts/plus-jakarta-sans-latin-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <script is:inline>
+      (() => {
+        const root = document.documentElement;
+        root.classList.add('js');
+        window.__pycRevealTimer = window.setTimeout(() => {
+          root.classList.add('reveal-fallback');
+        }, 3000);
+      })();
+    </script>
+    <noscript>
+      <style>
+        [data-reveal] {
+          opacity: 1 !important;
+          transform: none !important;
+        }
+      </style>
+    </noscript>
+  </head>
+  <body class="flex min-h-dvh flex-col">
+    <SkipLink />
+    <SiteHeader>
+      <slot name="header-actions" slot="actions" />
+    </SiteHeader>
+    <main id="main-content" class="flex-1">
+      <slot />
+    </main>
+    <SiteFooter>
+      <slot name="consent" slot="consent">
+        {pl.footer.consentPlaceholder}
+      </slot>
+    </SiteFooter>
+    <script>
+      import { initReveal } from '../lib/motion/reveal';
+
+      initReveal();
+      const timer = (window as Window & { __pycRevealTimer?: number }).__pycRevealTimer;
+      if (timer !== undefined) {
+        window.clearTimeout(timer);
+      }
+      document.documentElement.classList.remove('reveal-fallback');
+    </script>
+  </body>
+</html>
