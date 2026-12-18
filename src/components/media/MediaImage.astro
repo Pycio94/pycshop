@@ -1,0 +1,59 @@
+---
+import { getSanityImageConfig } from '../../lib/cms/client';
+import { buildImageSrcSet, buildImageUrl } from '../../lib/cms/media';
+import type { MediaPhoto } from '../../lib/cms/schemas';
+
+interface Props {
+  photo: MediaPhoto;
+  sizes?: string;
+  aspectRatio?: number;
+  priority?: boolean;
+  class?: string;
+}
+
+const {
+  photo,
+  sizes = '(min-width: 1024px) 45vw, 94vw',
+  aspectRatio,
+  priority = false,
+  class: className = '',
+} = Astro.props;
+
+const sanityCfg = getSanityImageConfig();
+const src = buildImageUrl(
+  photo,
+  {
+    width: 1280,
+    height: aspectRatio ? Math.round(1280 / aspectRatio) : undefined,
+  },
+  sanityCfg,
+);
+const srcset = buildImageSrcSet(photo, sanityCfg, aspectRatio);
+
+const width = photo.asset.width;
+const height = aspectRatio ? Math.round(photo.asset.width / aspectRatio) : photo.asset.height;
+
+const placeholderStyles = [
+  `background-color: ${photo.asset.dominantColor ?? 'var(--bg-sunken)'}`,
+  photo.asset.lqip ? `background-image: url('${photo.asset.lqip}')` : '',
+  'background-size: cover',
+  'background-position: center',
+]
+  .filter(Boolean)
+  .join('; ');
+---
+
+<img
+  src={src}
+  srcset={srcset}
+  sizes={sizes}
+  width={width}
+  height={height}
+  alt={photo.isDecorative ? '' : photo.alt}
+  aria-hidden={photo.isDecorative ? 'true' : undefined}
+  loading={priority ? 'eager' : 'lazy'}
+  fetchpriority={priority ? 'high' : undefined}
+  decoding="async"
+  style={placeholderStyles}
+  class:list={['block h-auto w-full object-cover', className]}
+/>

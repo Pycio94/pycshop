@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img" aria-label="Sanie Crash relief">
+  <rect width="800" height="1000" fill="#eceff7"/>
+  <rect x="110" y="160" width="580" height="680" rx="36" fill="#f6f8fc" stroke="#c7d0e6" stroke-width="4"/>
+  <polygon points="400,245 480,315 565,335 520,425 560,515 465,540 400,610 335,540 240,515 280,425 235,335 320,315" fill="#16182e"/>
+  <rect x="295" y="375" width="210" height="90" rx="18" fill="#b91c1c"/>
+  <path d="M275 495 H525" stroke="#eab308" stroke-width="14" stroke-linecap="round"/>
+  <text x="400" y="750" text-anchor="middle" font-family="sans-serif" font-size="28" font-weight="700" fill="#16182e">SANIE · 122×98 mm</text>
+</svg>

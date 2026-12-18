@@ -10,6 +10,7 @@ export default tseslint.config(
       '.cloudflare/**',
       '.wrangler/**',
       'node_modules/**',
+      'studio/**',
       'playwright-report/**',
       'test-results/**',
     ],

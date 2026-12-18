@@ -1,9 +1,12 @@
 # Dependencies
 node_modules/
+studio/node_modules/
 .pnpm-store/
 
 # Build outputs
 dist/
+studio/dist/
+studio/.sanity/
 .astro/
 .cloudflare/
 .wrangler/

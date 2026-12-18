@@ -27,6 +27,10 @@ export const pl = {
   ui: {
     close: 'Zamknij',
   },
+  media: {
+    playVideo: 'Odtwórz wideo',
+    pauseVideo: 'Wstrzymaj wideo',
+  },
   errors: {
     notFoundTitle: 'Nie znaleziono strony — pycshop',
     notFoundCode: '404',

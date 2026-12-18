@@ -46,3 +46,12 @@ Copy `.dev.vars.example` to `.dev.vars` (never commit `.dev.vars`).
    - `CLOUDFLARE_ACCOUNT_ID`
    - Optional `STAGING_URL` repository variable for the post-deploy smoke test (e.g. `https://pycshop-staging.<subdomain>.workers.dev`).
 5. Trigger or push to `main` to run `deploy-staging` and verify `GET /` and `GET /api/health` on staging.
+
+## Sanity CMS Setup (M2)
+
+- Local and CI builds automatically fall back to validated Appendix C demo fixtures when `SANITY_PROJECT_ID` is unset.
+- Studio schemas and deployment instructions live in [`studio/README.md`](./studio/README.md).
+- To connect a live Sanity project to staging:
+  1. Add `SANITY_PROJECT_ID` and `SANITY_DATASET` (`production`) as GitHub Actions variables, and `SANITY_READ_TOKEN` (Viewer token for staging drafts) as a GitHub Actions secret.
+  2. Configure the Sanity webhook in `studio/README.md` to dispatch `sanity-change` to GitHub.
+  3. Optionally seed Appendix C documents with `SANITY_PROJECT_ID=... SANITY_WRITE_TOKEN=... node --experimental-strip-types scripts/seed-sanity.ts` (then upload 2000+ px photos in Studio).

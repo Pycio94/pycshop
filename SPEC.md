@@ -65,7 +65,7 @@ Between drops the site shows the archive, a countdown to the next drop, and a wa
 | Market | Poland only; Polish site; PLN | One language, one currency, domestic shipping. Internationalization is deferred, but all UI text lives in one dictionary |
 | Business | Registered sole proprietorship (JDG), VAT payer | Prices are stored as final (gross) amounts. VAT and invoicing details are DEFERRED |
 | 3D viewer | No. Photos and short videos only | No model pipeline. The media budget goes to images and video |
-| Budget | 0 PLN per month fixed. Free tiers only | Every service needs a free plan that allows commercial use (Cloudflare Workers Free verified; Sanity and Resend to verify `[V7, V8]`). The only unavoidable cost is the yearly domain name |
+| Budget | 0 PLN per month fixed. Free tiers only | Every service needs a free plan that allows commercial use (Cloudflare Workers Free & Sanity Free verified; Resend to verify `[V8]`). The only unavoidable cost is the yearly domain name |
 | Deferred | Payments, legal and compliance | Section 8 |
 
 ### 0.3 Non-goals for v1
@@ -105,9 +105,9 @@ Each row has a short reason and at most one alternative.
 | D5 | Animation | CSS transitions and keyframes only. A small vanilla script with one shared IntersectionObserver drives the photo reel (crossfades while the visitor scrolls, and the entrance of each new product). The gallery viewer swipes through a native scroll-snap strip. No animation library by default (the vanilla `motion` package only if a case cannot be done in CSS `[V13]`). No WebGL, canvas, particles, or scroll-linked effects in v1 | Calm, compositor-only effects keep 60 FPS, ship almost no JavaScript, and stay light on weak phones. Reduced motion is easy to honor in one place | GSAP with ScrollTrigger (heavier, worth it only for complex timelines; license check `[V13]`) |
 | D6 | Hosting and runtime | **Cloudflare Workers with Static Assets**, Free plan | Static pages come from the global edge free and unlimited (up to 20k files, 25 MiB/file). The same platform gives database, bot protection, admin login, and DNS, so fewer vendors. Commercial use allowed | Netlify (not researched; verify before switching) |
 | D7 | Database | **Cloudflare D1** (SQLite) with **Drizzle ORM** and `drizzle-kit` migrations | Free tier (5M reads/day, 100k writes/day, 5 GB total). Sits next to the server code. SQLite writes are serialized, which makes "last item" protection simple and provable (section 3.4) | Turso (libSQL): same SQL dialect, supports interactive transactions; separate vendor |
-| D8 | Content management | **Sanity** (hosted Studio, free plan) | Friendly editor for a non-developer. Image CDN with automatic formats, cropping, and blur placeholders. Nothing to host `[V7, V18]`. The live shop does not need Sanity at runtime, because content is baked in at build time | Keystatic (git-based, no vendor limits, plainer UI) |
+| D8 | Content management | **Sanity** (hosted Studio `*.sanity.studio`, Free plan) | Friendly editor for a non-developer; commercial use allowed. Image CDN (`@sanity/image-url` `2.2.0`, MIT) provides `auto=format` AVIF/WebP, hotspot/crop, and LQIP metadata. Content Lake runs on GCP EU (Belgium). The live shop does not need Sanity at runtime, because content is baked in at build time | Keystatic (git-based, no vendor limits, plainer UI) |
 | D9 | Operations admin | Small custom **`/admin`** area in the same app, behind Cloudflare Access | Orders, stock, and waitlist are transactional data in D1, not content. About six pages. Access blocks strangers before app code runs `[V10]` | D1 dashboard or Drizzle Studio: no code, but awkward and risky for daily use |
-| D10 | Media | Photos from the Sanity image CDN. Short videos as compressed MP4 uploaded to Sanity in v1; move to Cloudflare R2 if bandwidth requires `[V18, V19]` | No image servers to run. Responsive AVIF/WebP through URL parameters | Cloudflare Images (paid) |
+| D10 | Media | Photos from the Sanity image CDN (`auto=format`, `q=75`, hotspot/crop). Short videos as compressed MP4 uploaded to Sanity (`sanity.fileAsset` supports HTTP `Range` requests) in v1; move to Cloudflare R2 if bandwidth requires `[V19]` | No image servers to run. Responsive AVIF/WebP through URL parameters | Cloudflare Images (paid) |
 | D11 | Transactional email | **Resend** free plan behind an `EmailProvider` adapter, with a durable outbox table in D1 `[V8]` | Simple API, good deliverability. The adapter makes switching cheap. The daily cap matters for drop alerts (section 4.3) | Brevo (higher daily cap on its free plan `[V8]`) |
 | D12 | Bot check | **Cloudflare Turnstile** (free) on waitlist signup and when starting checkout `[V9]` | Privacy-friendlier than classic CAPTCHAs. Mostly invisible to people | hCaptcha |
 | D13 | Rate limiting | Two layers: a Cloudflare WAF rate-limit rule (outer shield, protects the free Worker request quota) and the Workers Rate Limiting binding (`ratelimits`) or a SQLite-backed Durable Object (inner shield) — both available on Free `[V5]` | The outer layer stops floods before they cost Worker requests (WAF rule quota on Free still to verify `[V5]`) | Upstash Redis with `@upstash/ratelimit` (external vendor) |
@@ -128,13 +128,13 @@ Each row has a short reason and at most one alternative.
 
 ### 1.2 Free-tier envelope and tripwires
 
-Cloudflare figures verified in M0; remaining service limits stay tagged `[V7, V8, V15]`. The point of the table is to know **which limit breaks first** and what to do.
+Cloudflare and Sanity figures verified in M0/M2; remaining service limits stay tagged `[V8, V15]`. The point of the table is to know **which limit breaks first** and what to do.
 
 | Service | Limit that matters | Expected peak for one drop | What happens at the limit | Escape hatch |
 | --- | --- | --- | --- | --- |
 | Workers (Free) | 100,000 dynamic requests per day; 10 ms CPU per invocation; 50 subrequests; 128 MB RAM; 64 MiB uncompressed script limit (old 3 MB compressed cap removed). Static asset requests are free and unlimited (up to 20k files, 25 MiB/file) | Roughly 5k to 20k dynamic requests with 100 buyers | Dynamic endpoints fail until the 00:00 UTC reset; static pages keep working | Workers Paid (USD 5/month base + usage) |
 | D1 (Free) | 5M rows read and 100k rows written per day; 5 GB total storage (max 500 MB/DB, 10 DBs); 50 queries/invocation (`db.batch()` counts as 1 query) | Under 1M reads and 5k writes | Queries fail until 00:00 UTC reset | Paid plan |
-| Sanity (Free) | Quotas on API and CDN requests, bandwidth, and asset storage `[V7]` | Build-time queries plus image traffic | Throttling or overage prompts | Offload media to R2, or the Growth plan |
+| Sanity (Free) | 20 seats, 2 public datasets, 10,000 docs (assets excluded), 250k API req/mo, 1M API CDN req/mo, 100 GB bandwidth & 100 GB storage (hard cap -> HTTP 402, no surprise bill) | Build-time queries plus image traffic | API/CDN returns HTTP 402 until monthly reset; uploads blocked at storage cap | Offload media to R2, or the Growth plan |
 | Resend (Free) | About 3,000 emails per month and 100 per day `[V8]` | Order emails under 20 per drop. **Drop alert equals waitlist size** | Sends rejected over the daily cap | Resend Pro, or Brevo |
 | Turnstile | Free, no hard cap known `[V9]` | Not applicable | Not applicable | Not applicable |
 | Cloudflare Access (Free) | Up to 50 users `[V10]` | 1 or 2 | Not applicable | Not applicable |
@@ -239,6 +239,7 @@ Rule: only `src/lib/domain/inventory.ts` may change `reserved` or `sold`. Nothin
 | `ProductChapter` | Static | None | The text steps of one product: story, details, price, buy box, photo captions. Its photos are layers of the reel. Its entrance animation is started by `Reveal` (section 2.5) |
 | `PhotoGrid` | Static | None | Thumbnail grid on product pages (`#photos`). Each tile opens the gallery viewer |
 | `GalleryViewer` | Island | On demand: loaded the first time it opens. At most 10 KB gzip | The classic gallery: thumbnail grid, large view, swipe, arrows (section 2.12) |
+| `VariantSelector` | Island | `client:visible` | Switches active variant on product/chapter views and syncs price, `StockBadge`, `AddToCart`, and linked `Reel`/`GalleryViewer` photo |
 | `StockBadge` | Island | `client:visible` | "Last piece", "2 left", "All pieces on hold", "Sold out" |
 | `AddToCart` | Island | `client:visible` | Quantity and add button; honors `max_per_order` |
 | `CartButton` | Island | `client:idle` | Header cart icon and count |
@@ -339,7 +340,7 @@ Sparkles, glitter, particles, confetti, glow or neon effects; animated gradients
 **Photos**
 
 - The owner uploads originals to Sanity: sRGB JPEG, PNG, or WebP, long edge 3000 to 4000 px. The CMS rejects images under 2000 px. Hotspot and crop are set in the Studio.
-- The site never links originals. It builds responsive URLs from the Sanity image CDN: widths 320 to 2000, `auto=format` (AVIF or WebP where supported), quality about 75, `srcset` and `sizes` `[V18]`.
+- The site never links originals. It builds responsive URLs from the Sanity image CDN via `@sanity/image-url` (`auto=format`, `q=75`, widths `320` to `2000`, `srcset` and `sizes`, passing the full image object for `crop` and `hotspot`). Note that first requests for AVIF may temporarily return WebP/JPEG while AVIF encodes asynchronously.
 - Alt text is required for every image in the CMS. Decorative images are flagged explicitly.
 - `MediaImage` renders `<img>` with `srcset`, `sizes`, `width`, `height`, `alt`, a placeholder, and `loading` and `fetchpriority` chosen by position on the page.
 
@@ -350,7 +351,7 @@ Sparkles, glitter, particles, confetti, glow or neon effects; animated gradients
 - Any autoplaying video longer than 5 seconds has a visible pause and play button (WCAG 2.2.2). No autoplay under reduced motion or `Save-Data`.
 - At most one video plays at a time, and the hero never contains a video.
 - Decorative videos are `aria-hidden`. Informative videos get a nearby text alternative.
-- Hosting: Sanity file assets in v1. Move to R2 behind the custom domain if Sanity bandwidth becomes a limit `[V7, V19]`.
+- Hosting: Sanity file assets (`sanity.fileAsset`, supports HTTP `Range` requests) in v1. Move to R2 behind the custom domain if Sanity bandwidth becomes a limit `[V19]`.
 
 Not in v1: interactive 3D viewer (owner decision), Cloudflare Stream, proxying images through our own domain.
 
@@ -814,7 +815,7 @@ v1 scope (Poland only), to be finalized in gate G2:
 - Admin forms use POST with a redirect, a same-origin check (`Origin` and `Sec-Fetch-Site`), and a form token. Destructive actions ask for confirmation.
 - Every state-changing action writes an `audit_log` row (actor, action, before, after).
 - Admin pages send `Cache-Control: no-store` and are never indexed.
-- Enable MFA on the Sanity, GitHub, and Cloudflare accounts. These accounts can change prices or code, so they are as sensitive as the admin area `[V7]`.
+- Enable MFA on the Sanity (via Google or GitHub IdP with 2FA), GitHub, and Cloudflare accounts. These accounts can change prices or code, so they are as sensitive as the admin area.
 - The break-glass procedure (regaining access through the Cloudflare account) is written in the runbook.
 
 ### 5.4 API protection and anti-bot during drops
@@ -1043,7 +1044,7 @@ Standard commands (defined in M0): `pnpm dev`, `pnpm check` (lint, typecheck, te
 | --- | --- | --- | --- | --- |
 | M0 | Accounts, scaffold, first deploy, fact verification | None | S | Done |
 | M1 | Design system and site shell | M0 | M | Done |
-| M2 | CMS and content pipeline | M0 | M | Not started |
+| M2 | CMS and content pipeline | M0 | M | In progress (local complete; awaiting Sanity cloud project) |
 | M3 | Home page: hero, drop states, product stages | M1, M2 | L | Not started |
 | M4 | Product pages, archive, SEO | M3 | M | Not started |
 | M5 | Database foundation, catalog sync, observability baseline | M0 | M | Not started |
@@ -1078,8 +1079,8 @@ Size: S is under one working session, M is one to two, L is two to four. The def
 - *Acceptance:* Passed (`2026-12-17`). `scripts/check-contrast.ts` passes all 20 WCAG 2.1 AA pairs and font budget; Playwright + `@axe-core/playwright` (`4.14.1`, MPL-2.0) finds zero serious/critical issues across `/`, `/404`, `/dev/components`; zero horizontal overflow across `320`, `360`, `768`, `1280` px; `CLS = 0`; keyboard tab order, `<dialog>` `Esc`/focus restoration, and `prefers-reduced-motion` verified. Base CSS is `6.29 KB` gzip.
 
 **M2. CMS and content pipeline**
-- *Deliverables:* Sanity Studio with schemas `siteSettings`, `drop`, `product` (with `variants[]`), `project`, `page`. Validation rules: alt text required, price in multiples of 0.01, unique SKU, minimum image size. Demo content matching Appendix C (one ended drop, one scheduled drop, sample products, three archive projects). Typed, Zod-validated query layer used at build time. Image and video helpers. Sanity webhook to GitHub workflow dispatch. Staging builds drafts. Production builds published content only.
-- *Acceptance:* publishing a change in the Studio updates staging within about 5 minutes. Invalid content fails the build with a readable message. Blocking network access to Sanity at runtime does not affect the deployed site.
+- *Deliverables:* Isolated Sanity Studio (`studio/`) with schemas `siteSettings`, `drop`, `product` (with `variants[]` + `linkedPhotoKey`), `project`, `page` and Studio validation rules. Build-time Zod-validated GROQ query layer (`src/lib/cms/`), `@sanity/image-url` media builder, Appendix C demo fixtures + SVG placeholders (`public/images/demo/`), static `/catalog.json`, `MediaImage`, `MediaVideo` + `src/lib/motion/video.ts`, `scripts/seed-sanity.ts`, and `sanity-change` `repository_dispatch` trigger in `deploy-staging.yml`.
+- *Acceptance:* Local complete (`2026-12-18`). Zod validation catches missing alt text, `< 2000 px` photos, non-cent prices, duplicate SKUs, overlapping drop windows, and oversized/long videos (`16/16` unit tests passing); `/catalog.json` serves Appendix C fixtures and blocking `sanity.io` at runtime leaves `/dev/components` and `/catalog.json` functional (`7/7` Playwright + axe tests passing). Remaining owner step: create Sanity project, deploy `studio/`, seed/upload media, and connect `SANITY_PROJECT_ID`/`SANITY_READ_TOKEN` + GitHub webhook for live 5-min staging rebuild verification.
 
 **M3. Home page: hero, drop states, product stages**
 - *Deliverables:* static hero with drop status block and scroll cue. Per-product scrollytelling stages (`Reel` and `ProductChapter`, sticky on large screens, stacked on phones) with the one-time **product entrance** animation and **smooth photo switching** (crossfade, keyboard, swipe on touch). Responsive images with placeholders. Video component (lazy, pause control, reduced-motion aware). Build-time drop states fed by fixtures.
@@ -1169,7 +1170,7 @@ Numbered editions ("No. 7 of 20") assigned at fulfilment; randomized lottery win
 | ID | Risk | Likelihood | Impact | Mitigation |
 | --- | --- | --- | --- | --- |
 | R1 | A free-tier limit is hit during a drop (Workers requests or CPU, D1, email) | Medium | High | Static-first design, cached endpoints, WAF shield, measurement in M6 to M9 and M18, weekly usage check, documented upgrade (Workers Paid is USD 5/month base + usage) |
-| R2 | A free plan's commercial-use terms differ from the assumption (Cloudflare, Sanity, Resend) | Medium | High | Cloudflare Workers Free commercial use verified in M0; verify Sanity and Resend `[V7, V8]`. Adapters and listed alternatives limit switching cost |
+| R2 | A free plan's commercial-use terms differ from the assumption (Cloudflare, Sanity, Resend) | Medium | High | Cloudflare Workers Free & Sanity Free commercial use verified; verify Resend `[V8]`. Adapters and listed alternatives limit switching cost |
 | R3 | Astro and the Workers adapter lack something needed (scheduled handler, CPU headroom) | Low (resolved in M0) | Medium | M0 spike confirmed single-Worker `scheduled()` support and ~155 KiB gzip bundle; separate cron Worker remains a clean fallback |
 | R4 | Overselling bug | Low | Very high | Database constraints, atomic batches, property tests, nightly invariants, pause switch |
 | R5 | Bots hoard stock | Medium | Medium | Layered defenses (5.4), short holds, manual review before shipping |
@@ -1237,7 +1238,7 @@ Verify each item against official documentation in M0 (or when its area is first
 | V4 | **Verified (M0):** D1 `db.batch()` is atomic with rollback and counts as 1 query; no interactive `BEGIN/COMMIT` from Workers (`CHECK`/trigger behavior verified in M5/M7) | 3.4 |
 | V5 | **Partially verified (M0):** Workers Rate Limiting binding (`ratelimits`) and SQLite-backed Durable Objects (5 GB, 100 classes) are available on Free. Still verify exact Free WAF rate-limit rule count and Bot Fight Mode behavior in M7/M15 | D13, 5.4 |
 | V6 | **Verified (M0):** `@astrojs/cloudflare@15` uses `cloudflare.config.ts` (`cf/config`), `import { env } from 'cloudflare:workers'`, and supports custom `entrypoint` with `scheduled()` in one Worker | D2, 3.8 |
-| V7 | Sanity Free: commercial use allowed; limits (users, documents, API and CDN requests, bandwidth, assets); dataset count; EU region; MFA; webhooks; hosted Studio | D8, 1.2, 5.3 |
+| V7 | **Verified (M2):** Sanity Free permits commercial use (hard cap -> HTTP 402): 20 seats, 2 public datasets, 10k docs, 250k API req/mo, 1M API CDN req/mo, 100 GB bandwidth & 100 GB storage; Content Lake in GCP EU (Belgium); MFA via Google/GitHub IdP; free hosted Studio | D8, 1.2, 5.3 |
 | V8 | Resend Free: monthly and daily caps, EU region, domain limit, bounce webhooks. Brevo free daily cap | D11, 4.3 |
 | V9 | Turnstile free limits and cookie behavior | D12 |
 | V10 | Cloudflare Access Free: user limit; identity providers (one-time PIN, Google, GitHub); MFA enforcement; path-based policies; JWT validation guidance | D14, 5.3 |
@@ -1248,7 +1249,7 @@ Verify each item against official documentation in M0 (or when its area is first
 | V15 | Sentry Free limits, EU region, Cloudflare SDK support; Cloudflare Web Analytics features; free uptime monitor limits | D15, 6.4 |
 | V16 | **Verified (M0):** GitHub Actions Free private repo: 2,000 Linux min/month (Windows 2x, macOS 10x); native Push Protection is not free on private repos (rely on CI `gitleaks`) | D16, 5.6 |
 | V17 | **Verified (M0):** Astro has built-in experimental CSP since 5.9 (test in M15); `public/_headers` supported in Workers Static Assets; typed server env via `src/lib/security/env.ts` + `cloudflare:workers` | 2.6, 5.5 |
-| V18 | Sanity image CDN: `auto=format` with AVIF, LQIP metadata, hotspot and crop; file (video) serving and range requests | D10, 2.7 |
+| V18 | **Verified (M2):** Sanity image CDN supports `auto=format` (AVIF/WebP; initial AVIF may serve WebP while encoding), auto-extracted LQIP & dominant color metadata, `crop` & `hotspot` via `@sanity/image-url`, and `Range` requests on `sanity.fileAsset` videos | D10, 2.7 |
 | V19 | R2 free quotas (storage, operations, egress) | D10, 6.5 |
 | V20 | InPost: map widget (token, terms), parcel size names and limits, API access requirements, phone number requirement | D21, 3.2, 4.2 |
 

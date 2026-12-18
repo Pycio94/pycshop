@@ -3,6 +3,8 @@ name: Deploy Staging
 on:
   push:
     branches: [main]
+  repository_dispatch:
+    types: [sanity-change]
   workflow_dispatch:
 
 permissions:
@@ -34,6 +36,10 @@ jobs:
 
       - name: Build for staging
         run: pnpm build:staging
+        env:
+          SANITY_PROJECT_ID: ${{ vars.SANITY_PROJECT_ID }}
+          SANITY_DATASET: ${{ vars.SANITY_DATASET }}
+          SANITY_READ_TOKEN: ${{ secrets.SANITY_READ_TOKEN }}
 
       - name: Deploy to Cloudflare Workers (staging)
         run: pnpm exec cf deploy -m staging --prebuilt

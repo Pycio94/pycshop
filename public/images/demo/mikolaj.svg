@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img" aria-label="Mikołaj Crash relief">
+  <rect width="800" height="1000" fill="#eceff7"/>
+  <rect x="110" y="160" width="580" height="680" rx="36" fill="#f6f8fc" stroke="#c7d0e6" stroke-width="4"/>
+  <polygon points="400,220 445,295 525,260 490,340 580,380 510,435 565,525 470,545 455,635 400,575 345,635 330,545 235,525 290,435 220,380 310,340 275,260 355,295" fill="#16182e"/>
+  <circle cx="400" cy="425" r="108" fill="#dc2626"/>
+  <path d="M320 445 Q400 535 480 445 L465 510 Q400 570 335 510 Z" fill="#f6f8fc"/>
+  <text x="400" y="750" text-anchor="middle" font-family="sans-serif" font-size="28" font-weight="700" fill="#16182e">MIKOŁAJ · 122×122 mm</text>
+</svg>

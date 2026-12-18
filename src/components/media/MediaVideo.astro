@@ -1,0 +1,63 @@
+---
+import { pl } from '../../i18n/pl';
+import { getSanityImageConfig } from '../../lib/cms/client';
+import { buildImageUrl } from '../../lib/cms/media';
+import type { MediaVideo } from '../../lib/cms/schemas';
+
+interface Props {
+  video: MediaVideo;
+  class?: string;
+}
+
+const { video, class: className = '' } = Astro.props;
+const sanityCfg = getSanityImageConfig();
+const posterUrl = buildImageUrl(video.poster, { width: 960 }, sanityCfg);
+const showPauseControl = video.durationSec > 5;
+---
+
+<div
+  data-media-video
+  class:list={[
+    'relative overflow-hidden rounded-[var(--radius-md)] bg-[var(--bg-sunken)]',
+    className,
+  ]}
+>
+  <video
+    muted
+    playsinline
+    loop
+    preload="none"
+    poster={posterUrl}
+    width={video.poster.asset.width}
+    height={video.poster.asset.height}
+    aria-hidden={video.isDecorative ? 'true' : undefined}
+    class="block h-auto w-full object-cover"
+  >
+    {video.desktopUrl && (
+      <source src={video.desktopUrl} type="video/mp4" media="(min-width: 768px)" />
+    )}
+    <source src={video.mobileUrl} type="video/mp4" />
+  </video>
+
+  {showPauseControl && (
+    <button
+      type="button"
+      data-video-toggle
+      aria-pressed="false"
+      aria-label={pl.media.playVideo}
+      data-label-play={pl.media.playVideo}
+      data-label-pause={pl.media.pauseVideo}
+      class="btn-press surface-raised-sm absolute right-3 bottom-3 inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-full px-3 text-xs font-semibold text-[var(--text-primary)]"
+    >
+      <span data-video-toggle-text>{pl.media.playVideo}</span>
+    </button>
+  )}
+
+  {!video.isDecorative && video.textAlternative && <p class="sr-only">{video.textAlternative}</p>}
+</div>
+
+<script>
+  import { initMediaVideos } from '../../lib/motion/video';
+
+  initMediaVideos();
+</script>

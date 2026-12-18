@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img" aria-label="Prezent Crash relief">
+  <rect width="800" height="1000" fill="#eceff7"/>
+  <rect x="110" y="160" width="580" height="680" rx="36" fill="#f6f8fc" stroke="#c7d0e6" stroke-width="4"/>
+  <polygon points="400,250 475,320 555,345 505,430 545,515 455,540 400,605 345,540 255,515 295,430 245,345 325,320" fill="#16182e"/>
+  <rect x="320" y="355" width="160" height="160" rx="16" fill="#4338ca"/>
+  <rect x="384" y="355" width="32" height="160" fill="#eab308"/>
+  <rect x="320" y="419" width="160" height="32" fill="#eab308"/>
+  <text x="400" y="750" text-anchor="middle" font-family="sans-serif" font-size="28" font-weight="700" fill="#16182e">PREZENT · 63×62 mm</text>
+</svg>
