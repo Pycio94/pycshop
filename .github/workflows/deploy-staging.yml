@@ -41,6 +41,12 @@ jobs:
           SANITY_DATASET: ${{ vars.SANITY_DATASET }}
           SANITY_READ_TOKEN: ${{ secrets.SANITY_READ_TOKEN }}
 
+      - name: Apply staging D1 migrations
+        run: pnpm exec cf d1 migrations apply f28b8211-bd91-400e-bb4e-d2a76c58beda -m staging
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
       - name: Deploy to Cloudflare Workers (staging)
         run: pnpm exec cf deploy -m staging --prebuilt
         env:

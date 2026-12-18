@@ -2,6 +2,15 @@ import { z } from 'zod';
 
 const ServerEnvSchema = z.object({
   ENVIRONMENT: z.enum(['local', 'staging', 'production']).default('local'),
+  SENTRY_DSN: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => (value ? value : undefined))
+    .refine(
+      (value) => !value || /^https:\/\/[^@]+@[^/]+\/\d+$/.test(value),
+      'SENTRY_DSN must be a valid https Sentry DSN URL.',
+    ),
 });
 
 export type ServerEnv = z.infer<typeof ServerEnvSchema>;
@@ -18,5 +27,6 @@ export function parseServerEnv(rawEnv: Record<string, unknown>): ServerEnv {
 
   return ServerEnvSchema.parse({
     ENVIRONMENT: rawEnv.ENVIRONMENT,
+    SENTRY_DSN: rawEnv.SENTRY_DSN,
   });
 }

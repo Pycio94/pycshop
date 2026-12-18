@@ -8,6 +8,6 @@ export default {
     env: Cloudflare.Env,
     ctx: ExecutionContext,
   ): Promise<void> {
-    ctx.waitUntil(runScheduled(controller, env));
+    ctx.waitUntil(runScheduled(controller, env, (p) => ctx.waitUntil(p)));
   },
 } satisfies ExportedHandler<Cloudflare.Env>;

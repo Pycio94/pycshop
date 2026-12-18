@@ -1,0 +1,13 @@
+import { drizzle } from 'drizzle-orm/d1';
+import * as schema from './schema';
+
+export type PycshopDb = ReturnType<typeof createDb>;
+
+/**
+ * Wraps a Cloudflare D1 binding with typed Drizzle schema access.
+ */
+export function createDb(d1: D1Database) {
+  return drizzle(d1, { schema });
+}
+
+export { schema };

@@ -1,6 +1,6 @@
-import { APPENDIX_C_RAW_CATALOG } from './fixtures';
-import { type CmsCatalog, parseCmsCatalog } from './schemas';
-import type { SanityImageConfig } from './media';
+import { APPENDIX_C_RAW_CATALOG } from './fixtures.ts';
+import { type CmsCatalog, parseCmsCatalog } from './schemas.ts';
+import type { SanityImageConfig } from './media.ts';
 
 const SANITY_API_VERSION = '2025-01-01';
 

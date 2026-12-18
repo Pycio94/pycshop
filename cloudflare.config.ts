@@ -11,9 +11,11 @@ export default defineConfig({
       compatibilityDate: '2026-12-16',
       entrypoint: './src/worker/entrypoint.ts',
       env: {
-        DB: bindings.d1({
-          name: isProduction ? 'pycshop-prod' : 'pycshop-staging',
-        }),
+        DB: bindings.d1(
+          isProduction
+            ? { name: 'pycshop-prod' }
+            : { name: 'pycshop-staging', id: 'f28b8211-bd91-400e-bb4e-d2a76c58beda' },
+        ),
         ENVIRONMENT: bindings.text(environment),
       },
       triggers: [

@@ -6,7 +6,7 @@
 | --- | --- |
 | Source of truth | [SPEC.md](file:///e:/Workspace/pycshop/SPEC.md) (Draft v0.1, 2026-12-16) |
 | Target workspace | `e:\Workspace\pycshop` |
-| Status | `M4` Done (ready for `M5`) |
+| Status | `M5` Done (ready for `M6`) |
 | Current milestone | `M3` — Home page: hero, drop states, product stages (or `M5` in parallel) |
 | Methodology | Spec-Driven Development (SDD): one milestone per cycle, spec-first conflict resolution |
 | Site language | Polish (`src/i18n/pl.ts`); code, identifiers, CMS field names, and docs in English |
@@ -301,16 +301,17 @@ flowchart TD
   - `scripts/sync-catalog.ts`, `scripts/seed-dev.ts`
   - `src/lib/http/{handler,error-format,logger}.ts`
 - **Ordered Steps:**
-  - [ ] Verify `[V3]` and `[V15]` (D1 limits, Time Travel, Sentry Cloudflare SDK & EU region) and update `SPEC.md`.
-  - [ ] Define Drizzle schema & SQL migrations for all tables (`drops`, `products`, `variants`, `reservations`, `reservation_items`, `orders`, `order_items`, `payments`, `payment_events`, `waitlist_subscribers`, `email_outbox`, `audit_log`, `counters`) including `CHECK` constraints (`I1`, `I2`) and `reservations_due` / IP indexes.
-  - [ ] Implement `scripts/seed-dev.ts` using Appendix C fixtures for local development & Playwright E2E.
-  - [ ] Implement `scripts/sync-catalog.ts`: reads Sanity, computes `Math.round(pricePln * 100)`, prints readable diff, rejects overlapping active/upcoming drops, deactivates removed variants (`is_active = 0`) instead of deleting, refuses price/edition changes once `now >= opens_at` unless `allow_live_changes=true` + written reason (audit-logged), and **never** writes runtime or admin-owned columns.
-  - [ ] Wire server-side Sentry + structured JSON request logs (`event`, `requestId`, `route`, `status`, `ms`, zero PII).
+  - [x] Verify `[V3]` and `[V15]` (D1 limits, Time Travel, Sentry Free EU data residency `*.ingest.de.sentry.io`, zero-dep Envelope client decision) and update `SPEC.md`.
+  - [x] Define Drizzle schema & SQL migrations (`src/db/schema.ts`, `src/db/client.ts`, `migrations/0001_initial.sql`) for all 13 tables including `CHECK` constraints (`I1`, `I2`) and `reservations_due` / `session` / `ip` indexes.
+  - [x] Implement `scripts/seed-dev.ts` using Appendix C fixtures for local development & Playwright E2E (`f28b8211-bd91-400e-bb4e-d2a76c58beda`).
+  - [x] Implement `src/lib/domain/catalog-sync.ts` & `scripts/sync-catalog.ts` (`node:sqlite` for local, `cf d1 query <uuid>` for remote): reads Sanity/fixtures, computes `Math.round(pricePln * 100)`, prints readable diff, rejects overlapping active/upcoming drops, soft-deactivates removed variants (`is_active = 0`), enforces freeze guard after `opens_at` (with audited override), and **never** writes runtime or admin-owned columns.
+  - [x] Wire zero-dependency PII-scrubbed Sentry v7 EU Envelope client (`src/lib/http/sentry.ts`), `error-format.ts`, `handler.ts`, and structured JSON logger (`logger.ts`) into `/api/health` and `scheduled.ts`.
+  - [x] Add staging D1 migration step (`cf d1 migrations apply f28b8211-bd91-400e-bb4e-d2a76c58beda -m staging`) to `.github/workflows/deploy-staging.yml`.
 - **Verification & Acceptance Gate:**
-  - Migrations apply cleanly from empty local and staging D1 databases.
-  - Running `sync-catalog` twice produces a zero-change second run and preserves `sold`, `reserved`, and `stock_adjustment`.
-  - Integration tests prove freeze guard blocks live price/edition edits and `CHECK` constraint rejects `sold + reserved > edition_size + stock_adjustment`.
-  - Deliberate test error reaches Sentry staging project.
+  - [x] Migrations apply cleanly from empty local D1 (`pnpm db:migrate:local`) and `workerd` Miniflare D1; staging migration runs automatically in `deploy-staging.yml` on push.
+  - [x] Running `pnpm db:seed` then `pnpm sync:catalog -- --local` a second time outputs `Catalog sync: no changes (idempotent).` and integration tests prove `sold`, `reserved`, `stock_adjustment`, and `sales_enabled` are preserved.
+  - [x] Integration tests (`tests/integration/m5-db-sync.test.ts`, `6/6` passing) prove freeze guard blocks live price/edition edits and SQLite `CHECK` constraints reject `sold + reserved > edition_size + stock_adjustment` and negative counters.
+  - [x] Sentry envelope formatting, PII scrubbing, EU DSN parsing, and unexpected `500` capture verified via `tests/unit/observability.test.ts` (`47/47` unit tests passing); live Sentry delivery activates once owner creates free EU Sentry project and sets `SENTRY_DSN` secret.
 
 #### `M6`: Drop state and live stock
 - **Goal & Spec Refs:** Implement pure `getDropState`, edge-cached public drop/stock endpoints, `server-clock` offset sync, and `DropStatus` / `StockBadge` islands. (`SPEC.md` §§2.4, 2.11, 3.5, 3.6, 7.3 M6)

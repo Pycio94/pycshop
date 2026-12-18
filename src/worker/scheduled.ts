@@ -1,4 +1,6 @@
 import { checkHealth } from '../lib/http/health';
+import { logError, logInfo } from '../lib/http/logger';
+import { captureServerException } from '../lib/http/sentry';
 
 export interface ScheduledResult {
   ok: boolean;
@@ -9,20 +11,38 @@ export interface ScheduledResult {
 
 /**
  * Shared cron handler invoked every minute by Cloudflare Cron Triggers.
- * M0 spike verifies D1 access and execution path; M7-M11 add hold expiry, outbox, and reconcile jobs.
+ * M5 adds structured logging and Sentry capture; M7-M11 add hold expiry, outbox, and reconcile jobs.
  */
 export async function runScheduled(
   controller: Pick<ScheduledController, 'cron' | 'scheduledTime'>,
   env: Cloudflare.Env,
+  waitUntil?: (promise: Promise<unknown>) => void,
 ): Promise<ScheduledResult> {
-  const health = await checkHealth(env.DB, env.ENVIRONMENT ?? 'local');
-  const result: ScheduledResult = {
-    ok: health.ok,
-    cron: controller.cron,
-    scheduledTime: controller.scheduledTime,
-    durationMs: health.durationMs,
-  };
+  const environment = env.ENVIRONMENT ?? 'local';
+  const sentryDsn = (env as unknown as Record<string, string | undefined>).SENTRY_DSN;
 
-  console.info(JSON.stringify({ event: 'cron.tick', ...result }));
-  return result;
+  try {
+    const health = await checkHealth(env.DB, environment);
+    const result: ScheduledResult = {
+      ok: health.ok,
+      cron: controller.cron,
+      scheduledTime: controller.scheduledTime,
+      durationMs: health.durationMs,
+    };
+
+    logInfo({ event: 'cron.tick', ...result });
+    return result;
+  } catch (error) {
+    logError({
+      event: 'cron.error',
+      cron: controller.cron,
+      errorMessage: error instanceof Error ? error.message : String(error),
+    });
+    await captureServerException(error, {
+      dsn: sentryDsn,
+      context: { environment, route: 'cron.scheduled' },
+      waitUntil,
+    });
+    throw error;
+  }
 }

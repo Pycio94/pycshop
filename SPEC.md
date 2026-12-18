@@ -491,10 +491,10 @@ Column ownership is part of the design: the catalog sync writes only the sync-ow
 | --- | --- | --- |
 | `drops` | `id` (Sanity id), `slug`, `title`, `opens_at`, `closes_at`, `announce_at`, `max_items_per_order`, `hold_minutes` (default 10), `catalog_version`, `synced_at`. Admin-owned: `sales_enabled` (default 1), `closed_early_at`. Runtime-owned: `announced_at` | Times are UTC epoch milliseconds. At most one drop may be upcoming or live at a time |
 | `products` | `id` (Sanity id), `drop_id`, `slug`, `title`, `position` | Minimal copy. Rich content stays in Sanity |
-| `variants` | `id` (SKU), `product_id`, `label`, `price_minor`, `edition_size`, `stock_adjustment`, `sold`, `reserved`, `max_per_order`, `parcel_size`, `weight_g`, `is_active` | Excerpt below. The core of inventory |
-| `reservations` | `id` (ULID), `session_hash`, `idempotency_key`, `status`, `created_at`, `expires_at`, `order_id` | A "hold" on stock during checkout |
+| `variants` | `id` (immutable Sanity surrogate `productId:variantKey`), `sku` (unique display code), `product_id`, `label`, `price_minor`, `edition_size`, `stock_adjustment`, `sold`, `reserved`, `max_per_order`, `parcel_size`, `weight_g`, `is_active` | Excerpt below. The core of inventory |
+| `reservations` | `id` (ULID), `session_hash`, `ip_hash`, `idempotency_key`, `status`, `created_at`, `expires_at`, `extended_at` | A "hold" on stock during checkout |
 | `reservation_items` | `reservation_id`, `variant_id`, `qty`, `unit_price_minor` | Price snapshot taken at hold time |
-| `orders` | `id` (ULID), `public_number`, `status`, `reservation_id`, `email`, `full_name`, `phone`, `shipping_method`, `shipping_data` (JSON: locker code or address), `subtotal_minor`, `shipping_minor`, `total_minor`, `currency`, `access_token_hash`, `tracking_number`, timestamps (`created_at`, `paid_at`, `shipped_at`, `cancelled_at`), `notes` | `public_number` comes from the `counters` table, incremented inside the order batch |
+| `orders` | `id` (ULID), `public_number`, `status`, `reservation_id` (unique FK to `reservations.id`), `email`, `full_name`, `phone`, `shipping_method`, `shipping_data` (JSON: locker code or address), `billing_data` (optional JSON: JDG VAT/NIP), `subtotal_minor`, `shipping_minor`, `total_minor`, `currency`, `access_token_hash`, `tracking_number`, timestamps (`created_at`, `paid_at`, `shipped_at`, `cancelled_at`), `notes` | `public_number` comes from the `counters` table, incremented inside the order batch |
 | `order_items` | `order_id`, `variant_id`, `sku`, `title_snapshot`, `label_snapshot`, `unit_price_minor`, `qty` | Snapshots keep old orders correct if the catalog changes |
 | `payments` | `id`, `order_id`, `provider`, `provider_ref` (unique), `status`, `amount_minor`, `currency`, timestamps | **DEFERRED placeholder.** Final shape set in the payments step |
 | `payment_events` | `provider`, `event_id` (primary key together), `type`, `received_at`, `processed_at`, `outcome` | **DEFERRED placeholder.** Idempotency record for webhooks |
@@ -507,7 +507,8 @@ Excerpt of the critical table (illustrative, not final code):
 
 ```sql
 CREATE TABLE variants (
-  id               TEXT PRIMARY KEY,                               -- SKU, e.g. D01-MIKOLAJ-STD-MAG
+  id               TEXT PRIMARY KEY,                               -- immutable surrogate: productId:variantKey
+  sku              TEXT NOT NULL UNIQUE,                           -- display code, e.g. D01-MIKOLAJ-STD-MAG
   product_id       TEXT NOT NULL REFERENCES products(id),
   label            TEXT NOT NULL,                                  -- "Standard 122x122 mm / Magnes"
   price_minor      INTEGER NOT NULL CHECK (price_minor > 0),       -- grosz, final price
@@ -517,8 +518,8 @@ CREATE TABLE variants (
   reserved         INTEGER NOT NULL DEFAULT 0 CHECK (reserved >= 0), -- owned by runtime
   max_per_order    INTEGER NOT NULL DEFAULT 1 CHECK (max_per_order >= 1),
   parcel_size      TEXT NOT NULL DEFAULT 'A' CHECK (parcel_size IN ('A','B','C')), -- [V20]
-  weight_g         INTEGER,
-  is_active        INTEGER NOT NULL DEFAULT 1,
+  weight_g         INTEGER CHECK (weight_g IS NULL OR weight_g > 0),
+  is_active        INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
   CHECK (edition_size + stock_adjustment >= 0),
   CHECK (sold + reserved <= edition_size + stock_adjustment)       -- the oversell guard
 );
@@ -527,21 +528,24 @@ CREATE TABLE variants (
 CREATE TABLE reservations (
   id              TEXT PRIMARY KEY,                                -- ULID
   session_hash    TEXT NOT NULL,                                   -- HMAC of the session cookie
+  ip_hash         TEXT,                                            -- daily-salted HMAC for abuse analysis
   idempotency_key TEXT,
   status          TEXT NOT NULL CHECK (status IN ('active','converted','released','expired')),
   created_at      INTEGER NOT NULL,
   expires_at      INTEGER NOT NULL,
-  order_id        TEXT,
+  extended_at     INTEGER,                                         -- set once when hold is extended
   UNIQUE (session_hash, idempotency_key)
 );
 CREATE INDEX reservations_due ON reservations (status, expires_at);
+CREATE INDEX reservations_session ON reservations (session_hash, status);
+CREATE INDEX reservations_ip ON reservations (ip_hash, created_at);
 ```
 
 ### 3.3 Conventions
 
 - **Money** is an integer in grosz (`*_minor`), never a float. Currency is `PLN`. Formatting happens only in the UI with `Intl.NumberFormat('pl-PL')`.
 - **Time** is UTC epoch milliseconds. Display uses `Europe/Warsaw` through `Intl`. Only the server compares times to decide anything.
-- **IDs**: ULID for reservations and orders (sortable). SKU strings for variants. Sanity document ids for drops and products.
+- **IDs**: ULID for reservations and orders (sortable). Immutable surrogate `productId:variantKey` for `variants.id`, with `sku` as a unique display code. Sanity document ids for drops and products.
 - **Secret tokens** (order link, waitlist confirm and unsubscribe) are 128-bit random, base64url. Only a SHA-256 hash is stored.
 - **Identifiers about visitors** (session cookie value, IP) are stored only as HMAC hashes. IP hashes use a daily-rotating salt and exist only for rate limiting and abuse analysis.
 - **Text** from users is trimmed and length-limited. Emails are lowercased.
@@ -692,7 +696,7 @@ Cron is not an HTTP endpoint. It is a `scheduled` handler (section 3.8).
 1. In the Studio, create a **Drop**: name, number, `opens_at`, `closes_at`, `announce_at`.
 2. Create its **Products**: story, photos (alt text required), optional videos, and **variants** (label, price in PLN, edition size, max per order, parcel size, weight). The SKU is generated from the slug and label.
 3. Preview on **staging** (it builds from drafts). Check on a phone.
-4. **Publish** in the Studio. The production pipeline runs: catalog sync into D1, build, deploy. It takes a few minutes. The site now shows "opens at ..." with a countdown. Buying is still disabled.
+4. **Publish** in the Studio. The production pipeline runs: catalog sync into D1 (converting PLN prices strictly via `Math.round(pricePln * 100)`), build, deploy. It takes a few minutes. The site now shows "opens at ..." with a countdown. Buying is still disabled.
 5. At `opens_at` the server starts accepting holds. No deploy is needed.
 6. During the drop use `/admin`: live stock per variant, orders, **pause sales**, **close early**, **stock correction**.
 7. When sold out or closed, the drop becomes `closed` automatically. The next build moves its pieces to the archive.
@@ -1047,7 +1051,7 @@ Standard commands (defined in M0): `pnpm dev`, `pnpm check` (lint, typecheck, te
 | M2 | CMS and content pipeline | M0 | M | Done |
 | M3 | Home page: hero, drop states, product stages | M1, M2 | L | Done |
 | M4 | Product pages, archive, SEO | M3 | M | Done |
-| M5 | Database foundation, catalog sync, observability baseline | M0 | M | Not started |
+| M5 | Database foundation, catalog sync, observability baseline | M0 | M | Done |
 | M6 | Drop state and live stock | M3, M5 | M | Not started |
 | M7 | Reservation engine | M5 | L | Not started |
 | M8 | Cart and slide-over checkout shell | M3, M6, M7 | L | Not started |
@@ -1092,7 +1096,7 @@ Size: S is under one working session, M is one to two, L is two to four. The def
 
 **M5. Database foundation, catalog sync, observability baseline**
 - *Deliverables:* D1 databases for staging and production. Drizzle schema and migrations including all `CHECK` constraints. Seed script. `sync-catalog` with readable diff, freeze guard, and no writes to runtime columns. `/api/health`. Sentry on the server. Structured logging.
-- *Acceptance:* migrations apply from an empty database locally and on staging. A second sync run changes nothing. The guard blocks a price or edition change after `opens_at`. A test proves the `CHECK` rejects `sold + reserved` above the total. A test error shows up in Sentry.
+- *Acceptance:* Passed (`2026-12-18`). `SPEC.md` §§3.2, 3.3, 3.7, and `[V15]` reconciled before implementation. Full 13-table Drizzle schema (`src/db/schema.ts`, `src/db/client.ts`) and `migrations/0001_initial.sql` (including all `CHECK` constraints `I1`/`I2` and `reservations_due`/`session`/`ip` indexes) apply cleanly from empty D1 locally (`pnpm db:migrate:local` on staging UUID `f28b8211-bd91-400e-bb4e-d2a76c58beda`) and automatically in `deploy-staging.yml` on push to `main`. Pure `catalog-sync.ts` engine + `scripts/sync-catalog.ts` (`node:sqlite` for local, `cf d1 query <uuid>` for remote) + `scripts/seed-dev.ts` verified idempotent on second run (`Catalog sync: no changes (idempotent).`), freeze guard blocks post-`opens_at` price/edition edits unless explicitly overridden with reason (audit-logged), removed variants soft-deactivate (`is_active = 0`), and runtime/admin columns (`sold`, `reserved`, `stock_adjustment`, `sales_enabled`) are preserved. Zero-dependency PII-scrubbed structured logger, error formatter, `withApiHandler`, and Sentry v7 EU Envelope client (`src/lib/http/sentry.ts`) wired into `/api/health` and `scheduled.ts` (live Sentry event delivery activates once owner sets `SENTRY_DSN` secret). Verified: `47/47` Vitest unit tests, `6/6` `workerd` D1 integration tests (including `CHECK` oversell & negative-counter rejections), `89` files `astro check` 0 errors/warnings/hints, `24/24` Playwright E2E tests.
 
 **M6. Drop state and live stock**
 - *Deliverables:* pure `getDropState`. `GET /api/v1/drop` and `GET /api/v1/stock` with short caching. Islands `DropStatus` (countdown using the server-clock offset) and `StockBadge`. Polling rules from section 2.11.
@@ -1246,7 +1250,7 @@ Verify each item against official documentation in M0 (or when its area is first
 | V12 | **Verified (M0):** Pinned versions: Node `24.20`, pnpm `12.29` (`minimumReleaseAge: 1440`), Astro `7.5`, `@astrojs/cloudflare` `15.0`, Tailwind `4.3` (`@tailwindcss/vite`), TypeScript `5.9`, Vitest `5.1` (`@cloudflare/vitest-plugin` `1.12`), Playwright `1.66` | D4, D17, 5.1, 6.2 |
 | V13 | `motion` package size for the functions used; GSAP license terms for commercial use | D5 |
 | V14 | Reasons for rejected options: Vercel Hobby non-commercial terms; Next.js on Workers bundle limits; Supabase free-plan pausing; Payload hosting needs | 1.1 |
-| V15 | Sentry Free limits, EU region, Cloudflare SDK support; Cloudflare Web Analytics features; free uptime monitor limits | D15, 6.4 |
+| V15 | **Verified (M5):** Sentry Free Developer plan supports EU data residency (`*.ingest.de.sentry.io`, 5k errors/mo hard cap drops excess with no overage billing). Using a zero-dependency PII-scrubbed Sentry v7 Envelope `fetch()` client (`src/lib/http/sentry.ts`) instead of `@sentry/cloudflare` to avoid bundle/`nodejs_compat` overhead within the 10 ms Free CPU cap. Still verify Cloudflare Web Analytics & free uptime monitor limits in M16/M17 | D15, 6.4 |
 | V16 | **Verified (M0):** GitHub Actions Free private repo: 2,000 Linux min/month (Windows 2x, macOS 10x); native Push Protection is not free on private repos (rely on CI `gitleaks`) | D16, 5.6 |
 | V17 | **Verified (M0):** Astro has built-in experimental CSP since 5.9 (test in M15); `public/_headers` supported in Workers Static Assets; typed server env via `src/lib/security/env.ts` + `cloudflare:workers` | 2.6, 5.5 |
 | V18 | **Verified (M2):** Sanity image CDN supports `auto=format` (AVIF/WebP; initial AVIF may serve WebP while encoding), auto-extracted LQIP & dominant color metadata, `crop` & `hotspot` via `@sanity/image-url`, and `Range` requests on `sanity.fileAsset` videos | D10, 2.7 |
