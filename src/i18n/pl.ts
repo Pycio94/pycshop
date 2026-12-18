@@ -123,6 +123,23 @@ export const pl = {
     archiveAction: 'Przejrzyj archiwum',
     statusNote: 'Formularz zapisu będzie aktywny po wdrożeniu poczty transakcyjnej (M9).',
   },
+  stockBadges: {
+    inStock: 'Dostępny',
+    lastPiece: 'Ostatnia sztuka',
+    fewLeftPrefix: 'Zostały',
+    fewLeftSuffix: 'szt.',
+    held: 'Wszystkie w koszykach',
+    soldOut: 'Wyprzedano',
+  },
+  countdown: {
+    startsIn: 'Start za',
+    endsIn: 'Koniec za',
+    daysShort: 'd',
+    hoursShort: 'g',
+    minutesShort: 'm',
+    secondsShort: 's',
+    liveAnnounce: 'Drop został otwarty — możesz wybrać wariant.',
+  },
   devStates: {
     title: 'Stany dropu (DEV) — pycshop',
     eyebrow: 'DEV · M3',

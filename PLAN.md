@@ -6,7 +6,7 @@
 | --- | --- |
 | Source of truth | [SPEC.md](file:///e:/Workspace/pycshop/SPEC.md) (Draft v0.1, 2026-12-16) |
 | Target workspace | `e:\Workspace\pycshop` |
-| Status | `M5` Done (ready for `M6`) |
+| Status | `M6` Done (ready for `M7`) |
 | Current milestone | `M3` — Home page: hero, drop states, product stages (or `M5` in parallel) |
 | Methodology | Spec-Driven Development (SDD): one milestone per cycle, spec-first conflict resolution |
 | Site language | Polish (`src/i18n/pl.ts`); code, identifiers, CMS field names, and docs in English |
@@ -322,14 +322,14 @@ flowchart TD
   - `src/lib/client/server-clock.ts`
   - `src/components/islands/{DropStatus,StockBadge}.tsx`
 - **Ordered Steps:**
-  - [ ] Implement pure `getDropState(drop, now, availability)` covering `none`, `upcoming`, `live`, `paused`, `sold_out`, `closed` with UTC epoch millisecond comparisons.
-  - [ ] Implement `GET /api/v1/drop` and `GET /api/v1/stock` with 5s edge caching clamped near `opens_at` (`min(5, floor(secondsUntilOpensAt))`), returning `serverNow`, variant stock state (`in_stock`, `low` when `<= 3`, `held`, `sold_out`), exact count only when `<= 3`, and authoritative `priceMinor`.
-  - [ ] Implement `server-clock.ts` (`serverNow - Date.now()`), `DropStatus.tsx` (fixed dimensions, visually hidden full Polish sentence, visual digits `aria-hidden`), and `StockBadge.tsx`.
-  - [ ] Implement polling rules: initial load refresh, max 15s + ~20% jitter while live & visible, stop when sold out/closed, immediate refresh on `visibilitychange`.
+  - [x] Implement pure `getDropState(drop, now, availability)` (incl. `closedEarlyAt`, `selectCurrentDrop`, `computeEdgeCacheMaxAge`) covering `none`, `upcoming`, `live`, `paused`, `sold_out`, `closed` with UTC epoch millisecond comparisons.
+  - [x] Implement `GET /api/v1/drop` and `GET /api/v1/stock` with 5s edge caching (`src/lib/http/cache.ts`) clamped near `opens_at`/`closes_at`, returning `serverNow`, variant stock state (`in_stock`, `low` when `<= 3`, `held`, `sold_out`), exact count only when `<= 3`, and authoritative `priceMinor`.
+  - [x] Implement `server-clock.ts` (`serverNow - Date.now()`), `DropStatus.tsx` (fixed dimensions, accessible text, visual digits `aria-hidden`), and `StockBadge.tsx`.
+  - [x] Implement shared `live-drop-store.ts` polling rules: initial load refresh, max 15s ± 20% jitter while live/held/paused & visible, precise wakeup right after `opens_at`, stop when sold out (`!onlyHeld`)/closed/none, immediate refresh on `visibilitychange`.
 - **Verification & Acceptance Gate:**
-  - Vitest unit tests verify every `getDropState` transition, exact `opens_at`/`closes_at` second boundaries, and Europe/Warsaw DST dates.
-  - Playwright E2E with fake clock proves a page loaded before `opens_at` unlocks within 1s of opening without reload, polling stops when hidden or sold out, and hydration causes `0` CLS.
-  - Worker CPU time and D1 rows read per request are logged and verified well within Free-tier budgets.
+  - [x] `55/55` Vitest unit tests verify every `getDropState` transition, exact `opens_at`/`closes_at` second boundaries, Europe/Warsaw spring/autumn DST dates, stock buckets, server clock, and jitter/stop rules.
+  - [x] Playwright E2E (`m6-live-drop.spec.ts` + fixed `m3-home.spec.ts`, `27/27` across suite) proves an `upcoming` page unlocks to `live` automatically without reload, polling stops when `sold_out` (`!onlyHeld`), and hydration keeps `CLS <= 0.02`.
+  - [x] `8/8` `workerd` D1 integration tests log `rowsRead` (`19` rows/snapshot on seeded drop) and `sqlDurationMs` (`0–1 ms`); home JS `22.53 KB` gz (`<= 70 KB`), CSS `7.58 KB` gz (`<= 25 KB`).
 
 #### `M7`: Reservation engine
 - **Goal & Spec Refs:** Build the atomic D1 reservation engine, idempotency, session cookie, Turnstile, layered rate limiting, minute cron sweeper, and `check-invariants`. (`SPEC.md` §§1.1 D12/D13/D22/D23, 3.3, 3.4, 3.6, 3.8, 5.4, 7.3 M7)

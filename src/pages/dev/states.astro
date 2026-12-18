@@ -103,6 +103,7 @@ const stateCases: Array<{
             stateResult={entry.result}
             availableUnits={entry.availableUnits}
             compact={true}
+            live={false}
           />
         </div>
       ))}
@@ -119,6 +120,7 @@ const stateCases: Array<{
           productTitle={demoProduct.title}
           variants={demoProduct.variants.filter((v) => v.isActive)}
           dropState="live"
+          live={false}
         />
         <PhotoGrid
           galleryId="dev-states-gallery"

@@ -2,6 +2,7 @@
 import { pl } from '../../i18n/pl';
 import type { CmsDrop } from '../../lib/cms/schemas';
 import { formatWarsawDateTime, type DropStateResult } from '../../lib/domain/drop-state';
+import DropStatus from '../islands/DropStatus';
 import Badge, { type BadgeTone } from '../ui/Badge.astro';
 
 interface Props {
@@ -9,9 +10,10 @@ interface Props {
   stateResult: DropStateResult;
   availableUnits?: number;
   compact?: boolean;
+  live?: boolean;
 }
 
-const { drop, stateResult, availableUnits, compact = false } = Astro.props;
+const { drop, stateResult, availableUnits, compact = false, live = true } = Astro.props;
 const { state, onlyHeld } = stateResult;
 
 let tone: BadgeTone = 'neutral';
@@ -62,32 +64,44 @@ if (drop) {
 }
 ---
 
-<div
-  data-drop-header
-  data-drop-state={state}
-  class:list={['surface-raised-sm rounded-[var(--radius-md)]', compact ? 'p-4' : 'p-5']}
->
-  <div class="flex flex-wrap items-center justify-between gap-2">
-    <Badge tone={tone}>{badgeText}</Badge>
-    {state === 'live' && typeof availableUnits === 'number' && availableUnits > 0 && (
-      <span class="tabular-nums text-xs font-semibold text-[var(--text-secondary)]">
-        {availableUnits} {pl.dropStates.live.unitsLabel}
-      </span>
-    )}
-  </div>
+<div class:list={['surface-raised-sm rounded-[var(--radius-md)]', compact ? 'p-4' : 'p-5']}>
+  {live ? (
+    <DropStatus
+      client:idle
+      initialState={state}
+      initialOnlyHeld={onlyHeld}
+      initialDrop={
+        drop ? { title: drop.title, opensAt: drop.opensAt, closesAt: drop.closesAt } : null
+      }
+      availableUnits={availableUnits}
+      compact={compact}
+    />
+  ) : (
+    <div data-drop-header data-drop-state={state}>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <Badge tone={tone}>{badgeText}</Badge>
+        {state === 'live' && typeof availableUnits === 'number' && availableUnits > 0 && (
+          <span class="tabular-nums text-xs font-semibold text-[var(--text-secondary)]">
+            {availableUnits} {pl.dropStates.live.unitsLabel}
+          </span>
+        )}
+      </div>
 
-  <p
-    class:list={[
-      'mt-3 font-semibold text-[var(--text-primary)]',
-      compact ? 'text-[var(--text-base)]' : 'text-[var(--text-lg)]',
-    ]}
-  >
-    {heading}
-  </p>
+      <p
+        class:list={[
+          'mt-3 font-semibold text-[var(--text-primary)]',
+          compact ? 'text-[var(--text-base)]' : 'text-[var(--text-lg)]',
+        ]}
+      >
+        {heading}
+      </p>
 
-  <p class="mt-1 text-sm text-[var(--text-secondary)]">{description}</p>
+      <p class="mt-1 text-sm text-[var(--text-secondary)]">{description}</p>
 
-  <p class="tabular-nums mt-3 min-h-[1.35rem] text-xs font-medium text-[var(--text-muted)]">
-    {scheduleLine}
-  </p>
+      <p class="tabular-nums mt-3 min-h-[1.35rem] text-xs font-medium text-[var(--text-muted)]">
+        {scheduleLine}
+      </p>
+      <p aria-hidden="true" class="mt-1 min-h-[1.25rem] text-xs"></p>
+    </div>
+  )}
 </div>

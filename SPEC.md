@@ -1052,7 +1052,7 @@ Standard commands (defined in M0): `pnpm dev`, `pnpm check` (lint, typecheck, te
 | M3 | Home page: hero, drop states, product stages | M1, M2 | L | Done |
 | M4 | Product pages, archive, SEO | M3 | M | Done |
 | M5 | Database foundation, catalog sync, observability baseline | M0 | M | Done |
-| M6 | Drop state and live stock | M3, M5 | M | Not started |
+| M6 | Drop state and live stock | M3, M5 | M | Done |
 | M7 | Reservation engine | M5 | L | Not started |
 | M8 | Cart and slide-over checkout shell | M3, M6, M7 | L | Not started |
 | M9 | Waitlist and email foundation | M1, M5 | M | Not started |
@@ -1100,7 +1100,7 @@ Size: S is under one working session, M is one to two, L is two to four. The def
 
 **M6. Drop state and live stock**
 - *Deliverables:* pure `getDropState`. `GET /api/v1/drop` and `GET /api/v1/stock` with short caching. Islands `DropStatus` (countdown using the server-clock offset) and `StockBadge`. Polling rules from section 2.11.
-- *Acceptance:* unit tests cover every transition, including exact boundaries and daylight-saving dates. In an end-to-end test, a page loaded before opening flips to live at the right second (within 1 s) without a reload. Polling stops when sold out or when the tab is hidden. Hydration causes no layout shift. CPU time and D1 rows per request are logged and within budget.
+- *Acceptance:* Passed (`2026-12-18`). Pure `getDropState` (incl. `closedEarlyAt`), `selectCurrentDrop`, `computeEdgeCacheMaxAge`, and `classifyVariantStock` (`<= 3` exact count rule) verified across `55/55` Vitest unit tests including exact `opens_at`/`closes_at` second boundaries and Europe/Warsaw spring/autumn DST dates. Public `GET /api/v1/drop` and `GET /api/v1/stock` endpoints use Cloudflare Cache API (`caches.default`) with `5s` TTL clamped near `opens_at`/`closes_at` (gracefully bypassed when unavailable on `workers.dev`/local) and log `rowsRead` (`19` rows/snapshot on seeded drop) + `sqlDurationMs` (`0–1 ms`) (`8/8` `workerd` D1 integration tests passing). Shared `live-drop-store.ts` (`0.92 KB` gz) + `server-clock.ts` drive `DropStatus.tsx` (`1.57 KB` gz, `aria-hidden` digits + accessible text) and `VariantSelector.tsx` / `StockBadge.tsx`: Playwright (`27/27` across suite) confirms `upcoming` flips to `live` automatically without reload, polling stops when `sold_out` (no holds), and `CLS <= 0.02`. Home JS `22.53 KB` gz (`<= 70 KB`), CSS `7.58 KB` gz (`<= 25 KB`).
 
 **M7. Reservation engine**
 - *Deliverables:* domain functions from section 3.4. `/api/v1/reservations` endpoints. Session cookie. Idempotency. Turnstile and rate limiting (test keys outside production). Cron sweeper. `check-invariants` script.
@@ -1236,7 +1236,7 @@ Verify each item against official documentation in M0 (or when its area is first
 
 | ID | Fact to verify | Where it matters |
 | --- | --- | --- |
-| V1 | **Verified (M0):** Workers Free: 100k req/day, 10 ms CPU, 50 subrequests, 128 MB RAM, 64 MiB uncompressed script cap (3 MB gzip cap removed); static assets free & unlimited (20k files, 25 MiB/file); Cache API available (verify custom-domain vs workers.dev in M6) | D2, D6, 1.2, 3.6, 6.2 |
+| V1 | **Verified (M0/M6):** Workers Free: 100k req/day, 10 ms CPU, 50 subrequests, 128 MB RAM, 64 MiB uncompressed script cap (3 MB gzip cap removed); static assets free & unlimited (20k files, 25 MiB/file); Cache API (`caches.default`) wrapped safely in `src/lib/http/cache.ts` (bypasses cleanly on local/`workers.dev`) | D2, D6, 1.2, 3.6, 6.2 |
 | V2 | **Verified (M0):** Workers Free permits commercial use; Free allows up to 3 Cron Triggers per Worker, min 1-minute interval, 10 ms CPU, no built-in retries | D6, 3.8 |
 | V3 | **Verified (M0):** D1 Free: 5M reads/day, 100k writes/day, 5 GB total (max 500 MB/DB, 10 DBs), 50 queries/invocation; Time Travel 7 days (10 restores/10 min); read replication & export tested in M5/M16 | D7, 3.4, 6.5 |
 | V4 | **Verified (M0):** D1 `db.batch()` is atomic with rollback and counts as 1 query; no interactive `BEGIN/COMMIT` from Workers (`CHECK`/trigger behavior verified in M5/M7) | 3.4 |

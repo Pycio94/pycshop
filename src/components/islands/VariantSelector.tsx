@@ -1,7 +1,9 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { pl } from '../../i18n/pl';
+import { subscribeLiveDrop, type LiveDropSnapshot } from '../../lib/client/live-drop-store';
 import type { DropState } from '../../lib/domain/drop-state';
 import { formatPln } from '../../lib/domain/money';
+import StockBadge from './StockBadge';
 
 export interface SelectableVariant {
   id: string;
@@ -20,6 +22,7 @@ interface Props {
   variants: SelectableVariant[];
   dropState: DropState;
   onlyHeld?: boolean;
+  live?: boolean;
 }
 
 function getActionLabel(dropState: DropState, onlyHeld: boolean): string {
@@ -46,14 +49,27 @@ export default function VariantSelector({
   variants,
   dropState,
   onlyHeld = false,
+  live = true,
 }: Props) {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [feedback, setFeedback] = useState('');
+  const [liveSnapshot, setLiveSnapshot] = useState<LiveDropSnapshot | null>(null);
+
+  useEffect(() => {
+    if (!live) return;
+    return subscribeLiveDrop((next) => setLiveSnapshot(next));
+  }, [live]);
 
   if (variants.length === 0) return null;
 
   const selected = variants[selectedIndex] ?? variants[0];
-  const canReservePreview = dropState === 'live';
+  const liveVariant = live ? liveSnapshot?.variants[selected.id] : undefined;
+  const effectiveDropState: DropState =
+    live && liveSnapshot?.state ? liveSnapshot.state : dropState;
+  const effectiveOnlyHeld = live && liveSnapshot ? liveSnapshot.onlyHeld : onlyHeld;
+  const displayPriceMinor = liveVariant?.priceMinor ?? selected.priceMinor;
+  const variantUnavailable = liveVariant?.state === 'sold_out' || liveVariant?.state === 'held';
+  const canReservePreview = effectiveDropState === 'live' && !variantUnavailable;
 
   function handleSelect(index: number) {
     const next = variants[index];
@@ -77,15 +93,27 @@ export default function VariantSelector({
     );
   }
 
+  const buttonLabel =
+    effectiveDropState === 'live' && liveVariant?.state === 'held'
+      ? pl.dropStates.soldOut.heldCta
+      : effectiveDropState === 'live' && liveVariant?.state === 'sold_out'
+        ? pl.dropStates.soldOut.cta
+        : getActionLabel(effectiveDropState, effectiveOnlyHeld);
+
   return (
     <div class="space-y-4" data-variant-selector={productId}>
-      <div class="flex flex-wrap items-baseline justify-between gap-2">
-        <p
-          class="tabular-nums text-[var(--text-xl)] font-bold text-[var(--text-primary)]"
-          data-variant-price
-        >
-          {formatPln(selected.priceMinor)}
-        </p>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <p
+            class="tabular-nums text-[var(--text-xl)] font-bold text-[var(--text-primary)]"
+            data-variant-price
+          >
+            {formatPln(displayPriceMinor)}
+          </p>
+          {liveVariant && (
+            <StockBadge state={liveVariant.state} remainingExact={liveVariant.remainingExact} />
+          )}
+        </div>
         <p class="tabular-nums text-xs font-medium text-[var(--text-muted)]">
           {pl.product.editionPrefix}: {selected.editionSize} szt. · {pl.product.maxPerOrderPrefix}:{' '}
           {selected.maxPerOrder}
@@ -103,6 +131,9 @@ export default function VariantSelector({
         >
           {variants.map((variant, index) => {
             const active = index === selectedIndex;
+            const liveOptionPrice =
+              (live ? liveSnapshot?.variants[variant.id]?.priceMinor : undefined) ??
+              variant.priceMinor;
             return (
               <button
                 key={variant.id}
@@ -120,7 +151,7 @@ export default function VariantSelector({
               >
                 <span>{variant.label}</span>
                 <span class="tabular-nums shrink-0 font-semibold text-[var(--text-primary)]">
-                  {formatPln(variant.priceMinor)}
+                  {formatPln(liveOptionPrice)}
                 </span>
               </button>
             );
@@ -133,9 +164,10 @@ export default function VariantSelector({
           type="button"
           disabled={!canReservePreview}
           onClick={handleAction}
+          data-variant-action
           class="btn-press inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-full border border-transparent bg-[var(--bg-ink)] px-5 py-2.5 text-sm font-semibold text-[var(--text-on-ink)] shadow-[var(--shadow-ink)] disabled:cursor-not-allowed disabled:opacity-55"
         >
-          {getActionLabel(dropState, onlyHeld)}
+          {buttonLabel}
         </button>
         <p
           aria-live="polite"

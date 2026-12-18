@@ -91,8 +91,9 @@ test('VariantSelector updates price without scroll jump', async ({ page }) => {
   const selector = page.locator('[data-variant-selector]').first();
   await selector.scrollIntoViewIfNeeded();
 
-  // Wait for Astro client:visible island hydration before clicking
-  await expect(page.locator('astro-island').first()).not.toHaveAttribute('ssr', '');
+  // Wait for VariantSelector's own Astro client:visible island hydration before clicking
+  const variantIsland = selector.locator('xpath=ancestor::astro-island');
+  await expect(variantIsland).not.toHaveAttribute('ssr', '');
 
   const priceEl = selector.locator('[data-variant-price]');
   const initialPrice = await priceEl.textContent();

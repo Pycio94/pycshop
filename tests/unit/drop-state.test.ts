@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { formatWarsawDateTime, getDropState } from '../../src/lib/domain/drop-state';
+import {
+  computeEdgeCacheMaxAge,
+  formatWarsawDateTime,
+  getDropState,
+  selectCurrentDrop,
+} from '../../src/lib/domain/drop-state';
 import { formatPln, formatPlnFrom } from '../../src/lib/domain/money';
 
 const baseDrop = {
@@ -94,10 +99,68 @@ describe('money and Warsaw time formatting', () => {
     expect(formatPlnFrom(4500, 7900)).toContain('45,00');
   });
 
-  it('formats UTC timestamp in Europe/Warsaw time', () => {
-    // 2026-12-20T17:00:00Z is 18:00 CET in Warsaw
-    const text = formatWarsawDateTime('2026-12-20T17:00:00Z');
-    expect(text).toContain('20');
-    expect(text).toContain('18:00');
+  it('returns closed immediately when closedEarlyAt has passed', () => {
+    const earlyCloseMs = opensMs + 60_000;
+    expect(
+      getDropState({ ...baseDrop, closedEarlyAt: earlyCloseMs }, earlyCloseMs - 1, {
+        available: 3,
+        reserved: 0,
+      }),
+    ).toEqual({ state: 'live', onlyHeld: false });
+    expect(
+      getDropState({ ...baseDrop, closedEarlyAt: earlyCloseMs }, earlyCloseMs, {
+        available: 3,
+        reserved: 0,
+      }),
+    ).toEqual({ state: 'closed', onlyHeld: false });
+  });
+
+  it('selects live drop over upcoming and upcoming over closed', () => {
+    const closedDrop = {
+      id: 'old',
+      opensAt: '2026-10-01T10:00:00Z',
+      closesAt: '2026-10-05T10:00:00Z',
+      isArchived: true,
+    };
+    const liveDrop = {
+      id: 'live',
+      opensAt: '2026-12-20T17:00:00Z',
+      closesAt: '2026-12-27T21:00:00Z',
+      isArchived: false,
+    };
+    const futureDrop = {
+      id: 'future',
+      opensAt: '2027-01-10T17:00:00Z',
+      closesAt: '2027-01-17T21:00:00Z',
+      isArchived: false,
+    };
+
+    expect(selectCurrentDrop([closedDrop, futureDrop, liveDrop], opensMs + 1000)?.id).toBe('live');
+    expect(selectCurrentDrop([closedDrop, futureDrop], opensMs - 1000)?.id).toBe('future');
+    expect(selectCurrentDrop([closedDrop], opensMs)?.id).toBe('old');
+    expect(selectCurrentDrop([], opensMs)).toBeNull();
+  });
+
+  it('clamps edge cache TTL near opensAt and closesAt boundaries', () => {
+    expect(computeEdgeCacheMaxAge(baseDrop, opensMs - 30_000, 5)).toBe(5);
+    expect(computeEdgeCacheMaxAge(baseDrop, opensMs - 3_200, 5)).toBe(3);
+    expect(computeEdgeCacheMaxAge(baseDrop, opensMs - 500, 5)).toBe(0);
+    expect(computeEdgeCacheMaxAge(baseDrop, closesMs - 2_400, 5)).toBe(2);
+    expect(computeEdgeCacheMaxAge(null, opensMs, 5)).toBe(5);
+  });
+
+  it('formats UTC timestamp across Europe/Warsaw spring and autumn DST transitions', () => {
+    // Winter CET (UTC+1): 2026-12-20T17:00Z -> 18:00
+    const winter = formatWarsawDateTime('2026-12-20T17:00:00Z');
+    expect(winter).toContain('20');
+    expect(winter).toContain('18:00');
+
+    // Spring forward 2026-03-29: 00:30Z -> 01:30 CET, 01:30Z -> 03:30 CEST
+    expect(formatWarsawDateTime('2026-03-29T00:30:00Z')).toContain('01:30');
+    expect(formatWarsawDateTime('2026-03-29T01:30:00Z')).toContain('03:30');
+
+    // Fall back 2026-10-25: 00:30Z -> 02:30 CEST, 01:30Z -> 02:30 CET
+    expect(formatWarsawDateTime('2026-10-25T00:30:00Z')).toContain('02:30');
+    expect(formatWarsawDateTime('2026-10-25T01:30:00Z')).toContain('02:30');
   });
 });
