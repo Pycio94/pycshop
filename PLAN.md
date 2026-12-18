@@ -6,7 +6,7 @@
 | --- | --- |
 | Source of truth | [SPEC.md](file:///e:/Workspace/pycshop/SPEC.md) (Draft v0.1, 2026-12-16) |
 | Target workspace | `e:\Workspace\pycshop` |
-| Status | `M2` local complete (awaiting Sanity cloud project; ready for `M3` or `M5`) |
+| Status | `M2` Done (ready for `M3` or `M5`) |
 | Current milestone | `M3` — Home page: hero, drop states, product stages (or `M5` in parallel) |
 | Methodology | Spec-Driven Development (SDD): one milestone per cycle, spec-first conflict resolution |
 | Site language | Polish (`src/i18n/pl.ts`); code, identifiers, CMS field names, and docs in English |
@@ -242,13 +242,13 @@ flowchart TD
   - [x] Verify `[V7]` and `[V18]` against Sanity docs and update `SPEC.md`.
   - [x] Create Sanity Studio schemas (`studio/`) with strict validation: required `alt` (unless explicitly decorative), minimum photo long edge `>= 2000px`, unique SKU, `pricePln` multiples of `0.01`, `edition_size >= 0`, `parcel_size` (`A`/`B`/`C`), `weight_g`, and optional `linkedPhotoKey` variant-to-photo mapping.
   - [x] Create **Appendix C** demo fixtures (`src/lib/cms/fixtures.ts`, `public/images/demo/`) and `scripts/seed-sanity.ts` (`--dry-run` verified: 12 mutations for `drop-01-swiateczny-crash`, `drop-00-jesienny-crash`, 3 archive projects, `o-mnie`).
-  - [x] Build typed Zod-validated Sanity fetchers (`src/lib/cms/client.ts`, `queries.ts`, `schemas.ts`: `published` for production, `previewDrafts` via `SANITY_READ_TOKEN` for staging, fixture fallback when unset) and static prerendered `/catalog.json`.
+  - [x] Build typed Zod-validated Sanity fetchers (`src/lib/cms/client.ts`, `queries.ts`, `schemas.ts`: `published` for production, `previewDrafts` via `SANITY_READ_TOKEN` for staging, fixture fallback when unset), build-time Vite virtual snapshot (`src/lib/cms/vite-snapshot-plugin.ts`), GROQ `null` normalization, and static prerendered `/catalog.json`.
   - [x] Implement `MediaImage` (Sanity CDN `auto=format`, `q=75`, `srcset`/`sizes`, LQIP/dominant-color placeholder without `filter: blur()`) and `MediaVideo` (`720p`/`1080p` MP4 `<= 3 MB`, `preload="none"`, poster, `IntersectionObserver` >= 50% play/pause, pause button for > 5s, `Save-Data` & reduced-motion aware).
   - [x] Wire `sanity-change` `repository_dispatch` trigger in `.github/workflows/deploy-staging.yml` and document Sanity Studio + webhook setup in `studio/README.md` and `README.md`.
-  - [ ] **Owner cloud finish (Sanity):** Create Sanity project, run `cd studio && pnpm install && pnpm deploy`, configure `SANITY_PROJECT_ID` / `SANITY_DATASET` / `SANITY_READ_TOKEN` + Sanity webhook, and confirm ~5-minute staging rebuild on Studio edit.
+  - [x] **Owner cloud finish (Sanity):** Created Sanity project `wbbjqt44`, deployed hosted Studio, configured `SANITY_PROJECT_ID` / `SANITY_DATASET` / `SANITY_READ_TOKEN` + `sanity-change` webhook, and verified live staging rebuilds (`"source":"sanity"` on `/catalog.json`).
 - **Verification & Acceptance Gate:**
-  - [ ] Editing a draft in Sanity updates staging within ~5 minutes (pending Sanity cloud setup).
-  - [x] Invalid CMS fixture (missing alt text, bad SKU, < 2000px image, non-cent price, overlapping drops, oversized video) fails validation cleanly (`tests/unit/cms-schemas.test.ts` + `cms-media.test.ts`, 16/16 unit tests passing).
+  - [x] Editing in Sanity Studio triggers `sanity-change` webhook and updates staging within ~1–5 minutes (verified live against `wbbjqt44`, `https://pycshop-staging.krepiec15.workers.dev/catalog.json` returns `"source":"sanity"`).
+  - [x] Invalid CMS fixture (missing alt text, bad SKU, < 2000px image, non-cent price, overlapping drops, oversized video, plus GROQ nulls) fails validation cleanly (`tests/unit/cms-schemas.test.ts` + `cms-media.test.ts`, 17/17 unit tests passing; `< 2000 px` gate also verified live against `wbbjqt44`).
   - [x] Blocking `sanity.io` network access at runtime leaves the built staging site and `/catalog.json` 100% functional (`tests/e2e/m2-cms.spec.ts`, 7/7 Playwright tests passing).
 
 #### `M3`: Home page: hero, drop states, product stages
