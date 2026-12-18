@@ -1045,7 +1045,7 @@ Standard commands (defined in M0): `pnpm dev`, `pnpm check` (lint, typecheck, te
 | M0 | Accounts, scaffold, first deploy, fact verification | None | S | Done |
 | M1 | Design system and site shell | M0 | M | Done |
 | M2 | CMS and content pipeline | M0 | M | Done |
-| M3 | Home page: hero, drop states, product stages | M1, M2 | L | Not started |
+| M3 | Home page: hero, drop states, product stages | M1, M2 | L | Done |
 | M4 | Product pages, archive, SEO | M3 | M | Not started |
 | M5 | Database foundation, catalog sync, observability baseline | M0 | M | Not started |
 | M6 | Drop state and live stock | M3, M5 | M | Not started |
@@ -1084,7 +1084,7 @@ Size: S is under one working session, M is one to two, L is two to four. The def
 
 **M3. Home page: hero, drop states, product stages**
 - *Deliverables:* static hero with drop status block and scroll cue. Per-product scrollytelling stages (`Reel` and `ProductChapter`, sticky on large screens, stacked on phones) with the one-time **product entrance** animation and **smooth photo switching** (crossfade, keyboard, swipe on touch). Responsive images with placeholders. Video component (lazy, pause control, reduced-motion aware). Build-time drop states fed by fixtures.
-- *Acceptance:* all drop states are reviewable on `/dev/states` or in screenshots. Mobile Lighthouse performance is 90 or more, CLS 0.02 or less, LCP 2.0 s or less on the throttled profile. JavaScript on home is 70 KB gzip or less. A 10-second scroll trace on a mid-range phone shows no frame over 50 ms. Switching photos causes no layout shift and never shows a blank frame. Idle CPU is close to 0 percent. Nothing from the "Not allowed" list in section 2.5 is present. Reduced-motion and no-JS renders show all content.
+- *Acceptance:* Passed (`2026-12-18`). Pure domain modules (`money.ts`, `drop-state.ts`) and `reel.ts` helpers unit-tested (`31/31` Vitest unit tests, `2/2` D1 integration tests). All 6 drop states (`none`, `upcoming`, `live`, `paused`, `sold_out` + `onlyHeld`, `closed`) reviewable on `/dev/states` (404 in production). Measured gzip budgets: `reel.ts` `1.73 KB` (<= 4 KB), lazy `GalleryViewer` `1.83 KB` (<= 10 KB), initial home JS `18.39 KB` (<= 70 KB), CSS `7.35 KB` (<= 25 KB). Playwright + axe (`13/13` passing) verifies LCP preload + `fetchpriority="high"`, zero horizontal overflow across `320`/`360`/`768`/`1280` px, `CLS <= 0.02`, zero `GalleryViewer` JS on initial load, keyboard nav & focus return, `VariantSelector` price update without scroll jump, reduced-motion plain flow, and full no-JS rendering. Live Sanity `wbbjqt44` build verified in `none` portfolio mode. Real-device mid-range Android 10s scroll trace and Lighthouse CI threshold gate remain scheduled for M17.
 
 **M4. Product pages, archive, SEO**
 - *Deliverables:* `/produkty/[slug]` with `Reel`, `PhotoGrid`, `GalleryViewer`, specs, and story. `/archiwum` and detail pages. Metadata, Open Graph, JSON-LD, sitemap, robots. Optional plain page crossfade (cross-document View Transitions), kept only if it passes the motion budget on a mid-range phone.

@@ -1,0 +1,137 @@
+---
+import { env } from 'cloudflare:workers';
+import VariantSelector from '../../components/islands/VariantSelector';
+import DropHeader from '../../components/sections/DropHeader.astro';
+import PhotoGrid from '../../components/sections/PhotoGrid.astro';
+import Badge from '../../components/ui/Badge.astro';
+import { pl } from '../../i18n/pl';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { APPENDIX_C_RAW_CATALOG } from '../../lib/cms/fixtures';
+import { parseCmsCatalog } from '../../lib/cms/schemas';
+import { getDropState, type DropStateResult } from '../../lib/domain/drop-state';
+
+export const prerender = false;
+
+if (env.ENVIRONMENT === 'production') {
+  return new Response(null, { status: 404 });
+}
+
+const demoCatalog = parseCmsCatalog(APPENDIX_C_RAW_CATALOG);
+const demoDrop = demoCatalog.drops[0];
+const demoProduct = demoCatalog.products[0];
+const opensMs = Date.parse(demoDrop.opensAt);
+
+const stateCases: Array<{
+  key: string;
+  label: string;
+  drop: typeof demoDrop | null;
+  result: DropStateResult;
+  availableUnits?: number;
+}> = [
+  {
+    key: 'none',
+    label: 'none',
+    drop: null,
+    result: getDropState(null, opensMs, { available: 0, reserved: 0 }),
+  },
+  {
+    key: 'upcoming',
+    label: 'upcoming',
+    drop: demoDrop,
+    result: getDropState(demoDrop, opensMs - 3_600_000, { available: 12, reserved: 0 }),
+  },
+  {
+    key: 'live',
+    label: 'live',
+    drop: demoDrop,
+    result: getDropState(demoDrop, opensMs + 3_600_000, { available: 12, reserved: 2 }),
+    availableUnits: 12,
+  },
+  {
+    key: 'paused',
+    label: 'paused',
+    drop: demoDrop,
+    result: getDropState({ ...demoDrop, salesEnabled: false }, opensMs + 3_600_000, {
+      available: 8,
+      reserved: 1,
+    }),
+  },
+  {
+    key: 'sold_out_held',
+    label: 'sold_out (held)',
+    drop: demoDrop,
+    result: getDropState(demoDrop, opensMs + 3_600_000, { available: 0, reserved: 3 }),
+  },
+  {
+    key: 'sold_out',
+    label: 'sold_out',
+    drop: demoDrop,
+    result: getDropState(demoDrop, opensMs + 3_600_000, { available: 0, reserved: 0 }),
+  },
+  {
+    key: 'closed',
+    label: 'closed',
+    drop: demoDrop,
+    result: getDropState(demoDrop, Date.parse(demoDrop.closesAt!) + 3_600_000, {
+      available: 4,
+      reserved: 0,
+    }),
+  },
+];
+---
+
+<BaseLayout title={pl.devStates.title} noindex={true}>
+  <div class="mx-auto max-w-[var(--container-max)] space-y-10 px-4 py-12 sm:px-6">
+    <header class="surface-raised rounded-[var(--radius-lg)] p-6 sm:p-8">
+      <Badge tone="accent">{pl.devStates.eyebrow}</Badge>
+      <h1 class="mt-4 text-[var(--text-2xl)] font-bold tracking-tight text-[var(--text-primary)]">
+        {pl.devStates.heading}
+      </h1>
+      <p class="mt-2 max-w-2xl text-[var(--text-base)] text-[var(--text-secondary)]">
+        {pl.devStates.lead}
+      </p>
+    </header>
+
+    <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {stateCases.map((entry) => (
+        <div class="space-y-2" data-state-card={entry.key}>
+          <p class="text-xs font-semibold tracking-wide text-[var(--text-muted)] uppercase">
+            {entry.label}
+          </p>
+          <DropHeader
+            drop={entry.drop}
+            stateResult={entry.result}
+            availableUnits={entry.availableUnits}
+            compact={true}
+          />
+        </div>
+      ))}
+    </section>
+
+    <section class="surface-raised space-y-6 rounded-[var(--radius-lg)] p-6 sm:p-8">
+      <h2 class="text-[var(--text-xl)] font-semibold text-[var(--text-primary)]">
+        {pl.devStates.interactiveHeading}
+      </h2>
+      <div class="grid gap-8 lg:grid-cols-2">
+        <VariantSelector
+          client:visible
+          productId={demoProduct.id}
+          productTitle={demoProduct.title}
+          variants={demoProduct.variants.filter((v) => v.isActive)}
+          dropState="live"
+        />
+        <PhotoGrid
+          galleryId="dev-states-gallery"
+          title={demoProduct.title}
+          photos={demoProduct.photos}
+        />
+      </div>
+    </section>
+  </div>
+
+  <script>
+    import { initGalleryTriggers } from '../../lib/motion/gallery-loader';
+
+    initGalleryTriggers();
+  </script>
+</BaseLayout>

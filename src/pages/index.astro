@@ -1,20 +1,67 @@
 ---
-import Badge from '../components/ui/Badge.astro';
-import { pl } from '../i18n/pl';
+import Hero from '../components/sections/Hero.astro';
+import ProductChapter from '../components/sections/ProductChapter.astro';
+import Reel from '../components/sections/Reel.astro';
+import WaitlistCta from '../components/sections/WaitlistCta.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { buildImageSrcSet, buildImageUrl } from '../lib/cms/media';
+import {
+  getCmsCatalog,
+  getCurrentDrop,
+  getDropProducts,
+  getSanityImageConfig,
+} from '../lib/cms/queries';
+import { getDropState } from '../lib/domain/drop-state';
+
+const catalog = await getCmsCatalog();
+const currentDrop = await getCurrentDrop();
+const products = currentDrop ? await getDropProducts(currentDrop.id) : [];
+
+const totalEditionUnits = products.reduce(
+  (sum, product) =>
+    sum + product.variants.filter((v) => v.isActive).reduce((vSum, v) => vSum + v.editionSize, 0),
+  0,
+);
+
+const dropStateResult = getDropState(currentDrop, Date.now(), {
+  available: totalEditionUnits,
+  reserved: 0,
+});
+
+const sanityCfg = getSanityImageConfig();
+const heroPhoto = catalog.siteSettings.heroCoverPhoto;
+const heroSizes = '(min-width: 1024px) 44vw, 94vw';
+const lcpPreload = {
+  href: buildImageUrl(heroPhoto, { width: 1280, height: 1600 }, sanityCfg),
+  srcset: buildImageSrcSet(heroPhoto, sanityCfg, 4 / 5),
+  sizes: heroSizes,
+};
 ---
 
-<BaseLayout title={pl.placeholderTitle} description={pl.placeholderMetaDescription}>
-  <section class="mx-auto flex max-w-[var(--container-max)] flex-col px-4 py-16 sm:px-6 sm:py-24">
-    <div class="surface-raised max-w-2xl rounded-[var(--radius-lg)] p-8 sm:p-10">
-      <Badge tone="accent">{pl.placeholderEyebrow}</Badge>
-      <h1 class="mt-5 text-[var(--text-3xl)] leading-tight font-bold tracking-tight text-[var(--text-primary)]">
-        {pl.siteName}
-      </h1>
-      <p class="mt-4 text-[var(--text-lg)] leading-relaxed text-[var(--text-secondary)]">
-        {pl.placeholderHeading}
-      </p>
-      <p class="mt-2 text-sm text-[var(--text-muted)]">{pl.placeholderLead}</p>
-    </div>
-  </section>
+<BaseLayout
+  title={catalog.siteSettings.seoDefaultTitle}
+  description={catalog.siteSettings.seoDefaultDescription}
+  lcpPreload={lcpPreload}
+>
+  <Reel coverPhoto={heroPhoto} hasSteps={products.length > 0}>
+    <Hero
+      slot="hero"
+      siteSettings={catalog.siteSettings}
+      drop={currentDrop}
+      stateResult={dropStateResult}
+      availableUnits={totalEditionUnits}
+      hasProducts={products.length > 0}
+    />
+
+    {products.map((product, index) => (
+      <ProductChapter
+        product={product}
+        dropState={dropStateResult.state}
+        onlyHeld={dropStateResult.onlyHeld}
+        chapterIndex={index}
+      />
+    ))}
+  </Reel>
+
+  <WaitlistCta />
 </BaseLayout>

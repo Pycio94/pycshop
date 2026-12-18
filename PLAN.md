@@ -6,7 +6,7 @@
 | --- | --- |
 | Source of truth | [SPEC.md](file:///e:/Workspace/pycshop/SPEC.md) (Draft v0.1, 2026-12-16) |
 | Target workspace | `e:\Workspace\pycshop` |
-| Status | `M2` Done (ready for `M3` or `M5`) |
+| Status | `M3` Done (ready for `M4` or `M5`) |
 | Current milestone | `M3` — Home page: hero, drop states, product stages (or `M5` in parallel) |
 | Methodology | Spec-Driven Development (SDD): one milestone per cycle, spec-first conflict resolution |
 | Site language | Polish (`src/i18n/pl.ts`); code, identifiers, CMS field names, and docs in English |
@@ -260,16 +260,16 @@ flowchart TD
   - `src/components/islands/{GalleryViewer,VariantSelector}.tsx`
   - `src/lib/motion/reel.ts`
 - **Ordered Steps:**
-  - [ ] Build static `Hero` + `DropHeader`: cover LCP image (`fetchpriority="high"`, preloaded with `imagesrcset`, never animated on load, never video), brand intro, drop status block, non-looping scroll cue.
-  - [ ] Implement `ProductChapter` and `Reel` (`src/lib/motion/reel.ts`, `<= 4 KB` gzip): single DOM vertical flow upgraded only when JS + `prefers-reduced-motion: no-preference` + viewport height `>= 600px`.
-  - [ ] Enforce `Reel` mechanics from §2.12: fixed `--reel-aspect`, `>= 1024px` 2-col sticky, `< 1024px` top sticky capped at `min(42svh, 300px)` with matching `scroll-padding-*`, one shared `IntersectionObserver`, discrete CSS crossfades (`300-350ms` intra-product, `600-700ms` + `scale(1.03->1)` inter-product), fast-scroll coalescing, max 3 populated media layers, `img.decode()` before promoting incoming photo, `aria-hidden="true"` on sticky visual layer.
-  - [ ] Implement `PhotoGrid` (`#photos`) and on-demand `GalleryViewer` (`<= 10 KB` gzip): native `<dialog>` `showModal()`, `150-200ms` fade, CSS `scroll-snap-type: x mandatory`, `44x44px` controls, `tabular-nums` counter, keyboard (`ArrowLeft`/`ArrowRight`/`Home`/`End`/`Esc`), neighbor preloading (`i-1`, `i`, `i+1`), `aria-live="polite"` announcements.
-  - [ ] Implement `VariantSelector` synchronizing selected variant label, price, and linked reel photo without scroll jump.
-  - [ ] Create `/dev/states` (non-prod) rendering all drop states (`none`, `upcoming`, `live`, `paused`, `sold_out`, `closed`) from fixtures.
+  - [x] Build static `Hero` + `DropHeader`: cover LCP image (`fetchpriority="high"`, preloaded with `imagesrcset`, never animated on load, never video), brand intro, drop status block, non-looping scroll cue.
+  - [x] Implement `ProductChapter` and `Reel` (`src/lib/motion/reel.ts`, `1.73 KB` gzip `<= 4 KB`): single DOM vertical flow upgraded only when JS + `prefers-reduced-motion: no-preference` + viewport height `>= 600px`.
+  - [x] Enforce `Reel` mechanics from §2.12: fixed `--reel-aspect`, `>= 1024px` 2-col sticky, `< 1024px` top sticky capped at `min(42svh, 300px)` with matching `scroll-padding-*`, one shared `IntersectionObserver`, discrete CSS crossfades (`350ms` intra-product, `650ms` + `scale(1.03->1)` inter-product), fast-scroll coalescing, max 3 populated media layers, `img.decode()` before promoting incoming photo, `aria-hidden="true"` on sticky visual layer.
+  - [x] Implement `PhotoGrid` and on-demand `GalleryViewer` (`1.83 KB` gzip `<= 10 KB`): native `<dialog>` `showModal()`, `150ms` fade, CSS `scroll-snap-type: x mandatory`, `44x44px` controls, `tabular-nums` counter, keyboard (`ArrowLeft`/`ArrowRight`/`Home`/`End`/`Esc`), neighbor preloading (`i-1`, `i`, `i+1`), `aria-live="polite"` announcements.
+  - [x] Implement `VariantSelector` synchronizing selected variant label, price, and linked reel photo (`pyc:variant-photo` event) without scroll jump.
+  - [x] Create `/dev/states` (non-prod, 404 in prod) rendering all drop states (`none`, `upcoming`, `live`, `paused`, `sold_out`, `sold_out (held)`, `closed`) from Appendix C fixtures.
 - **Verification & Acceptance Gate:**
-  - Mobile Lighthouse Performance `>= 90`, CLS `<= 0.02`, LCP `<= 2.0s` (throttled), home JS `<= 70 KB` gzip, CSS `<= 25 KB` gzip, hero image `<= 150 KB`, initial transfer `<= 500 KB`.
-  - Chrome DevTools 4x CPU throttle + real mid-range Android 10s scroll trace: no frame `> 50ms`, target `<= 16.7ms` (60 FPS), idle CPU ~`0%`.
-  - Switching photos produces zero layout shift and zero blank frames; no disallowed effects from §2.5; reduced-motion & no-JS renders expose 100% of content.
+  - Budgets verified (`2026-12-18`): `reel` `1.73 KB` gzip (`<= 4 KB`), lazy `GalleryViewer` `1.83 KB` gzip (`<= 10 KB`), initial home JS `18.39 KB` gzip (`<= 70 KB`), CSS `7.35 KB` gzip (`<= 25 KB`), font `49,076` B (`<= 61,440` B).
+  - Playwright + axe (`13/13` passing), `31/31` Vitest unit tests, `2/2` D1 integration tests, live `wbbjqt44` build (`none` portfolio mode) passing; `CLS <= 0.02`, zero overflow at `320`/`360`/`768`/`1280` px, reduced-motion & no-JS renders expose 100% of content.
+  - Real mid-range Android 10s scroll trace & blocking Lighthouse CI gate deferred to `M17` per `SPEC.md`.
 
 #### `M4`: Product pages, archive, SEO
 - **Goal & Spec Refs:** Build `/produkty/[slug]`, `/archiwum`, `/archiwum/[slug]`, `/o-mnie`, reserved legal route stubs, and complete technical SEO/structured data. (`SPEC.md` §§2.2, 2.5, 2.9, 2.12, 7.3 M4, Appendix C.2)

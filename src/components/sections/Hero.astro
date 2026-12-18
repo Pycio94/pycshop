@@ -1,0 +1,50 @@
+---
+import { pl } from '../../i18n/pl';
+import type { CmsDrop, CmsSiteSettings } from '../../lib/cms/schemas';
+import type { DropStateResult } from '../../lib/domain/drop-state';
+import Badge from '../ui/Badge.astro';
+import Button from '../ui/Button.astro';
+import Icon from '../ui/Icon.astro';
+import DropHeader from './DropHeader.astro';
+
+interface Props {
+  siteSettings: CmsSiteSettings;
+  drop: CmsDrop | null;
+  stateResult: DropStateResult;
+  availableUnits?: number;
+  hasProducts: boolean;
+}
+
+const { siteSettings, drop, stateResult, availableUnits, hasProducts } = Astro.props;
+const targetHref = hasProducts ? '#drop-stage' : '#waitlist';
+const cueLabel = hasProducts ? pl.hero.scrollToDrop : pl.hero.scrollToWaitlist;
+---
+
+<section
+  class="space-y-6 py-4 sm:py-8 lg:flex lg:min-h-[calc(100svh-var(--header-h)-4rem)] lg:flex-col lg:justify-center"
+  data-reel-chapter="hero"
+>
+  <div class="space-y-4">
+    <Badge tone="accent">{siteSettings.heroEyebrow}</Badge>
+    <h1 class="text-[var(--text-3xl)] leading-[1.1] font-bold tracking-tight text-[var(--text-primary)]">
+      {siteSettings.heroHeadline}
+    </h1>
+    <p class="max-w-[54ch] text-[var(--text-lg)] leading-relaxed text-[var(--text-secondary)]">
+      {siteSettings.heroLead}
+    </p>
+  </div>
+
+  <div class="max-w-lg">
+    <DropHeader drop={drop} stateResult={stateResult} availableUnits={availableUnits} />
+  </div>
+
+  <div class="flex flex-wrap items-center gap-3 pt-1">
+    <Button href={targetHref} variant="primary">
+      <span>{cueLabel}</span>
+      <Icon name="arrow-down" size={18} />
+    </Button>
+    <Button href="/archiwum" variant="secondary">
+      <span>{pl.hero.viewArchive}</span>
+    </Button>
+  </div>
+</section>

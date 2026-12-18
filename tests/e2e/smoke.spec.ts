@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test('renders Polish placeholder home page and healthy D1 API', async ({ page, request }) => {
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('lang', 'pl');
-  await expect(page.getByRole('heading', { name: 'pycshop' })).toBeVisible();
+  await expect(page.locator('h1')).toBeVisible();
 
   const response = await request.get('/api/health');
   expect(response.status()).toBe(200);

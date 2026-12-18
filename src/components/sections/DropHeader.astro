@@ -1,0 +1,93 @@
+---
+import { pl } from '../../i18n/pl';
+import type { CmsDrop } from '../../lib/cms/schemas';
+import { formatWarsawDateTime, type DropStateResult } from '../../lib/domain/drop-state';
+import Badge, { type BadgeTone } from '../ui/Badge.astro';
+
+interface Props {
+  drop: CmsDrop | null;
+  stateResult: DropStateResult;
+  availableUnits?: number;
+  compact?: boolean;
+}
+
+const { drop, stateResult, availableUnits, compact = false } = Astro.props;
+const { state, onlyHeld } = stateResult;
+
+let tone: BadgeTone = 'neutral';
+let badgeText: string = pl.dropStates.none.badge;
+let heading: string = pl.dropStates.none.title;
+let description: string = pl.dropStates.none.description;
+let scheduleLine: string = pl.dropStates.none.scheduleEmpty;
+
+if (drop) {
+  heading = drop.title;
+  const opensText = formatWarsawDateTime(drop.opensAt);
+  const closesText = drop.closesAt ? formatWarsawDateTime(drop.closesAt) : null;
+
+  if (state === 'upcoming') {
+    tone = 'accent';
+    badgeText = pl.dropStates.upcoming.badge;
+    description = pl.dropStates.upcoming.description;
+    scheduleLine = `${pl.dropStates.upcoming.opensPrefix}: ${opensText}`;
+  } else if (state === 'live') {
+    tone = 'ok';
+    badgeText = pl.dropStates.live.badge;
+    description = pl.dropStates.live.description;
+    scheduleLine = closesText
+      ? `${pl.dropStates.live.closesPrefix}: ${closesText}`
+      : `${pl.dropStates.live.opensPrefix}: ${opensText}`;
+  } else if (state === 'paused') {
+    tone = 'warn';
+    badgeText = pl.dropStates.paused.badge;
+    description = pl.dropStates.paused.description;
+    scheduleLine = closesText
+      ? `${pl.dropStates.paused.opensPrefix}: ${opensText} – ${closesText}`
+      : `${pl.dropStates.paused.opensPrefix}: ${opensText}`;
+  } else if (state === 'sold_out') {
+    tone = onlyHeld ? 'warn' : 'danger';
+    badgeText = onlyHeld ? pl.dropStates.soldOut.heldBadge : pl.dropStates.soldOut.badge;
+    description = onlyHeld
+      ? pl.dropStates.soldOut.heldDescription
+      : pl.dropStates.soldOut.description;
+    scheduleLine = closesText ? `${pl.dropStates.live.closesPrefix}: ${closesText}` : opensText;
+  } else if (state === 'closed') {
+    tone = 'neutral';
+    badgeText = pl.dropStates.closed.badge;
+    description = pl.dropStates.closed.description;
+    scheduleLine = closesText
+      ? `${pl.dropStates.closed.closesPrefix}: ${closesText}`
+      : `${pl.dropStates.closed.opensPrefix}: ${opensText}`;
+  }
+}
+---
+
+<div
+  data-drop-header
+  data-drop-state={state}
+  class:list={['surface-raised-sm rounded-[var(--radius-md)]', compact ? 'p-4' : 'p-5']}
+>
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <Badge tone={tone}>{badgeText}</Badge>
+    {state === 'live' && typeof availableUnits === 'number' && availableUnits > 0 && (
+      <span class="tabular-nums text-xs font-semibold text-[var(--text-secondary)]">
+        {availableUnits} {pl.dropStates.live.unitsLabel}
+      </span>
+    )}
+  </div>
+
+  <p
+    class:list={[
+      'mt-3 font-semibold text-[var(--text-primary)]',
+      compact ? 'text-[var(--text-base)]' : 'text-[var(--text-lg)]',
+    ]}
+  >
+    {heading}
+  </p>
+
+  <p class="mt-1 text-sm text-[var(--text-secondary)]">{description}</p>
+
+  <p class="tabular-nums mt-3 min-h-[1.35rem] text-xs font-medium text-[var(--text-muted)]">
+    {scheduleLine}
+  </p>
+</div>

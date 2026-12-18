@@ -1,0 +1,65 @@
+---
+import { pl } from '../../i18n/pl';
+import { buildImageSrcSet, buildImageUrl } from '../../lib/cms/media';
+import { getSanityImageConfig } from '../../lib/cms/queries';
+import type { MediaPhoto } from '../../lib/cms/schemas';
+import MediaImage from '../media/MediaImage.astro';
+
+interface Props {
+  galleryId: string;
+  title: string;
+  photos: MediaPhoto[];
+  heading?: string;
+}
+
+const { galleryId, title, photos, heading = pl.product.photosHeading } = Astro.props;
+const sanityCfg = getSanityImageConfig();
+
+const serializedPayload = JSON.stringify({
+  title,
+  photos: photos.map((photo) => ({
+    key: photo.key,
+    src: buildImageUrl(photo, { width: 1280 }, sanityCfg),
+    srcset: buildImageSrcSet(photo, sanityCfg),
+    sizes: '(min-width: 1024px) 62rem, 96vw',
+    width: photo.asset.width,
+    height: photo.asset.height,
+    alt: photo.isDecorative ? '' : photo.alt,
+    caption: photo.caption ?? '',
+    dominantColor: photo.asset.dominantColor ?? '',
+    lqip: photo.asset.lqip ?? '',
+  })),
+}).replace(/</g, '\\u003c');
+---
+
+<div id={galleryId} class="space-y-3">
+  <p class="text-xs font-semibold tracking-wide text-[var(--text-secondary)] uppercase">
+    {heading}
+  </p>
+  <ul class="grid list-none grid-cols-3 gap-2 p-0 sm:grid-cols-4">
+    {photos.map((photo, index) => {
+      const fullUrl = buildImageUrl(photo, { width: 1280 }, sanityCfg);
+      const label = `${pl.product.openPhotoPrefix} ${index + 1} ${pl.product.ofWord} ${photos.length}${photo.alt ? `: ${photo.alt}` : ''}`;
+      return (
+        <li>
+          <a
+            href={fullUrl}
+            data-gallery-trigger
+            data-gallery-id={galleryId}
+            data-gallery-index={index}
+            aria-label={label}
+            class="btn-press block min-h-[44px] min-w-[44px] overflow-hidden rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-sunken)]"
+          >
+            <MediaImage
+              photo={photo}
+              aspectRatio={1}
+              sizes="(min-width: 1024px) 110px, 24vw"
+              class="h-full w-full object-cover"
+            />
+          </a>
+        </li>
+      );
+    })}
+  </ul>
+  <script type="application/json" data-gallery-data={galleryId} set:html={serializedPayload} />
+</div>

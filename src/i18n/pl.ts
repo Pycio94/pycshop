@@ -31,6 +31,105 @@ export const pl = {
     playVideo: 'Odtwórz wideo',
     pauseVideo: 'Wstrzymaj wideo',
   },
+  hero: {
+    scrollToDrop: 'Zobacz modele w dropie',
+    scrollToWaitlist: 'Dołącz do listy oczekujących',
+    viewArchive: 'Zobacz archiwum',
+  },
+  dropStates: {
+    none: {
+      badge: 'Tryb portfolio',
+      title: 'Aktualnie brak otwartego dropu',
+      description:
+        'Przygotowujemy kolejną krótką serię. Przejrzyj archiwum lub zapisz się na powiadomienie.',
+      scheduleEmpty: 'Termin kolejnego dropu ogłosimy wkrótce.',
+      cta: 'Powiadom o kolejnym dropie',
+    },
+    upcoming: {
+      badge: 'Wkrótce start',
+      description:
+        'Modele są już widoczne do podglądu. Rezerwacja uruchomi się punktualnie o podanej godzinie.',
+      opensPrefix: 'Drop otwiera się',
+      closesPrefix: 'Planowane zamknięcie',
+      cta: 'Sprzedaż jeszcze się nie zaczęła',
+    },
+    live: {
+      badge: 'Drop otwarty',
+      description:
+        'Krótka seria jest dostępna. Wybierz wariant i sprawdź szczegóły każdego modelu.',
+      opensPrefix: 'Otwarto',
+      closesPrefix: 'Otwarty do',
+      unitsLabel: 'szt. w edycji',
+      cta: 'Zarezerwuj sztukę (kasa w M8)',
+      previewNote: 'Podgląd M3: dodawanie do koszyka i rezerwacja D1 zostaną podłączone w M7/M8.',
+    },
+    paused: {
+      badge: 'Chwilowa przerwa',
+      description:
+        'Sprzedaż jest chwilowo wstrzymana. Wróć za moment — koszyk i zamówienia wrócą po wznowieniu.',
+      opensPrefix: 'Okno dropu',
+      closesPrefix: 'Do',
+      cta: 'Sprzedaż chwilowo wstrzymana',
+    },
+    soldOut: {
+      badge: 'Wyprzedano',
+      description:
+        'Wszystkie sztuki z tego dropu zostały wyprzedane. Zapisz się, aby dostać info o następnym.',
+      heldBadge: 'Wszystkie w koszykach',
+      heldDescription:
+        'Wszystkie pozostałe sztuki są chwilowo w koszykach innych osób. Sprawdź ponownie za kilka minut.',
+      cta: 'Wyprzedano',
+      heldCta: 'Wszystkie sztuki w rezerwacji',
+    },
+    closed: {
+      badge: 'Zakończono',
+      description: 'Ten drop został zakończony. Modele pozostają w archiwum jako część portfolio.',
+      opensPrefix: 'Otwarty był',
+      closesPrefix: 'Zakończono',
+      cta: 'Drop zakończony',
+    },
+  },
+  reel: {
+    openGallery: 'Powiększ aktualne zdjęcie',
+    openProduct: 'Zobacz stronę modelu',
+    photoLabel: 'Zdjęcie',
+  },
+  product: {
+    chapterPrefix: 'Model',
+    specsHeading: 'Specyfikacja',
+    variantsHeading: 'Wybierz wariant',
+    editionPrefix: 'Edycja',
+    maxPerOrderPrefix: 'Maks. na zamówienie',
+    selectedPrefix: 'Wybrano',
+    detailsLink: 'Pełna strona modelu',
+    photosHeading: 'Galeria zdjęć',
+    openPhotoPrefix: 'Otwórz zdjęcie',
+    ofWord: 'z',
+    safetyNote:
+      'Dekoracja kolekcjonerska — to nie jest zabawka. Wariant z magnesem zawiera mały magnes neodymowy (trzymać z dala od małych dzieci).',
+  },
+  gallery: {
+    close: 'Zamknij galerię',
+    previous: 'Poprzednie zdjęcie',
+    next: 'Następne zdjęcie',
+    thumbnailsLabel: 'Miniatury zdjęć',
+    counterPrefix: 'Zdjęcie',
+    counterOf: 'z',
+  },
+  waitlistCta: {
+    eyebrow: 'Lista oczekujących',
+    heading: 'Nie przegap kolejnego dropu.',
+    body: 'Każda seria powstaje w niewielkim, numerowanym nakładzie. Interaktywny zapis e-mail z podwójnym potwierdzeniem uruchomimy w kroku M9.',
+    archiveAction: 'Przejrzyj archiwum',
+    statusNote: 'Formularz zapisu będzie aktywny po wdrożeniu poczty transakcyjnej (M9).',
+  },
+  devStates: {
+    title: 'Stany dropu (DEV) — pycshop',
+    eyebrow: 'DEV · M3',
+    heading: 'Przegląd wszystkich stanów dropu',
+    lead: 'Widok deweloperski poza produkcją. Renderuje wszystkie 6 stanów maszyny getDropState() oraz wariant onlyHeld na danych z Dodatku C.',
+    interactiveHeading: 'Podgląd VariantSelector i PhotoGrid / GalleryViewer',
+  },
   errors: {
     notFoundTitle: 'Nie znaleziono strony — pycshop',
     notFoundCode: '404',

@@ -1,0 +1,137 @@
+---
+import { pl } from '../../i18n/pl';
+import { buildImageSrcSet, buildImageUrl } from '../../lib/cms/media';
+import { getSanityImageConfig } from '../../lib/cms/queries';
+import type { CmsProduct } from '../../lib/cms/schemas';
+import type { DropState } from '../../lib/domain/drop-state';
+import VariantSelector from '../islands/VariantSelector';
+import MediaImage from '../media/MediaImage.astro';
+import MediaVideo from '../media/MediaVideo.astro';
+import Badge from '../ui/Badge.astro';
+import PhotoGrid from './PhotoGrid.astro';
+
+interface Props {
+  product: CmsProduct;
+  dropState: DropState;
+  onlyHeld: boolean;
+  chapterIndex: number;
+}
+
+const { product, dropState, onlyHeld, chapterIndex } = Astro.props;
+const sanityCfg = getSanityImageConfig();
+const galleryId = `gallery-${product.slug}`;
+const activeVariants = product.variants.filter((v) => v.isActive);
+const hasMagnetVariant = activeVariants.some((v) => v.label.toLowerCase().includes('magnes'));
+const reelSizes = '(min-width: 1024px) 44vw, 94vw';
+---
+
+<article
+  id={`produkt-${product.slug}`}
+  class="surface-raised space-y-6 rounded-[var(--radius-lg)] p-6 sm:p-8"
+  data-product-chapter={product.id}
+>
+  <header class="space-y-3">
+    <div data-reveal="pending">
+      <Badge tone="neutral">
+        {pl.product.chapterPrefix} #{String(chapterIndex + 1).padStart(2, '0')}
+      </Badge>
+    </div>
+    <h2
+      data-reveal="pending"
+      data-reveal-stagger="1"
+      class="text-[var(--text-2xl)] leading-tight font-bold tracking-tight text-[var(--text-primary)]"
+    >
+      {product.title}
+    </h2>
+    <p
+      data-reveal="pending"
+      data-reveal-stagger="2"
+      class="max-w-[56ch] text-[var(--text-base)] leading-relaxed text-[var(--text-secondary)]"
+    >
+      {product.shortStory}
+    </p>
+  </header>
+
+  <div data-reveal="pending" data-reveal-stagger="3">
+    <VariantSelector
+      client:visible
+      productId={product.id}
+      productTitle={product.title}
+      variants={activeVariants}
+      dropState={dropState}
+      onlyHeld={onlyHeld}
+    />
+  </div>
+
+  {product.specs.length > 0 && (
+    <div class="space-y-2 border-t border-[var(--border-subtle)] pt-4">
+      <p class="text-xs font-semibold tracking-wide text-[var(--text-secondary)] uppercase">
+        {pl.product.specsHeading}
+      </p>
+      <dl class="grid gap-2 sm:grid-cols-2">
+        {product.specs.map((spec) => (
+          <div class="rounded-[var(--radius-sm)] bg-[var(--bg-canvas)] px-3 py-2">
+            <dt class="text-xs font-medium text-[var(--text-muted)]">{spec.label}</dt>
+            <dd class="text-sm font-semibold text-[var(--text-primary)]">{spec.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  )}
+
+  {hasMagnetVariant && (
+    <p class="rounded-[var(--radius-sm)] bg-[var(--bg-sunken)] px-3.5 py-2.5 text-xs text-[var(--text-secondary)]">
+      {pl.product.safetyNote}
+    </p>
+  )}
+
+  {product.videos.length > 0 && (
+    <div class="space-y-3">
+      {product.videos.map((video) => (
+        <MediaVideo video={video} />
+      ))}
+    </div>
+  )}
+
+  <div class="space-y-4 border-t border-[var(--border-subtle)] pt-4">
+    {product.photos.map((photo, index) => {
+      const stepSrc = buildImageUrl(photo, { width: 1280, height: 1600 }, sanityCfg);
+      const stepSrcSet = buildImageSrcSet(photo, sanityCfg, 4 / 5);
+      return (
+        <div
+          data-reel-step
+          data-reel-chapter={product.id}
+          data-reel-product-id={product.id}
+          data-reel-photo-key={photo.key}
+          data-reel-src={stepSrc}
+          data-reel-srcset={stepSrcSet}
+          data-reel-sizes={reelSizes}
+          data-reel-alt={photo.isDecorative ? '' : photo.alt}
+          data-reel-caption={photo.caption ?? photo.alt}
+          data-reel-color={photo.asset.dominantColor ?? ''}
+          data-reel-lqip={photo.asset.lqip ?? ''}
+          data-reel-gallery-id={galleryId}
+          data-reel-gallery-index={index}
+          class="space-y-2 py-2 lg:min-h-[34svh] lg:py-6"
+        >
+          <figure class="pyc-reel-inline-figure space-y-2">
+            <div class="overflow-hidden rounded-[var(--radius-md)]">
+              <MediaImage
+                photo={photo}
+                aspectRatio={4 / 5}
+                sizes="(min-width: 1024px) 44vw, 94vw"
+              />
+            </div>
+            {(photo.caption || photo.alt) && (
+              <figcaption class="text-xs text-[var(--text-secondary)]">
+                {photo.caption || photo.alt}
+              </figcaption>
+            )}
+          </figure>
+        </div>
+      );
+    })}
+  </div>
+
+  <PhotoGrid galleryId={galleryId} title={product.title} photos={product.photos} />
+</article>

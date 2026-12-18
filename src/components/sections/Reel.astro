@@ -1,0 +1,92 @@
+---
+import { pl } from '../../i18n/pl';
+import { buildImageSrcSet, buildImageUrl } from '../../lib/cms/media';
+import { getSanityImageConfig } from '../../lib/cms/queries';
+import type { MediaPhoto } from '../../lib/cms/schemas';
+import MediaImage from '../media/MediaImage.astro';
+import Icon from '../ui/Icon.astro';
+
+interface Props {
+  coverPhoto: MediaPhoto;
+  hasSteps: boolean;
+}
+
+const { coverPhoto, hasSteps } = Astro.props;
+const sanityCfg = getSanityImageConfig();
+const reelSizes = '(min-width: 1024px) 44vw, 94vw';
+const coverSrc = buildImageUrl(coverPhoto, { width: 1280, height: 1600 }, sanityCfg);
+const coverSrcSet = buildImageSrcSet(coverPhoto, sanityCfg, 4 / 5);
+---
+
+<section
+  class="pyc-reel mx-auto max-w-[var(--container-max)] px-4 pt-6 pb-8 sm:px-6 sm:pt-8"
+  data-reel-root
+  data-reel-mode="plain"
+>
+  <div class="pyc-reel-stage" data-reel-stage>
+    <div class="pyc-reel-frame">
+      <MediaImage
+        photo={coverPhoto}
+        aspectRatio={4 / 5}
+        priority={true}
+        sizes={reelSizes}
+        class="pyc-reel-layer"
+        data-reel-layer="0"
+        data-active="true"
+      />
+      <img alt="" class="pyc-reel-layer" data-reel-layer="1" data-active="false" decoding="async" />
+      <img alt="" class="pyc-reel-layer" data-reel-layer="2" data-active="false" decoding="async" />
+      <button
+        type="button"
+        hidden
+        data-reel-open-gallery
+        aria-label={pl.reel.openGallery}
+        class="btn-press pyc-reel-open-btn surface-raised-sm inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-full text-[var(--text-primary)]"
+      >
+        <Icon name="expand" size={18} />
+      </button>
+    </div>
+    <p class="pyc-reel-caption" data-reel-caption>
+      {coverPhoto.caption ?? coverPhoto.alt}
+    </p>
+  </div>
+
+  <div class="pyc-reel-flow space-y-8 sm:space-y-12">
+    <div
+      data-reel-step
+      data-reel-chapter="hero"
+      data-reel-src={coverSrc}
+      data-reel-srcset={coverSrcSet}
+      data-reel-sizes={reelSizes}
+      data-reel-alt={coverPhoto.isDecorative ? '' : coverPhoto.alt}
+      data-reel-caption={coverPhoto.caption ?? coverPhoto.alt}
+      data-reel-color={coverPhoto.asset.dominantColor ?? ''}
+      data-reel-lqip={coverPhoto.asset.lqip ?? ''}
+    >
+      <slot name="hero" />
+    </div>
+
+    {hasSteps && (
+      <div id="drop-stage" class="space-y-10 sm:space-y-16">
+        <slot />
+      </div>
+    )}
+  </div>
+</section>
+
+<script>
+  import { initGalleryTriggers } from '../../lib/motion/gallery-loader';
+  import { initReel } from '../../lib/motion/reel';
+
+  initGalleryTriggers();
+
+  const startReel = () => {
+    initReel();
+  };
+
+  if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+    window.requestIdleCallback(startReel, { timeout: 600 });
+  } else {
+    globalThis.setTimeout(startReel, 100);
+  }
+</script>

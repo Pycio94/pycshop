@@ -9,9 +9,19 @@ interface Props {
   title: string;
   description?: string;
   noindex?: boolean;
+  lcpPreload?: {
+    href: string;
+    srcset?: string;
+    sizes?: string;
+  };
 }
 
-const { title, description = '', noindex = import.meta.env.MODE !== 'production' } = Astro.props;
+const {
+  title,
+  description = '',
+  noindex = import.meta.env.MODE !== 'production',
+  lcpPreload,
+} = Astro.props;
 ---
 
 <!doctype html>
@@ -22,6 +32,16 @@ const { title, description = '', noindex = import.meta.env.MODE !== 'production'
     <title>{title}</title>
     {description && <meta name="description" content={description} />}
     {noindex && <meta name="robots" content="noindex, nofollow" />}
+    {lcpPreload && (
+      <link
+        rel="preload"
+        as="image"
+        href={lcpPreload.href}
+        imagesrcset={lcpPreload.srcset}
+        imagesizes={lcpPreload.sizes}
+        fetchpriority="high"
+      />
+    )}
     <link
       rel="preload"
       href="/fonts/plus-jakarta-sans-latin-ext-wght-normal.woff2"
