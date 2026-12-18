@@ -144,11 +144,15 @@ const CATALOG_GROQ_QUERY = `{
   }
 }`;
 
-export function resolveSanityBuildEnv(): SanityBuildEnv {
+export function resolveSanityBuildEnv(mode?: string): SanityBuildEnv {
   const projectId = process.env.SANITY_PROJECT_ID?.trim() || undefined;
   const dataset = process.env.SANITY_DATASET?.trim() || 'production';
   const readToken = process.env.SANITY_READ_TOKEN?.trim() || undefined;
-  const includeDrafts = import.meta.env.MODE !== 'production' && Boolean(readToken);
+  const resolvedMode =
+    mode ??
+    (typeof import.meta !== 'undefined' ? import.meta.env?.MODE : undefined) ??
+    'development';
+  const includeDrafts = resolvedMode !== 'production' && Boolean(readToken);
 
   return {
     projectId,

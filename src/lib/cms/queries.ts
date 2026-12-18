@@ -1,17 +1,21 @@
-import { fetchCmsCatalog, getSanityImageConfig } from './client';
+import { cmsSnapshot, cmsSource, sanityImageConfig } from 'virtual:pycshop-cms-snapshot';
 import { buildImageUrl } from './media';
+import type { SanityImageConfig } from './media';
 import type { CmsCatalog, CmsDrop, CmsProduct, CmsProject, CmsSiteSettings } from './schemas';
 
-let buildCatalogCache: Promise<CmsCatalog> | null = null;
+export function getSanityImageConfig(): SanityImageConfig | undefined {
+  return sanityImageConfig;
+}
+
+export function getCmsSource(): 'sanity' | 'fixtures' {
+  return cmsSource;
+}
 
 /**
- * Returns the Zod-validated CMS catalog for the current build, memoized across static pages.
+ * Returns the Zod-validated CMS catalog snapshot frozen at build time.
  */
 export function getCmsCatalog(): Promise<CmsCatalog> {
-  if (!buildCatalogCache) {
-    buildCatalogCache = fetchCmsCatalog();
-  }
-  return buildCatalogCache;
+  return Promise.resolve(cmsSnapshot);
 }
 
 export async function getSiteSettings(): Promise<CmsSiteSettings> {
@@ -53,6 +57,8 @@ export async function getArchiveData(): Promise<{
 }
 
 export interface StaticDisplayCatalog {
+  source: 'sanity' | 'fixtures';
+  siteHeadline: string;
   generatedAt: string;
   drop: {
     id: string;
@@ -82,7 +88,10 @@ export interface StaticDisplayCatalog {
 /**
  * Generates display-only catalog JSON for the client cart drawer (never trusted by server).
  */
-export function toStaticDisplayCatalog(catalog: CmsCatalog): StaticDisplayCatalog {
+export function toStaticDisplayCatalog(
+  catalog: CmsCatalog,
+  source: 'sanity' | 'fixtures' = cmsSource,
+): StaticDisplayCatalog {
   const activeDrop = catalog.drops.find((d) => !d.isArchived) ?? null;
   const sanityCfg = getSanityImageConfig();
   const variants: StaticDisplayCatalog['variants'] = {};
@@ -112,6 +121,8 @@ export function toStaticDisplayCatalog(catalog: CmsCatalog): StaticDisplayCatalo
   }
 
   return {
+    source,
+    siteHeadline: catalog.siteSettings.heroHeadline,
     generatedAt: new Date().toISOString(),
     drop: activeDrop
       ? {

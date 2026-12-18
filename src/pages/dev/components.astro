@@ -7,7 +7,12 @@ import Dialog from '../../components/ui/Dialog.astro';
 import Icon from '../../components/ui/Icon.astro';
 import { pl } from '../../i18n/pl';
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import { getCmsCatalog, getCurrentDrop, getDropProducts } from '../../lib/cms/queries';
+import {
+  getCmsCatalog,
+  getCmsSource,
+  getCurrentDrop,
+  getDropProducts,
+} from '../../lib/cms/queries';
 
 export const prerender = false;
 
@@ -16,6 +21,7 @@ if (env.ENVIRONMENT === 'production') {
 }
 
 const catalog = await getCmsCatalog();
+const cmsSource = getCmsSource();
 const currentDrop = await getCurrentDrop();
 const sampleProducts = currentDrop ? await getDropProducts(currentDrop.id) : [];
 const moneyFmt = new Intl.NumberFormat('pl-PL', { style: 'currency', currency: 'PLN' });
@@ -136,8 +142,31 @@ const swatches = [
         <h2 class="text-[var(--text-xl)] font-semibold text-[var(--text-primary)]">
           Przykładowy katalog CMS ({currentDrop?.title ?? catalog.siteSettings.brandName})
         </h2>
-        <Badge tone="neutral">{sampleProducts.length} produkty</Badge>
+        <div class="flex flex-wrap items-center gap-2">
+          <Badge tone="accent">CMS: {cmsSource}</Badge>
+          <Badge tone="neutral">{sampleProducts.length} produkty</Badge>
+        </div>
       </div>
+
+      <article class="surface-raised grid gap-4 rounded-[var(--radius-md)] p-4 sm:grid-cols-[180px_1fr] sm:items-center">
+        <div class="overflow-hidden rounded-[var(--radius-sm)]">
+          <MediaImage
+            photo={catalog.siteSettings.heroCoverPhoto}
+            aspectRatio={4 / 3}
+            sizes="180px"
+          />
+        </div>
+        <div class="space-y-1">
+          <p class="text-xs font-semibold text-[var(--text-muted)]">
+            {catalog.siteSettings.heroEyebrow}
+          </p>
+          <h3 class="text-base font-semibold text-[var(--text-primary)]">
+            {catalog.siteSettings.heroHeadline}
+          </h3>
+          <p class="text-sm text-[var(--text-secondary)]">{catalog.siteSettings.heroLead}</p>
+        </div>
+      </article>
+
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {sampleProducts.map((product) => (
           <article class="surface-raised rounded-[var(--radius-md)] p-4">

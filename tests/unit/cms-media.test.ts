@@ -49,6 +49,8 @@ describe('CMS media URL builder & static display catalog', () => {
     const catalog = parseCmsCatalog(APPENDIX_C_RAW_CATALOG);
     const display = toStaticDisplayCatalog(catalog);
 
+    expect(display.source).toBe('fixtures');
+    expect(display.siteHeadline).toBe(catalog.siteSettings.heroHeadline);
     expect(display.drop?.slug).toBe('drop-01-swiateczny-crash');
     expect(Object.keys(display.variants)).toHaveLength(8);
     expect(display.variants['prod-mikolaj-crash:std-mag'].priceMinor).toBe(4900);

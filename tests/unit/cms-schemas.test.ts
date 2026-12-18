@@ -91,4 +91,34 @@ describe('CMS Zod schema validation', () => {
     ];
     expect(() => parseCmsCatalog(raw)).toThrow(CmsValidationError);
   });
+
+  it('normalizes Sanity GROQ null optional fields to undefined', () => {
+    const raw = cloneCatalog();
+    const heroPhoto = raw.siteSettings.heroCoverPhoto as Record<string, unknown> & {
+      asset: Record<string, unknown>;
+    };
+    heroPhoto.caption = null;
+    heroPhoto.crop = null;
+    heroPhoto.hotspot = null;
+    heroPhoto.asset.lqip = null;
+    heroPhoto.asset.dominantColor = null;
+
+    raw.drops[0].closesAt = null;
+    raw.drops[0].announceAt = null;
+
+    raw.products[0].variants[0].linkedPhotoKey = null;
+    raw.products[0].seoTitle = null;
+    raw.products[0].seoDescription = null;
+
+    const parsed = parseCmsCatalog(raw);
+    expect(parsed.siteSettings.heroCoverPhoto.caption).toBeUndefined();
+    expect(parsed.siteSettings.heroCoverPhoto.crop).toBeUndefined();
+    expect(parsed.siteSettings.heroCoverPhoto.hotspot).toBeUndefined();
+    expect(parsed.siteSettings.heroCoverPhoto.asset.lqip).toBeUndefined();
+    expect(parsed.siteSettings.heroCoverPhoto.asset.dominantColor).toBeUndefined();
+    expect(parsed.drops[0].closesAt).toBeNull();
+    expect(parsed.products[0].variants[0].linkedPhotoKey).toBeUndefined();
+    expect(parsed.products[0].seoTitle).toBeUndefined();
+    expect(parsed.products[0].seoDescription).toBeUndefined();
+  });
 });

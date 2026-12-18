@@ -4,6 +4,15 @@ export const MAX_VIDEO_BYTES = 3 * 1024 * 1024;
 export const MAX_VIDEO_DURATION_SEC = 8;
 export const MIN_PHOTO_LONG_EDGE_PX = 2000;
 
+const optionalFromNullish = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((value) => (value === null ? undefined : value), schema.optional());
+
+const optionalTrimmedFromNullish = () =>
+  z.preprocess(
+    (value) => (typeof value === 'string' && value.trim().length > 0 ? value.trim() : undefined),
+    z.string().optional(),
+  );
+
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const skuPattern = /^[A-Z0-9-]+$/;
 
@@ -29,13 +38,16 @@ export const MediaPhotoSchema = z
       url: z.string().min(1),
       width: z.number().int().positive(),
       height: z.number().int().positive(),
-      lqip: z.string().optional(),
-      dominantColor: z.string().optional(),
+      lqip: optionalFromNullish(z.string()),
+      dominantColor: optionalFromNullish(z.string()),
     }),
-    hotspot: SanityHotspotSchema.optional(),
-    crop: SanityCropSchema.optional(),
-    alt: z.string().trim().default(''),
-    caption: z.string().trim().optional(),
+    hotspot: optionalFromNullish(SanityHotspotSchema),
+    crop: optionalFromNullish(SanityCropSchema),
+    alt: z.preprocess(
+      (value) => (typeof value === 'string' ? value.trim() : value === null ? '' : value),
+      z.string().default(''),
+    ),
+    caption: optionalTrimmedFromNullish(),
     isDecorative: z.boolean().default(false),
   })
   .superRefine((photo, ctx) => {
@@ -60,12 +72,12 @@ export const MediaVideoSchema = z
   .object({
     key: z.string().min(1),
     mobileUrl: z.string().min(1),
-    desktopUrl: z.string().min(1).optional(),
+    desktopUrl: optionalFromNullish(z.string().min(1)),
     sizeBytes: z.number().int().positive().max(MAX_VIDEO_BYTES),
     durationSec: z.number().positive().max(MAX_VIDEO_DURATION_SEC),
     poster: MediaPhotoSchema,
     isDecorative: z.boolean().default(true),
-    textAlternative: z.string().trim().optional(),
+    textAlternative: optionalTrimmedFromNullish(),
   })
   .superRefine((video, ctx) => {
     if (!video.isDecorative && (!video.textAlternative || video.textAlternative.length === 0)) {
@@ -92,7 +104,7 @@ export const VariantInputSchema = z.object({
   maxPerOrder: z.number().int().min(1).default(1),
   parcelSize: z.enum(['A', 'B', 'C']).default('A'),
   weightG: z.number().int().positive(),
-  linkedPhotoKey: z.string().min(1).optional(),
+  linkedPhotoKey: optionalFromNullish(z.string().min(1)),
   isActive: z.boolean().default(true),
 });
 
@@ -142,8 +154,8 @@ export const ProductSchema = z.object({
   photos: z.array(MediaPhotoSchema).min(1),
   videos: z.array(MediaVideoSchema).default([]),
   variants: z.array(VariantSchema).min(1),
-  seoTitle: z.string().trim().max(70).optional(),
-  seoDescription: z.string().trim().max(160).optional(),
+  seoTitle: optionalFromNullish(z.string().trim().max(70)),
+  seoDescription: optionalFromNullish(z.string().trim().max(160)),
 });
 
 export const ProjectSchema = z.object({
@@ -160,7 +172,7 @@ export const PageSchema = z.object({
   title: z.string().trim().min(2).max(80),
   slug: z.string().trim().regex(slugPattern),
   body: z.array(z.string().trim().min(1)).min(1),
-  seoDescription: z.string().trim().max(160).optional(),
+  seoDescription: optionalFromNullish(z.string().trim().max(160)),
 });
 
 export const SiteSettingsSchema = z.object({

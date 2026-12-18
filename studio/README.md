@@ -23,5 +23,5 @@ pnpm deploy
 1. In Sanity Manage -> API -> Webhooks, create a webhook on document create/update/delete.
 2. Target URL: `https://api.github.com/repos/Pycio94/pycshop/dispatches`
 3. Method: `POST`
-4. Header: `Authorization: Bearer <fine-grained PAT with Actions:write>`, `Accept: application/vnd.github+json`
+4. Header: `Authorization: Bearer <fine-grained PAT with Contents: Read and write>`, `Accept: application/vnd.github+json`
 5. Body: `{"event_type": "sanity-change"}`
