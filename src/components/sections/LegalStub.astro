@@ -1,0 +1,49 @@
+---
+import { pl } from '../../i18n/pl';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { buildBreadcrumbJsonLd } from '../../lib/seo/structured-data';
+import Badge from '../ui/Badge.astro';
+import Button from '../ui/Button.astro';
+
+export type LegalSlug = keyof typeof pl.legal.pages;
+
+interface Props {
+  slug: LegalSlug;
+}
+
+const { slug } = Astro.props;
+const page = pl.legal.pages[slug];
+const canonicalPath = `/${slug}`;
+const siteUrl = Astro.site?.toString() ?? 'https://pycshop-staging.krepiec15.workers.dev';
+
+const jsonLd = [
+  buildBreadcrumbJsonLd(siteUrl, [
+    { name: pl.breadcrumbs.home, path: '/' },
+    { name: page.heading, path: canonicalPath },
+  ]),
+];
+---
+
+<BaseLayout
+  title={page.title}
+  description={page.description}
+  canonicalPath={canonicalPath}
+  jsonLd={jsonLd}
+>
+  <article class="mx-auto max-w-[var(--container-max)] px-4 py-12 sm:px-6 sm:py-16">
+    <div class="surface-raised max-w-3xl space-y-5 rounded-[var(--radius-lg)] p-6 sm:p-10">
+      <Badge tone="warn">{pl.legal.noticeEyebrow}</Badge>
+      <h1 class="text-[var(--text-3xl)] leading-tight font-bold tracking-tight text-[var(--text-primary)]">
+        {page.heading}
+      </h1>
+      <p class="text-[var(--text-base)] leading-relaxed text-[var(--text-secondary)]">
+        {pl.legal.draftNotice}
+      </p>
+      <div class="pt-2">
+        <Button href="/" variant="secondary">
+          <span>{pl.errors.backHome}</span>
+        </Button>
+      </div>
+    </div>
+  </article>
+</BaseLayout>

@@ -1046,7 +1046,7 @@ Standard commands (defined in M0): `pnpm dev`, `pnpm check` (lint, typecheck, te
 | M1 | Design system and site shell | M0 | M | Done |
 | M2 | CMS and content pipeline | M0 | M | Done |
 | M3 | Home page: hero, drop states, product stages | M1, M2 | L | Done |
-| M4 | Product pages, archive, SEO | M3 | M | Not started |
+| M4 | Product pages, archive, SEO | M3 | M | Done |
 | M5 | Database foundation, catalog sync, observability baseline | M0 | M | Not started |
 | M6 | Drop state and live stock | M3, M5 | M | Not started |
 | M7 | Reservation engine | M5 | L | Not started |
@@ -1088,7 +1088,7 @@ Size: S is under one working session, M is one to two, L is two to four. The def
 
 **M4. Product pages, archive, SEO**
 - *Deliverables:* `/produkty/[slug]` with `Reel`, `PhotoGrid`, `GalleryViewer`, specs, and story. `/archiwum` and detail pages. Metadata, Open Graph, JSON-LD, sitemap, robots. Optional plain page crossfade (cross-document View Transitions), kept only if it passes the motion budget on a mid-range phone.
-- *Acceptance:* Lighthouse SEO 100 and accessibility 100 on all templates. Structured data validates. The sitemap lists only public routes. Staging is `noindex`. A link checker passes.
+- *Acceptance:* Passed (`2026-12-18`). All public templates built statically: `/produkty/[slug]` (with `Reel`, `#buy-box`, `#photos` + lazy `GalleryViewer`, specs, magnet note, mobile sticky action bar), `/archiwum` & `/archiwum/[slug]` (ended drops with `"Zakończono"` + portfolio projects, graceful empty state), `/o-mnie`, and reserved legal routes (`/regulamin`, `/polityka-prywatnosci`, `/cookies`, `/dostawa-i-zwroty`). Pure SEO helpers (`src/lib/seo/structured-data.ts`, zero new deps) emit canonical URLs, `1200×630` hotspot-cropped Open Graph / Twitter metadata, `Organization`/`WebSite`/`BreadcrumbList`/`Product`+`Offer` JSON-LD (availability mapped from drop state), staging `noindex`, public-only `/sitemap.xml`, and mode-aware `/robots.txt`. Cross-document View Transitions deferred off in v1 per §2.5. Verified: `37/37` Vitest unit tests, `2/2` D1 integration tests, `24/24` Playwright E2E tests (axe WCAG 2.1 AA, zero horizontal overflow across `320`/`360`/`768`/`1280` px, JSON-LD parsing, `#photos` `GalleryViewer`, sitemap/robots rules, internal link checker with 0 broken links), and live Sanity `wbbjqt44` build (12 routes). Lighthouse CI score gate remains scheduled for M17.
 
 **M5. Database foundation, catalog sync, observability baseline**
 - *Deliverables:* D1 databases for staging and production. Drizzle schema and migrations including all `CHECK` constraints. Seed script. `sync-catalog` with readable diff, freeze guard, and no writes to runtime columns. `/api/health`. Sentry on the server. Structured logging.

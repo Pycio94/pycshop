@@ -1,14 +1,20 @@
 ---
 import '../styles/base.css';
+import Seo from '../components/Seo.astro';
 import SiteFooter from '../components/sections/SiteFooter.astro';
 import SiteHeader from '../components/sections/SiteHeader.astro';
 import SkipLink from '../components/sections/SkipLink.astro';
 import { pl } from '../i18n/pl';
+import type { MediaPhoto } from '../lib/cms/schemas';
 
 interface Props {
   title: string;
   description?: string;
+  canonicalPath?: string;
+  ogType?: 'website' | 'product' | 'article';
+  ogPhoto?: MediaPhoto;
   noindex?: boolean;
+  jsonLd?: Array<Record<string, unknown>>;
   lcpPreload?: {
     href: string;
     srcset?: string;
@@ -19,7 +25,11 @@ interface Props {
 const {
   title,
   description = '',
+  canonicalPath,
+  ogType,
+  ogPhoto,
   noindex = import.meta.env.MODE !== 'production',
+  jsonLd,
   lcpPreload,
 } = Astro.props;
 ---
@@ -30,8 +40,15 @@ const {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{title}</title>
-    {description && <meta name="description" content={description} />}
-    {noindex && <meta name="robots" content="noindex, nofollow" />}
+    <Seo
+      title={title}
+      description={description}
+      canonicalPath={canonicalPath}
+      ogType={ogType}
+      ogPhoto={ogPhoto}
+      noindex={noindex}
+      jsonLd={jsonLd}
+    />
     {lcpPreload && (
       <link
         rel="preload"

@@ -12,6 +12,9 @@ import {
   getSanityImageConfig,
 } from '../lib/cms/queries';
 import { getDropState } from '../lib/domain/drop-state';
+import { buildOrganizationJsonLd, buildWebSiteJsonLd } from '../lib/seo/structured-data';
+
+const siteUrl = Astro.site?.toString() ?? 'https://pycshop-staging.krepiec15.workers.dev';
 
 const catalog = await getCmsCatalog();
 const currentDrop = await getCurrentDrop();
@@ -41,6 +44,12 @@ const lcpPreload = {
 <BaseLayout
   title={catalog.siteSettings.seoDefaultTitle}
   description={catalog.siteSettings.seoDefaultDescription}
+  canonicalPath="/"
+  ogPhoto={heroPhoto}
+  jsonLd={[
+    buildOrganizationJsonLd(siteUrl, catalog.siteSettings.brandName),
+    buildWebSiteJsonLd(siteUrl, catalog.siteSettings.brandName),
+  ]}
   lcpPreload={lcpPreload}
 >
   <Reel coverPhoto={heroPhoto} hasSteps={products.length > 0}>

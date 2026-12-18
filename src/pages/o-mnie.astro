@@ -1,0 +1,81 @@
+---
+import MediaImage from '../components/media/MediaImage.astro';
+import Badge from '../components/ui/Badge.astro';
+import Button from '../components/ui/Button.astro';
+import Icon from '../components/ui/Icon.astro';
+import { pl } from '../i18n/pl';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getCmsCatalog } from '../lib/cms/queries';
+import { buildBreadcrumbJsonLd, buildOrganizationJsonLd } from '../lib/seo/structured-data';
+
+const siteUrl = Astro.site?.toString() ?? 'https://pycshop-staging.krepiec15.workers.dev';
+const catalog = await getCmsCatalog();
+const aboutPage = catalog.pages.find((p) => p.slug === 'o-mnie') ?? null;
+
+const paragraphs = aboutPage?.body ?? pl.about.fallbackBody;
+const pageDescription = aboutPage?.seoDescription ?? pl.about.metaDescription;
+
+const jsonLd = [
+  buildBreadcrumbJsonLd(siteUrl, [
+    { name: pl.breadcrumbs.home, path: '/' },
+    { name: pl.breadcrumbs.about, path: '/o-mnie' },
+  ]),
+  buildOrganizationJsonLd(siteUrl, catalog.siteSettings.brandName),
+];
+---
+
+<BaseLayout
+  title={pl.about.title}
+  description={pageDescription}
+  canonicalPath="/o-mnie"
+  ogPhoto={catalog.siteSettings.heroCoverPhoto}
+  jsonLd={jsonLd}
+>
+  <div class="mx-auto max-w-[var(--container-max)] space-y-10 px-4 py-10 sm:px-6 sm:py-14">
+    <article class="surface-raised grid gap-8 rounded-[var(--radius-lg)] p-6 sm:p-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)] lg:items-center">
+      <div class="space-y-5">
+        <Badge tone="accent">{pl.about.eyebrow}</Badge>
+        <h1 class="text-[var(--text-3xl)] leading-tight font-bold tracking-tight text-[var(--text-primary)]">
+          {aboutPage?.title ?? pl.about.heading}
+        </h1>
+        <div class="space-y-3 text-[var(--text-base)] leading-relaxed text-[var(--text-secondary)]">
+          {paragraphs.map((paragraph) => (
+            <p class="max-w-[58ch]">{paragraph}</p>
+          ))}
+        </div>
+        <div class="flex flex-wrap gap-3 pt-2">
+          <Button href="/" variant="primary">
+            <span>{pl.about.ctaDrop}</span>
+            <Icon name="arrow-right" size={16} />
+          </Button>
+          <Button href="/archiwum" variant="secondary">
+            <span>{pl.about.ctaArchive}</span>
+          </Button>
+        </div>
+      </div>
+
+      <div class="overflow-hidden rounded-[var(--radius-md)] bg-[var(--bg-sunken)]">
+        <MediaImage
+          photo={catalog.siteSettings.heroCoverPhoto}
+          aspectRatio={4 / 5}
+          priority={true}
+          sizes="(min-width: 1024px) 38vw, 92vw"
+        />
+      </div>
+    </article>
+
+    <section class="space-y-4">
+      <h2 class="text-[var(--text-xl)] font-semibold text-[var(--text-primary)]">
+        {pl.about.craftHeading}
+      </h2>
+      <div class="grid gap-4 md:grid-cols-3">
+        {pl.about.craftItems.map((item) => (
+          <div class="surface-raised-sm space-y-2 rounded-[var(--radius-md)] p-5">
+            <h3 class="text-base font-semibold text-[var(--text-primary)]">{item.title}</h3>
+            <p class="text-sm text-[var(--text-secondary)]">{item.description}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  </div>
+</BaseLayout>

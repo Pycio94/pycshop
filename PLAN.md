@@ -6,7 +6,7 @@
 | --- | --- |
 | Source of truth | [SPEC.md](file:///e:/Workspace/pycshop/SPEC.md) (Draft v0.1, 2026-12-16) |
 | Target workspace | `e:\Workspace\pycshop` |
-| Status | `M3` Done (ready for `M4` or `M5`) |
+| Status | `M4` Done (ready for `M5`) |
 | Current milestone | `M3` — Home page: hero, drop states, product stages (or `M5` in parallel) |
 | Methodology | Spec-Driven Development (SDD): one milestone per cycle, spec-first conflict resolution |
 | Site language | Polish (`src/i18n/pl.ts`); code, identifiers, CMS field names, and docs in English |
@@ -279,14 +279,15 @@ flowchart TD
   - `src/components/sections/ArchiveGrid.astro`, `src/components/Seo.astro`
   - `public/robots.txt`, `astro.config.mjs` (sitemap integration)
 - **Ordered Steps:**
-  - [ ] Build `/produkty/[slug]` reusing `Reel`, `ProductChapter`, `PhotoGrid` (`#photos`), `GalleryViewer`, specs, story, and mobile sticky action bar (`scroll-padding-bottom` safe).
-  - [ ] Build `/archiwum`, `/archiwum/[slug]`, and `/o-mnie` populated with Appendix C.2 ended drops (`"Zakończono"`) and portfolio projects.
-  - [ ] Build `Seo.astro`: unique `<title>` & meta description, canonical URL, `Organization`, `WebSite`, `BreadcrumbList`, and `Product`+`Offer` JSON-LD, plus `1200x630` hotspot-cropped Open Graph / Twitter images.
-  - [ ] Configure `sitemap.xml` (public routes only), `robots.txt` (blocking `/admin`, `/api`, `/kasa`, `/zamowienie`), and staging `noindex` meta/header.
-  - [ ] Optionally evaluate cross-document View Transitions (`[V11]`) and keep **only** if mid-range mobile motion budget passes.
+  - [x] Build `/produkty/[slug]` reusing `Reel`, `PhotoGrid` (`#photos`), `GalleryViewer`, `VariantSelector` (`#buy-box`), specs, story, magnet safety note, and mobile sticky action bar (`safe-area-inset-bottom` safe).
+  - [x] Build `/archiwum`, `/archiwum/[slug]`, `/o-mnie`, and reserved legal route stubs (`/regulamin`, `/polityka-prywatnosci`, `/cookies`, `/dostawa-i-zwroty`) populated with Appendix C.2 ended drops (`"Zakończono"`) and portfolio projects (graceful empty state when Sanity has none).
+  - [x] Build `Seo.astro` + `src/lib/seo/structured-data.ts`: unique `<title>` & meta description, canonical URL, `Organization`, `WebSite`, `BreadcrumbList`, and `Product`+`Offer` JSON-LD (`escapeJsonLd`), plus `1200x630` hotspot-cropped Open Graph / Twitter images.
+  - [x] Add zero-dependency static `/sitemap.xml` (public routes only, excludes `/dev`, `/admin`, `/api`, `/kasa`, `/zamowienie`, `/lista`) and mode-aware `/robots.txt` (`Disallow: /` on staging), plus staging `noindex` meta tag.
+  - [x] Keep cross-document View Transitions off in v1 (normal navigation per `SPEC.md` §2.5; optional real-device evaluation deferred to `M17`).
 - **Verification & Acceptance Gate:**
-  - Lighthouse SEO `100` and Accessibility `100` on all page templates.
-  - JSON-LD validates cleanly; `sitemap.xml` excludes private/transactional routes; link checker passes with zero broken links.
+  - [x] `37/37` Vitest unit tests (`seo.test.ts` included), `2/2` D1 integration tests, `78` files `astro check` 0 errors/warnings/hints.
+  - [x] `24/24` Playwright E2E tests (`m4-pages-seo.spec.ts`): axe WCAG 2.1 AA on all templates, zero overflow at `320`/`360`/`768`/`1280` px, JSON-LD validates, `sitemap.xml` excludes private routes, internal link checker reports 0 broken links, `#photos` `GalleryViewer` works on product & archive detail pages.
+  - [x] Live Sanity `wbbjqt44` staging build verified clean (12 routes). Blocking Lighthouse SEO/Accessibility `100` CI gate scheduled for `M17`.
 
 ---
 

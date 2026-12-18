@@ -1,0 +1,44 @@
+---
+import ArchiveGrid from '../../components/sections/ArchiveGrid.astro';
+import WaitlistCta from '../../components/sections/WaitlistCta.astro';
+import Badge from '../../components/ui/Badge.astro';
+import { pl } from '../../i18n/pl';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getArchiveData, getCmsCatalog } from '../../lib/cms/queries';
+import { buildBreadcrumbJsonLd } from '../../lib/seo/structured-data';
+
+const siteUrl = Astro.site?.toString() ?? 'https://pycshop-staging.krepiec15.workers.dev';
+const catalog = await getCmsCatalog();
+const { endedDrops, endedProducts, projects } = await getArchiveData();
+
+const jsonLd = [
+  buildBreadcrumbJsonLd(siteUrl, [
+    { name: pl.breadcrumbs.home, path: '/' },
+    { name: pl.breadcrumbs.archive, path: '/archiwum' },
+  ]),
+];
+---
+
+<BaseLayout
+  title={pl.archive.title}
+  description={pl.archive.metaDescription}
+  canonicalPath="/archiwum"
+  ogPhoto={catalog.siteSettings.heroCoverPhoto}
+  jsonLd={jsonLd}
+>
+  <div class="mx-auto max-w-[var(--container-max)] space-y-10 px-4 py-10 sm:px-6 sm:py-14">
+    <header class="surface-raised rounded-[var(--radius-lg)] p-6 sm:p-10">
+      <Badge tone="accent">{pl.archive.eyebrow}</Badge>
+      <h1 class="mt-4 text-[var(--text-3xl)] leading-tight font-bold tracking-tight text-[var(--text-primary)]">
+        {pl.archive.heading}
+      </h1>
+      <p class="mt-3 max-w-2xl text-[var(--text-lg)] text-[var(--text-secondary)]">
+        {pl.archive.lead}
+      </p>
+    </header>
+
+    <ArchiveGrid endedDrops={endedDrops} endedProducts={endedProducts} projects={projects} />
+  </div>
+
+  <WaitlistCta />
+</BaseLayout>

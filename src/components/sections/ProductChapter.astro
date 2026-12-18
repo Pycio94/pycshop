@@ -8,6 +8,8 @@ import VariantSelector from '../islands/VariantSelector';
 import MediaImage from '../media/MediaImage.astro';
 import MediaVideo from '../media/MediaVideo.astro';
 import Badge from '../ui/Badge.astro';
+import Button from '../ui/Button.astro';
+import Icon from '../ui/Icon.astro';
 import PhotoGrid from './PhotoGrid.astro';
 
 interface Props {
@@ -134,4 +136,11 @@ const reelSizes = '(min-width: 1024px) 44vw, 94vw';
   </div>
 
   <PhotoGrid galleryId={galleryId} title={product.title} photos={product.photos} />
+
+  <div class="pt-1">
+    <Button href={`/produkty/${product.slug}`} variant="ghost">
+      <span>{pl.product.detailsLink}</span>
+      <Icon name="arrow-right" size={16} />
+    </Button>
+  </div>
 </article>

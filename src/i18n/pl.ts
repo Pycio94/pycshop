@@ -130,6 +130,94 @@ export const pl = {
     lead: 'Widok deweloperski poza produkcją. Renderuje wszystkie 6 stanów maszyny getDropState() oraz wariant onlyHeld na danych z Dodatku C.',
     interactiveHeading: 'Podgląd VariantSelector i PhotoGrid / GalleryViewer',
   },
+  breadcrumbs: {
+    label: 'Ścieżka nawigacji',
+    home: 'Start',
+    archive: 'Archiwum',
+    products: 'Produkty',
+    about: 'O mnie',
+  },
+  productPage: {
+    backToDrop: 'Wróć do dropu',
+    jumpToBuyBox: 'Wybierz wariant',
+    jumpToPhotos: 'Zobacz wszystkie zdjęcia',
+    endedNotice: 'Ten model pochodzi z zakończonego dropu i jest prezentowany w archiwum.',
+    stickyCta: 'Wybierz wariant',
+  },
+  archive: {
+    title: 'Archiwum dropów i projektów — pycshop',
+    metaDescription:
+      'Zakończone serie i portfolio projektów druku 3D. Przejrzyj wcześniejsze dropy i testy materiałowe pycshop.',
+    eyebrow: 'Archiwum i portfolio',
+    heading: 'Zakończone dropy i wcześniejsze projekty',
+    lead: 'Każda seria powstaje tylko raz w małym nakładzie. Tutaj zostają jej zdjęcia, wymiary i historia.',
+    endedDropsHeading: 'Zakończone dropy',
+    projectsHeading: 'Projekty i prototypy',
+    endedBadge: 'Zakończono',
+    emptyHeading: 'Archiwum dopiero się zapełnia',
+    emptyBody:
+      'Gdy zakończy się pierwszy drop lub dodamy wpisy portfolio w Sanity, pojawią się tutaj.',
+    viewItem: 'Zobacz szczegóły',
+    backToArchive: 'Wróć do archiwum',
+    yearLabel: 'Rok',
+  },
+  about: {
+    title: 'O mnie — pycshop',
+    metaDescription:
+      'Poznaj pracownię druku 3D pycshop: jak projektuję i drukuję krótkie, numerowane serie dekoracji PLA.',
+    eyebrow: 'Pracownia',
+    heading: 'O mnie',
+    fallbackBody: [
+      'Projektuję i drukuję dekoracje 3D w krótkich, limitowanych seriach. Każdy egzemplarz powstaje z matowego PLA i przechodzi kontrolę jakości warstw oraz mocowania przed wysyłką.',
+      'Skupiam się na czystej formie, powtarzalnych tolerancjach pod magnesy neodymowe i małych dropach zamiast masowej produkcji.',
+    ],
+    craftHeading: 'Jak pracuję',
+    craftItems: [
+      {
+        title: 'Krótkie partie',
+        description:
+          'Każdy drop to niewielka liczba sztuk, aby dopilnować jakości każdego wydruku.',
+      },
+      {
+        title: 'Dopracowane detale',
+        description:
+          'Wielokolorowe reliefy PLA i gładkie krawędzie dostosowane do szyby oraz magnesów.',
+      },
+      {
+        title: 'Pakowanie z Polski',
+        description: 'Bezpieczne paczki przygotowywane pod wysyłkę Paczkomatem w Polsce.',
+      },
+    ],
+    ctaDrop: 'Zobacz aktualny drop',
+    ctaArchive: 'Przejrzyj archiwum',
+  },
+  legal: {
+    noticeEyebrow: 'Wersja robocza · przed startem sprzedaży',
+    draftNotice:
+      'Ten adres jest zarezerwowany w strukturze serwisu. Pełna treść prawna zostanie opublikowana przed uruchomieniem płatności (bramka G3 / M14).',
+    pages: {
+      regulamin: {
+        title: 'Regulamin — pycshop',
+        description: 'Zarezerwowana strona regulaminu sklepu pycshop.',
+        heading: 'Regulamin sklepu',
+      },
+      'polityka-prywatnosci': {
+        title: 'Polityka prywatności — pycshop',
+        description: 'Zarezerwowana strona polityki prywatności i RODO sklepu pycshop.',
+        heading: 'Polityka prywatności',
+      },
+      cookies: {
+        title: 'Cookies — pycshop',
+        description: 'Zarezerwowana strona informacji o plikach cookies sklepu pycshop.',
+        heading: 'Informacje o cookies',
+      },
+      'dostawa-i-zwroty': {
+        title: 'Dostawa i zwroty — pycshop',
+        description: 'Zarezerwowana strona informacji o dostawie i zwrotach pycshop.',
+        heading: 'Dostawa i zwroty',
+      },
+    },
+  },
   errors: {
     notFoundTitle: 'Nie znaleziono strony — pycshop',
     notFoundCode: '404',

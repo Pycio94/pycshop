@@ -1,0 +1,103 @@
+---
+import { pl } from '../../i18n/pl';
+import type { CmsDrop, CmsProduct, CmsProject } from '../../lib/cms/schemas';
+import MediaImage from '../media/MediaImage.astro';
+import Badge from '../ui/Badge.astro';
+import Button from '../ui/Button.astro';
+import Icon from '../ui/Icon.astro';
+
+interface Props {
+  endedDrops: CmsDrop[];
+  endedProducts: CmsProduct[];
+  projects: CmsProject[];
+}
+
+const { endedDrops, endedProducts, projects } = Astro.props;
+const hasContent = endedProducts.length > 0 || projects.length > 0;
+---
+
+{!hasContent ? (
+  <div class="surface-raised rounded-[var(--radius-lg)] p-8 text-center">
+    <h2 class="text-[var(--text-xl)] font-semibold text-[var(--text-primary)]">
+      {pl.archive.emptyHeading}
+    </h2>
+    <p class="mx-auto mt-2 max-w-xl text-sm text-[var(--text-secondary)]">{pl.archive.emptyBody}</p>
+  </div>
+) : (
+  <div class="space-y-12">
+    {endedProducts.length > 0 && (
+      <section class="space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-[var(--text-xl)] font-semibold text-[var(--text-primary)]">
+            {pl.archive.endedDropsHeading}
+          </h2>
+          {endedDrops.length > 0 && <Badge tone="neutral">{pl.archive.endedBadge}</Badge>}
+        </div>
+        <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {endedProducts.map((product) => {
+            const drop = endedDrops.find((d) => d.id === product.dropId);
+            return (
+              <article class="surface-raised flex flex-col overflow-hidden rounded-[var(--radius-lg)]">
+                <div class="overflow-hidden bg-[var(--bg-sunken)]">
+                  <MediaImage
+                    photo={product.photos[0]}
+                    aspectRatio={4 / 5}
+                    sizes="(min-width: 1024px) 31vw, (min-width: 640px) 46vw, 94vw"
+                  />
+                </div>
+                <div class="flex flex-1 flex-col gap-3 p-5">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <Badge tone="neutral">{pl.archive.endedBadge}</Badge>
+                    {drop && <span class="text-xs text-[var(--text-muted)]">{drop.title}</span>}
+                  </div>
+                  <h3 class="text-lg font-semibold text-[var(--text-primary)]">{product.title}</h3>
+                  <p class="flex-1 text-sm text-[var(--text-secondary)]">{product.shortStory}</p>
+                  <div class="pt-1">
+                    <Button href={`/archiwum/${product.slug}`} variant="secondary">
+                      <span>{pl.archive.viewItem}</span>
+                      <Icon name="arrow-right" size={16} />
+                    </Button>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+    )}
+
+    {projects.length > 0 && (
+      <section class="space-y-5">
+        <h2 class="text-[var(--text-xl)] font-semibold text-[var(--text-primary)]">
+          {pl.archive.projectsHeading}
+        </h2>
+        <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {projects.map((project) => (
+            <article class="surface-raised flex flex-col overflow-hidden rounded-[var(--radius-lg)]">
+              <div class="overflow-hidden bg-[var(--bg-sunken)]">
+                <MediaImage
+                  photo={project.photos[0]}
+                  aspectRatio={4 / 3}
+                  sizes="(min-width: 1024px) 31vw, (min-width: 640px) 46vw, 94vw"
+                />
+              </div>
+              <div class="flex flex-1 flex-col gap-3 p-5">
+                <Badge tone="accent" class="w-fit">
+                  {project.year}
+                </Badge>
+                <h3 class="text-lg font-semibold text-[var(--text-primary)]">{project.title}</h3>
+                <p class="flex-1 text-sm text-[var(--text-secondary)]">{project.summary}</p>
+                <div class="pt-1">
+                  <Button href={`/archiwum/${project.slug}`} variant="secondary">
+                    <span>{pl.archive.viewItem}</span>
+                    <Icon name="arrow-right" size={16} />
+                  </Button>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+    )}
+  </div>
+)}

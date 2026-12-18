@@ -1,0 +1,177 @@
+---
+import MediaImage from '../../components/media/MediaImage.astro';
+import PhotoGrid from '../../components/sections/PhotoGrid.astro';
+import Badge from '../../components/ui/Badge.astro';
+import Button from '../../components/ui/Button.astro';
+import { pl } from '../../i18n/pl';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { buildImageUrl } from '../../lib/cms/media';
+import { getArchiveData, getSanityImageConfig } from '../../lib/cms/queries';
+import type { CmsProduct, CmsProject } from '../../lib/cms/schemas';
+import { buildBreadcrumbJsonLd, buildProductJsonLd } from '../../lib/seo/structured-data';
+
+type ArchiveEntry =
+  | { kind: 'product'; product: CmsProduct; dropTitle: string | null }
+  | { kind: 'project'; project: CmsProject };
+
+export async function getStaticPaths() {
+  const { endedDrops, endedProducts, projects } = await getArchiveData();
+  const dropsById = new Map(endedDrops.map((d) => [d.id, d.title]));
+
+  return [
+    ...endedProducts.map((product) => ({
+      params: { slug: product.slug },
+      props: {
+        entry: {
+          kind: 'product' as const,
+          product,
+          dropTitle: dropsById.get(product.dropId) ?? null,
+        },
+      },
+    })),
+    ...projects.map((project) => ({
+      params: { slug: project.slug },
+      props: {
+        entry: {
+          kind: 'project' as const,
+          project,
+        },
+      },
+    })),
+  ];
+}
+
+interface Props {
+  entry: ArchiveEntry;
+}
+
+const { entry } = Astro.props;
+const siteUrl = Astro.site?.toString() ?? 'https://pycshop-staging.krepiec15.workers.dev';
+const sanityCfg = getSanityImageConfig();
+
+const isProduct = entry.kind === 'product';
+const item = isProduct ? entry.product : entry.project;
+const canonicalPath = `/archiwum/${item.slug}`;
+const description = isProduct ? entry.product.shortStory : entry.project.summary;
+const imageUrls = item.photos.map((photo) => buildImageUrl(photo, { width: 1280 }, sanityCfg));
+
+const jsonLd: Array<Record<string, unknown>> = [
+  buildBreadcrumbJsonLd(siteUrl, [
+    { name: pl.breadcrumbs.home, path: '/' },
+    { name: pl.breadcrumbs.archive, path: '/archiwum' },
+    { name: item.title, path: canonicalPath },
+  ]),
+];
+
+if (isProduct) {
+  jsonLd.push(
+    buildProductJsonLd({
+      siteUrl,
+      product: entry.product,
+      canonicalPath,
+      dropState: 'closed',
+      imageUrls,
+    }),
+  );
+}
+---
+
+<BaseLayout
+  title={`${item.title} — ${pl.siteName}`}
+  description={description}
+  canonicalPath={canonicalPath}
+  ogType={isProduct ? 'product' : 'article'}
+  ogPhoto={item.photos[0]}
+  jsonLd={jsonLd}
+>
+  <article class="mx-auto max-w-[var(--container-max)] space-y-8 px-4 py-10 sm:px-6 sm:py-14">
+    <nav aria-label={pl.breadcrumbs.label} class="text-xs text-[var(--text-muted)]">
+      <ol class="m-0 flex list-none flex-wrap items-center gap-1.5 p-0">
+        <li>
+          <a
+            href="/"
+            class="inline-flex min-h-[44px] items-center text-[var(--text-secondary)] underline-offset-4 hover:underline"
+          >
+            {pl.breadcrumbs.home}
+          </a>
+        </li>
+        <li aria-hidden="true">/</li>
+        <li>
+          <a
+            href="/archiwum"
+            class="inline-flex min-h-[44px] items-center text-[var(--text-secondary)] underline-offset-4 hover:underline"
+          >
+            {pl.breadcrumbs.archive}
+          </a>
+        </li>
+        <li aria-hidden="true">/</li>
+        <li aria-current="page" class="font-semibold text-[var(--text-primary)]">
+          {item.title}
+        </li>
+      </ol>
+    </nav>
+
+    <div class="surface-raised grid gap-8 rounded-[var(--radius-lg)] p-6 sm:p-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] lg:items-start">
+      <div class="space-y-5">
+        <div class="flex flex-wrap items-center gap-2">
+          {isProduct ? (
+            <>
+              <Badge tone="neutral">{pl.archive.endedBadge}</Badge>
+              {entry.dropTitle && (
+                <span class="text-xs text-[var(--text-muted)]">{entry.dropTitle}</span>
+              )}
+            </>
+          ) : (
+            <Badge tone="accent">
+              {pl.archive.yearLabel} {entry.project.year}
+            </Badge>
+          )}
+        </div>
+
+        <h1 class="text-[var(--text-3xl)] leading-tight font-bold tracking-tight text-[var(--text-primary)]">
+          {item.title}
+        </h1>
+
+        <p class="max-w-[56ch] text-[var(--text-base)] leading-relaxed text-[var(--text-secondary)]">
+          {description}
+        </p>
+
+        {isProduct && entry.product.specs.length > 0 && (
+          <dl class="grid gap-2 sm:grid-cols-2">
+            {entry.product.specs.map((spec) => (
+              <div class="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2">
+                <dt class="text-xs font-medium text-[var(--text-muted)]">{spec.label}</dt>
+                <dd class="text-sm font-semibold text-[var(--text-primary)]">{spec.value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+
+        <div class="pt-2">
+          <Button href="/archiwum" variant="secondary">
+            <span>{pl.archive.backToArchive}</span>
+          </Button>
+        </div>
+      </div>
+
+      <div class="overflow-hidden rounded-[var(--radius-md)] bg-[var(--bg-sunken)]">
+        <MediaImage
+          photo={item.photos[0]}
+          aspectRatio={4 / 5}
+          priority={true}
+          sizes="(min-width: 1024px) 40vw, 92vw"
+        />
+      </div>
+    </div>
+
+    <section class="surface-raised rounded-[var(--radius-lg)] p-6 sm:p-8">
+      <PhotoGrid galleryId="photos" title={item.title} photos={item.photos} />
+    </section>
+  </article>
+
+  <script>
+    import { initGalleryTriggers } from '../../lib/motion/gallery-loader';
+
+    initGalleryTriggers();
+  </script>
+</BaseLayout>

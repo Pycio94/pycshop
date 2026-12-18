@@ -1,0 +1,60 @@
+---
+import { pl } from '../i18n/pl';
+import { buildOgImageUrl } from '../lib/cms/media';
+import { getSanityImageConfig } from '../lib/cms/queries';
+import type { MediaPhoto } from '../lib/cms/schemas';
+import { escapeJsonLd, toAbsoluteUrl } from '../lib/seo/structured-data';
+
+interface Props {
+  title: string;
+  description?: string;
+  canonicalPath?: string;
+  ogType?: 'website' | 'product' | 'article';
+  ogPhoto?: MediaPhoto;
+  noindex?: boolean;
+  jsonLd?: Array<Record<string, unknown>>;
+}
+
+const {
+  title,
+  description = '',
+  canonicalPath = Astro.url.pathname,
+  ogType = 'website',
+  ogPhoto,
+  noindex = import.meta.env.MODE !== 'production',
+  jsonLd = [],
+} = Astro.props;
+
+const siteUrl = Astro.site?.toString() ?? 'https://pycshop-staging.krepiec15.workers.dev';
+const canonicalUrl = toAbsoluteUrl(siteUrl, canonicalPath);
+const sanityCfg = getSanityImageConfig();
+const ogImageUrl = ogPhoto ? toAbsoluteUrl(siteUrl, buildOgImageUrl(ogPhoto, sanityCfg)) : null;
+---
+
+{description && <meta name="description" content={description} />}
+<link rel="canonical" href={canonicalUrl} />
+{noindex && <meta name="robots" content="noindex, nofollow" />}
+
+<meta property="og:locale" content="pl_PL" />
+<meta property="og:type" content={ogType} />
+<meta property="og:site_name" content={pl.siteName} />
+<meta property="og:title" content={title} />
+{description && <meta property="og:description" content={description} />}
+<meta property="og:url" content={canonicalUrl} />
+{ogImageUrl && (
+  <>
+    <meta property="og:image" content={ogImageUrl} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    {ogPhoto?.alt && <meta property="og:image:alt" content={ogPhoto.alt} />}
+  </>
+)}
+
+<meta name="twitter:card" content={ogImageUrl ? 'summary_large_image' : 'summary'} />
+<meta name="twitter:title" content={title} />
+{description && <meta name="twitter:description" content={description} />}
+{ogImageUrl && <meta name="twitter:image" content={ogImageUrl} />}
+
+{jsonLd.map((entry) => (
+  <script type="application/ld+json" set:html={escapeJsonLd(entry)} />
+))}
