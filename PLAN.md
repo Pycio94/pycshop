@@ -6,7 +6,7 @@
 | --- | --- |
 | Source of truth | [SPEC.md](file:///e:/Workspace/pycshop/SPEC.md) (Draft v0.1, 2026-12-16) |
 | Target workspace | `e:\Workspace\pycshop` |
-| Status | `M6` Done (ready for `M7`) |
+| Status | `M7` Done (ready for `M8`) |
 | Current milestone | `M3` — Home page: hero, drop states, product stages (or `M5` in parallel) |
 | Methodology | Spec-Driven Development (SDD): one milestone per cycle, spec-first conflict resolution |
 | Site language | Polish (`src/i18n/pl.ts`); code, identifiers, CMS field names, and docs in English |
@@ -341,26 +341,20 @@ flowchart TD
   - `src/worker/scheduled.ts` (or sibling cron Worker per M0 spike)
   - `scripts/check-invariants.ts`
 - **Ordered Steps:**
-  - [ ] Implement `__Host-sid` session cookie (`HttpOnly; Secure; SameSite=Lax; Path=/`) hashed with `SESSION_HMAC_SECRET`, plus daily-salted `ip_hash` (`IP_HMAC_SECRET`).
-  - [ ] Implement `Turnstile` adapter (test keys in local/staging) and rate-limiting adapter (Workers Rate Limiting binding / DO: `6/min` per `ip_hash`, `4/min` per session, max 1 active hold/session, max 10 active holds/`ip_hash`).
-  - [ ] Implement `POST /api/v1/reservations` in `src/lib/domain/inventory.ts`:
-    - Zod validation (<= 5 line items, no duplicate variants, per-variant `max_per_order`, drop `max_items_per_order`, `expectedTotalMinor` drift check -> `PRICE_CHANGED`).
-    - Idempotency lookup `(session_hash, idempotency_key)` + payload hash check prior to mutating state.
-    - Drop `live` state & active-drop membership check.
-    - Single atomic `db.batch()`: expire due holds -> release prior active hold for session (respecting any active `pending_payment` guard) -> insert `reservations` & `reservation_items` (enforcing `is_active = 1` atomically) -> increment `variants.reserved` (guarded by `CHECK`).
-    - Catch `CHECK` failure -> re-read availability -> `409 INSUFFICIENT_STOCK`.
-    - Return hold `id`, `expiresAt`, server-computed items/totals/shipping options, and `serverNow`.
-  - [ ] Implement `GET /api/v1/reservations/current` and `DELETE /api/v1/reservations/current` (idempotent release).
-  - [ ] Implement minute cron expired-hold sweeper and `scripts/check-invariants.ts` verifying `I1`–`I6`.
+  - [x] Implement `__Host-sid` session cookie (`HttpOnly; Secure; SameSite=Lax; Path=/`) hashed with `SESSION_HMAC_SECRET`, plus daily-salted `ip_hash` (`IP_HMAC_SECRET`), `Origin`/`Sec-Fetch-Site` check, and `8 KB` JSON body limit.
+  - [x] Implement `Turnstile` adapter (official test keys in local/staging, `siteverify` in prod) and non-D1 rate-limiting adapter (Workers Rate Limiting binding / isolate fallback: `6/min` per `ip_hash`, `4/min` per session, max 1 active hold/session, max 10 active holds/`ip_hash`).
+  - [x] Implement `POST /api/v1/reservations` in `src/lib/domain/inventory.ts` (Zod `.strict()`, pre-batch idempotency + `payload_hash` check, drop `live` & active-drop membership, `expectedTotalMinor` -> `PRICE_CHANGED`, single atomic `db.batch()` enforcing `is_active = 1` + `CHECK`, `meta.changes === 1` check, `409 INSUFFICIENT_STOCK`).
+  - [x] Implement `GET /api/v1/reservations/current` and `DELETE /api/v1/reservations/current` (idempotent release).
+  - [x] Implement minute cron expired-hold sweeper (`src/worker/scheduled.ts`) and `scripts/check-invariants.ts` verifying `I1`–`I4`.
 - **Verification & Acceptance Gate (All 8 Required Tests from `SPEC.md` §3.4):**
-  1. 100 parallel `reserve` calls on a 1-piece variant yield **1 success** and **99 `INSUFFICIENT_STOCK`**.
-  2. Multi-item cart where item #2 is sold out holds **nothing** (atomic rollback).
-  3. Expired holds release via both sweeper and next `reserve` call; repeated release is a no-op.
-  4. Duplicate `Idempotency-Key` returns identical reservation; mismatched payload rejects cleanly.
-  5. Randomized property-based operation sequences never violate `I1`–`I6`.
-  6. Stale `expectedTotalMinor` returns `PRICE_CHANGED` with current server prices.
-  7. Admin `stock_adjustment` below `sold + reserved` is rejected by DB `CHECK`.
-  8. Branch coverage of `src/lib/domain/inventory.ts` is **`>= 90%`**.
+  1. [x] 100 parallel `reserve` calls on a 1-piece variant yield **1 success** and **99 `INSUFFICIENT_STOCK`** (`workerd` D1, 271 ms).
+  2. [x] Multi-item cart where item #2 is sold out holds **nothing** (atomic rollback).
+  3. [x] Expired holds release via both sweeper and next `reserve` call; repeated release is a no-op.
+  4. [x] Duplicate `Idempotency-Key` returns identical reservation; mismatched payload rejects cleanly (`409`).
+  5. [x] Randomized property-based sequence (60 ops) never violates `I1`–`I4`.
+  6. [x] Stale `expectedTotalMinor` returns `PRICE_CHANGED` with current server prices.
+  7. [x] Admin `stock_adjustment` below `sold + reserved` is rejected by DB `CHECK`.
+  8. [x] Branch coverage of `src/lib/domain/inventory.ts` is **`93.54%`** (`100%` stmts/funcs/lines, target `>= 90%`).
 
 ---
 

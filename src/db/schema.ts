@@ -99,6 +99,7 @@ export const reservations = sqliteTable(
     sessionHash: text('session_hash').notNull(),
     ipHash: text('ip_hash'),
     idempotencyKey: text('idempotency_key'),
+    payloadHash: text('payload_hash'),
     status: text('status').notNull(),
     createdAt: integer('created_at').notNull(),
     expiresAt: integer('expires_at').notNull(),

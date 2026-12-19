@@ -575,17 +575,18 @@ CREATE INDEX reservations_ip ON reservations (ip_hash, created_at);
 **Reserve (the hot path)**
 
 1. Validate input (Zod): at most 5 line items, each quantity within `max_per_order`, total within the drop's `max_items_per_order`, no duplicate variants.
-2. Apply rate limits. Verify the Turnstile token if this session is not yet verified.
-3. Load the drop and variants. Compute the drop state from the **server clock**. Refuse unless the state is `live` and every variant is active.
-4. If the client sent `expectedTotalMinor` and it differs from the server total, answer `PRICE_CHANGED` with the new numbers.
-5. Run **one batch**:
+2. Apply rate limits (non-D1 Workers Rate Limiting binding / isolate fallback; zero D1 write rows). Verify the Turnstile token before creating a hold.
+3. Check `(session_hash, idempotency_key)` + `payload_hash` **before** Step 5b (avoiding `UNIQUE` vs `CHECK` collisions on retries or double-clicks). Identical payload replays the existing hold; mismatched payload returns `409`.
+4. Load the drop and variants. Compute the drop state from the **server clock**. Refuse unless the state is `live` and every variant is active and belongs to the active drop.
+5. If the client sent `expectedTotalMinor` and it differs from the server total, answer `PRICE_CHANGED` with the new numbers.
+6. Run **one batch**:
    a. release expired holds (idempotent);
    b. release this session's current active hold, if any (one hold per session);
-   c. insert the new reservation;
-   d. for each line item, insert a reservation item with the price snapshot and run `UPDATE variants SET reserved = reserved + :qty WHERE id = :id AND is_active = 1`.
-6. If the batch fails on the `CHECK`, nothing was held. Re-read availability and answer `409 INSUFFICIENT_STOCK` with current numbers.
-7. After success, check that each statement changed exactly one row (`meta.changes`). If not (a rare race with a catalog deactivation), release the new hold and answer 409.
-8. Respond with the reservation id, `expiresAt`, server-computed items and totals, and `serverNow`.
+   c. insert the new reservation (with `payload_hash` and `ip_hash`);
+   d. for each line item, insert a reservation item with the price snapshot and run `UPDATE variants SET reserved = reserved + :qty WHERE id = :id AND is_active = 1 AND product_id IN (SELECT id FROM products WHERE drop_id = :dropId)`.
+7. If the batch fails on the `CHECK`, nothing was held. Re-read availability and answer `409 INSUFFICIENT_STOCK` with current numbers.
+8. After success, check that each statement changed exactly one row (`meta.changes`). If not (a rare race with a catalog deactivation), release the new hold and answer 409.
+9. Respond with the reservation id, `expiresAt`, server-computed items and totals, and `serverNow`.
 
 Illustrative SQL for release and expiry (pattern, not final code). The decrement runs **before** the status flip, inside the same batch:
 
@@ -719,7 +720,7 @@ One cron trigger runs every minute (Free tier allows up to 3 Cron Triggers per W
 | Process email outbox | Every minute | Send due emails, retry with backoff, dead-letter and alert |
 | Drop alert | Every minute, when `announce_at <= now` and `announced_at` is empty | Queue the opening alert to confirmed subscribers |
 | Reconcile | Daily, about 03:00 UTC | Run `check-invariants` (I3, I4). Alert on mismatch |
-| Cleanup | Daily | Remove expired rate-limit rows and stale pending subscribers |
+| Cleanup | Daily | Remove stale pending subscribers and old unreferenced rows (rate limiting is non-D1) |
 
 **M0 spike (verified):** `@astrojs/cloudflare@15` uses `cloudflare.config.ts` (`cf/config`) instead of `wrangler.jsonc`, exposes `DB` via `import { env } from 'cloudflare:workers'` (not `Astro.locals.runtime`), and supports a custom `entrypoint` (`src/worker/entrypoint.ts`) wrapping `@astrojs/cloudflare/entrypoints/server` fetch alongside `scheduled()` in a single Worker (`586.54 KiB` uncompressed / `155.10 KiB` gzip upload; local D1 health query ~1 ms). No separate cron Worker is needed.
 
@@ -809,7 +810,7 @@ v1 scope (Poland only), to be finalized in gate G2:
 - Path parameters and ids are parsed strictly (ULID, slug, or token format).
 - Emails and phone numbers are normalized. Names and notes are length-limited. Text placed in emails is HTML-escaped.
 - All database access uses parameterized statements through Drizzle.
-- Methods and `Content-Type` are allow-listed. CORS is same-origin only.
+- Methods and `Content-Type` are allow-listed. All mutating `/api/v1/*` routes verify same-origin (`Origin` and `Sec-Fetch-Site`). CORS is same-origin only.
 - A request is refused when the drop is not live, regardless of what the UI showed.
 
 ### 5.3 Admin authentication and authorization
@@ -1053,7 +1054,7 @@ Standard commands (defined in M0): `pnpm dev`, `pnpm check` (lint, typecheck, te
 | M4 | Product pages, archive, SEO | M3 | M | Done |
 | M5 | Database foundation, catalog sync, observability baseline | M0 | M | Done |
 | M6 | Drop state and live stock | M3, M5 | M | Done |
-| M7 | Reservation engine | M5 | L | Not started |
+| M7 | Reservation engine | M5 | L | Done |
 | M8 | Cart and slide-over checkout shell | M3, M6, M7 | L | Not started |
 | M9 | Waitlist and email foundation | M1, M5 | M | Not started |
 | M10 | Admin (operations) area | M5, M7 | L | Not started |
@@ -1104,7 +1105,7 @@ Size: S is under one working session, M is one to two, L is two to four. The def
 
 **M7. Reservation engine**
 - *Deliverables:* domain functions from section 3.4. `/api/v1/reservations` endpoints. Session cookie. Idempotency. Turnstile and rate limiting (test keys outside production). Cron sweeper. `check-invariants` script.
-- *Acceptance:* every test in the "Required tests" list of section 3.4 passes.
+- *Acceptance:* Passed (`2026-12-19`). `SPEC.md` §§3.4, 3.8, 5.2, and `[V9]` reconciled before implementation; additive migration `0002_reservation_payload_hash.sql` applied locally and queued for staging deploy. Exclusive inventory writer `src/lib/domain/inventory.ts` (`100%` Stmts, **`93.54%` Branch**, `100%` Funcs, `100%` Lines via `@vitest/coverage-v8@5.1.2`), Web Crypto HMAC/daily IP hash (`src/lib/security/hmac.ts`), `__Host-sid` session cookie + `Origin`/`Sec-Fetch-Site` + `8 KB` body limit (`src/lib/http/session.ts`), Turnstile adapter (`src/lib/adapters/turnstile.ts`), non-D1 rate-limiting adapter (`src/lib/adapters/rate-limit.ts`), `/api/v1/reservations` (`POST`) & `/api/v1/reservations/current` (`GET`/`DELETE`), minute cron expired-hold sweeper (`src/worker/scheduled.ts`), and `scripts/check-invariants.ts`. All 8 required tests pass on real `workerd` + Miniflare D1 (`14/14` integration tests incl. **100 parallel reserves -> 1 success / 99 `INSUFFICIENT_STOCK`**, multi-item rollback, cron + reserve expiry release, idempotency replay/mismatch, **60 randomized property-based ops**, price drift, and `CHECK` rejection of `stock_adjustment` below `sold + reserved`), `64/64` Vitest unit tests, `113` files `astro check` 0 errors/warnings/hints, and `28/28` Playwright E2E tests.
 
 **M8. Cart and slide-over checkout shell**
 - *Deliverables:* client cart store. Drawer in a native `<dialog>`. Quantity controls. Stock-aware messages. Hold timer. Price-changed flow. `/kasa` shell with contact details and shipping choice. `FakePaymentProvider` with a "Pay (test)" button.
@@ -1244,7 +1245,7 @@ Verify each item against official documentation in M0 (or when its area is first
 | V6 | **Verified (M0):** `@astrojs/cloudflare@15` uses `cloudflare.config.ts` (`cf/config`), `import { env } from 'cloudflare:workers'`, and supports custom `entrypoint` with `scheduled()` in one Worker | D2, 3.8 |
 | V7 | **Verified (M2):** Sanity Free permits commercial use (hard cap -> HTTP 402): 20 seats, 2 public datasets, 10k docs, 250k API req/mo, 1M API CDN req/mo, 100 GB bandwidth & 100 GB storage; Content Lake in GCP EU (Belgium); MFA via Google/GitHub IdP; free hosted Studio | D8, 1.2, 5.3 |
 | V8 | Resend Free: monthly and daily caps, EU region, domain limit, bounce webhooks. Brevo free daily cap | D11, 4.3 |
-| V9 | Turnstile free limits and cookie behavior | D12 |
+| V9 | **Verified (M7):** Turnstile Free: unlimited challenges/verifications, up to 20 widgets/account, 10 hostnames/widget, 7-day analytics, 5-minute single-use tokens (`POST https://challenges.cloudflare.com/turnstile/v0/siteverify`), official test keys (`1x00000000000000000000AA` pass, `2x00000000000000000000AB` fail) | D12 |
 | V10 | Cloudflare Access Free: user limit; identity providers (one-time PIN, Google, GitHub); MFA enforcement; path-based policies; JWT validation guidance | D14, 5.3 |
 | V11 | **Verified (M0):** `@starting-style` is Baseline Widely Available; cross-document View Transitions in Chromium & Safari 18.2+; `Save-Data` / `navigator.connection` Chromium-only (use as progressive enhancement) | D5, 2.5, 2.8 |
 | V12 | **Verified (M0):** Pinned versions: Node `24.20`, pnpm `12.29` (`minimumReleaseAge: 1440`), Astro `7.5`, `@astrojs/cloudflare` `15.0`, Tailwind `4.3` (`@tailwindcss/vite`), TypeScript `5.9`, Vitest `5.1` (`@cloudflare/vitest-plugin` `1.12`), Playwright `1.66` | D4, D17, 5.1, 6.2 |

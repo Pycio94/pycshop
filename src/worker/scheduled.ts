@@ -1,5 +1,6 @@
+import { releaseExpiredHolds } from '../lib/domain/inventory';
 import { checkHealth } from '../lib/http/health';
-import { logError, logInfo } from '../lib/http/logger';
+import { logError, logInfo, logWarn } from '../lib/http/logger';
 import { captureServerException } from '../lib/http/sentry';
 
 export interface ScheduledResult {
@@ -7,11 +8,12 @@ export interface ScheduledResult {
   cron: string;
   scheduledTime: number;
   durationMs: number;
+  expiredHolds: number;
 }
 
 /**
  * Shared cron handler invoked every minute by Cloudflare Cron Triggers.
- * M5 adds structured logging and Sentry capture; M7-M11 add hold expiry, outbox, and reconcile jobs.
+ * M7 sweeps expired reservation holds; M9-M11 add email outbox, drop alerts, and reconcile jobs.
  */
 export async function runScheduled(
   controller: Pick<ScheduledController, 'cron' | 'scheduledTime'>,
@@ -20,14 +22,30 @@ export async function runScheduled(
 ): Promise<ScheduledResult> {
   const environment = env.ENVIRONMENT ?? 'local';
   const sentryDsn = (env as unknown as Record<string, string | undefined>).SENTRY_DSN;
+  const nowMs = controller.scheduledTime || Date.now();
 
   try {
     const health = await checkHealth(env.DB, environment);
+    let expiredHolds = 0;
+
+    try {
+      const swept = await releaseExpiredHolds(env.DB, nowMs);
+      expiredHolds = swept.expiredCount;
+    } catch (sweepError) {
+      const msg = sweepError instanceof Error ? sweepError.message : String(sweepError);
+      if (msg.includes('no such table')) {
+        logWarn({ event: 'cron.sweep_skipped_unmigrated', reason: msg });
+      } else {
+        throw sweepError;
+      }
+    }
+
     const result: ScheduledResult = {
       ok: health.ok,
       cron: controller.cron,
       scheduledTime: controller.scheduledTime,
       durationMs: health.durationMs,
+      expiredHolds,
     };
 
     logInfo({ event: 'cron.tick', ...result });

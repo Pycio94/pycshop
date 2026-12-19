@@ -24,6 +24,7 @@
     "db:migrate:local": "cf d1 migrations apply f28b8211-bd91-400e-bb4e-d2a76c58beda --local",
     "db:seed": "node --experimental-strip-types scripts/seed-dev.ts",
     "sync:catalog": "node --experimental-strip-types scripts/sync-catalog.ts",
+    "check:invariants": "node --experimental-strip-types scripts/check-invariants.ts",
     "cf:typegen": "astro sync"
   },
   "dependencies": {
@@ -44,6 +45,7 @@
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.0",
     "@types/node": "^24.19.5",
+    "@vitest/coverage-v8": "5.1.2",
     "cf": "^1.1.0",
     "drizzle-kit": "^0.31.11",
     "eslint": "^10.17.0",
