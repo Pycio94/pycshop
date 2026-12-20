@@ -28,9 +28,10 @@ interface Props {
     }>;
     audit: AdminAuditRow[];
   };
+  csrfToken: string;
 }
 
-const { order } = Astro.props;
+const { order, csrfToken } = Astro.props;
 const flagLabels = pl.admin.orders.flags as Record<string, string>;
 ---
 
@@ -99,6 +100,129 @@ const flagLabels = pl.admin.orders.flags as Record<string, string>;
     <p class="tabular-nums border-t border-[var(--border-subtle)] pt-3 text-right text-base font-bold">
       {formatPln(order.totalMinor)}
     </p>
+  </article>
+
+  <article class="surface-raised space-y-4 rounded-[var(--radius-md)] p-5">
+    <h2 class="font-bold text-[var(--text-primary)]">{pl.admin.fulfilment.heading}</h2>
+
+    {order.status === 'paid' && (
+      <form method="POST" action={`/api/admin/orders/${order.id}`}>
+        <input type="hidden" name="csrfToken" value={csrfToken} />
+        <input type="hidden" name="action" value="pack" />
+        <button
+          type="submit"
+          class="btn-press inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full bg-[var(--bg-ink)] px-5 py-2.5 text-sm font-semibold text-[var(--text-on-ink)]"
+        >
+          {pl.admin.fulfilment.markPacked}
+        </button>
+      </form>
+    )}
+
+    {order.status === 'packed' && (
+      <form
+        method="POST"
+        action={`/api/admin/orders/${order.id}`}
+        class="flex flex-wrap items-end gap-3"
+      >
+        <input type="hidden" name="csrfToken" value={csrfToken} />
+        <input type="hidden" name="action" value="ship" />
+        <div class="min-w-[14rem] flex-1 space-y-1">
+          <label
+            for="order-tracking"
+            class="block text-xs font-medium text-[var(--text-secondary)]"
+          >
+            {pl.admin.fulfilment.trackingLabel}
+          </label>
+          <input
+            id="order-tracking"
+            name="trackingNumber"
+            type="text"
+            required
+            class="min-h-[44px] w-full rounded-[var(--radius-sm)] border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 text-sm"
+          />
+        </div>
+        <button
+          type="submit"
+          class="btn-press inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full bg-[var(--bg-ink)] px-5 py-2.5 text-sm font-semibold text-[var(--text-on-ink)]"
+        >
+          {pl.admin.fulfilment.markShipped}
+        </button>
+      </form>
+    )}
+
+    {order.status === 'shipped' && (
+      <form method="POST" action={`/api/admin/orders/${order.id}`}>
+        <input type="hidden" name="csrfToken" value={csrfToken} />
+        <input type="hidden" name="action" value="deliver" />
+        <button
+          type="submit"
+          class="btn-press inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full bg-[var(--bg-ink)] px-5 py-2.5 text-sm font-semibold text-[var(--text-on-ink)]"
+        >
+          {pl.admin.fulfilment.markDelivered}
+        </button>
+      </form>
+    )}
+
+    {(order.status === 'cancelled' || order.status === 'refund_required') && (
+      <form method="POST" action={`/api/admin/orders/${order.id}`} class="space-y-3">
+        <input type="hidden" name="csrfToken" value={csrfToken} />
+        <input type="hidden" name="action" value="refund" />
+        <label class="flex min-h-[44px] items-center gap-2 text-xs text-[var(--text-secondary)]">
+          <input type="checkbox" name="confirm" required class="h-4 w-4 accent-[var(--accent)]" />
+          <span>{pl.admin.fulfilment.refundConfirmLabel}</span>
+        </label>
+        <button
+          type="submit"
+          class="btn-press inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full bg-[var(--bg-ink)] px-5 py-2.5 text-sm font-semibold text-[var(--text-on-ink)]"
+        >
+          {pl.admin.fulfilment.markRefunded}
+        </button>
+      </form>
+    )}
+
+    {(order.status === 'pending_payment' ||
+      order.status === 'paid' ||
+      order.status === 'packed') && (
+      <form
+        method="POST"
+        action={`/api/admin/orders/${order.id}`}
+        class="space-y-3 border-t border-[var(--border-subtle)] pt-4"
+      >
+        <input type="hidden" name="csrfToken" value={csrfToken} />
+        <input type="hidden" name="action" value="cancel" />
+        <p class="text-sm font-semibold text-[var(--text-primary)]">
+          {pl.admin.fulfilment.cancelHeading}
+        </p>
+        {(order.status === 'paid' || order.status === 'packed') && (
+          <label class="flex min-h-[44px] items-center gap-2 text-xs text-[var(--text-secondary)]">
+            <input type="checkbox" name="restock" checked class="h-4 w-4 accent-[var(--accent)]" />
+            <span>{pl.admin.fulfilment.restockLabel}</span>
+          </label>
+        )}
+        <div class="space-y-1">
+          <label for="cancel-reason" class="block text-xs font-medium text-[var(--text-secondary)]">
+            {pl.admin.fulfilment.reasonLabel}
+          </label>
+          <input
+            id="cancel-reason"
+            name="reason"
+            type="text"
+            required
+            class="min-h-[44px] w-full rounded-[var(--radius-sm)] border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 text-sm"
+          />
+        </div>
+        <label class="flex min-h-[44px] items-center gap-2 text-xs text-[var(--text-secondary)]">
+          <input type="checkbox" name="confirm" required class="h-4 w-4 accent-[var(--accent)]" />
+          <span>{pl.admin.fulfilment.cancelConfirmLabel}</span>
+        </label>
+        <button
+          type="submit"
+          class="btn-press inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border border-[var(--status-danger-text)] bg-[var(--status-danger-bg)] px-5 py-2 text-sm font-semibold text-[var(--status-danger-text)]"
+        >
+          {pl.admin.fulfilment.cancelCta}
+        </button>
+      </form>
+    )}
   </article>
 
   <article class="surface-raised space-y-3 rounded-[var(--radius-md)] p-5">

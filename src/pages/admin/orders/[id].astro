@@ -5,6 +5,7 @@ import AdminShell from '../../../components/admin/AdminShell.astro';
 import { pl } from '../../../i18n/pl';
 import { getAdminOrderDetail } from '../../../lib/domain/admin';
 import { applyAdminHeaders, requireAdminPage } from '../../../lib/security/admin-auth';
+import { createAdminCsrfToken } from '../../../lib/security/admin-csrf';
 
 export const prerender = false;
 
@@ -14,6 +15,7 @@ if (!auth.ok) return auth.response;
 applyAdminHeaders(Astro.response.headers);
 const orderId = Astro.params.id ?? '';
 const order = orderId ? await getAdminOrderDetail(env.DB, orderId) : null;
+const csrfToken = await createAdminCsrfToken(auth.admin.csrfSecret, auth.admin.email);
 if (!order) {
   Astro.response.status = 404;
 }
@@ -24,9 +26,11 @@ if (!order) {
   activeTab="orders"
   adminEmail={auth.admin.email}
   isDevBypass={auth.admin.isDevBypass}
+  flashOk={Astro.url.searchParams.get('ok')}
+  flashErr={Astro.url.searchParams.get('err')}
 >
   {order ? (
-    <AdminOrderDetailView order={order} />
+    <AdminOrderDetailView order={order} csrfToken={csrfToken} />
   ) : (
     <p class="surface-raised rounded-[var(--radius-md)] p-6 text-sm text-[var(--text-secondary)]">
       Nie znaleziono zamówienia.

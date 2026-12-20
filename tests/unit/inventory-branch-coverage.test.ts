@@ -7,9 +7,12 @@ import { parseCmsCatalog } from '../../src/lib/cms/schemas';
 import { buildCatalogSyncStatements, planCatalogSync } from '../../src/lib/domain/catalog-sync';
 import {
   adjustVariantStock,
+  cancelPaidOrderWithStock,
   checkInventoryInvariants,
+  convertHoldToPaidOrder,
   generateUlid,
   getCurrentReservation,
+  reacquireStockForLatePayment,
   releaseExpiredHolds,
   releaseSessionHold,
   reserveStock,
@@ -549,6 +552,74 @@ describe('inventory.ts branch coverage (node:sqlite shim)', () => {
     } as unknown as D1Database;
     expect(await releaseExpiredHolds(emptyBatchDb, liveNow)).toEqual({ expiredCount: 0 });
     expect(await releaseSessionHold(emptyBatchDb, 'x', liveNow)).toEqual({ released: false });
+
+    // M11 stock-transition branches (convertHoldToPaidOrder, reacquireStockForLatePayment, cancelPaidOrderWithStock)
+    expect(
+      await convertHoldToPaidOrder(emptyBatchDb, {
+        reservationId: 'r',
+        orderId: 'o',
+        paidAt: liveNow,
+        postStatements: [],
+      }),
+    ).toEqual({ converted: false });
+
+    expect(
+      await reacquireStockForLatePayment(emptyBatchDb, {
+        orderId: 'o',
+        items: [{ variantId: 'v', qty: 1 }],
+        paidAt: liveNow,
+        postStatements: [],
+      }),
+    ).toEqual({ acquired: false });
+
+    const checkFailDb = {
+      prepare: () => ({ bind: () => ({}) }),
+      async batch() {
+        throw new Error('CHECK constraint failed: variants_no_oversell_ck');
+      },
+    } as unknown as D1Database;
+    expect(
+      await reacquireStockForLatePayment(checkFailDb, {
+        orderId: 'o',
+        items: [{ variantId: 'v', qty: 1 }],
+        paidAt: liveNow,
+        postStatements: [],
+      }),
+    ).toEqual({ acquired: false });
+
+    const otherFailDb = {
+      prepare: () => ({ bind: () => ({}) }),
+      async batch() {
+        throw 'reacquire-raw-error';
+      },
+    } as unknown as D1Database;
+    await expect(
+      reacquireStockForLatePayment(otherFailDb, {
+        orderId: 'o',
+        items: [{ variantId: 'v', qty: 1 }],
+        paidAt: liveNow,
+        postStatements: [],
+      }),
+    ).rejects.toBe('reacquire-raw-error');
+
+    expect(
+      await cancelPaidOrderWithStock(emptyBatchDb, {
+        orderId: 'o',
+        items: [{ variantId: 'v', qty: 1 }],
+        restock: true,
+        cancelledAt: liveNow,
+        postStatements: [],
+      }),
+    ).toEqual({ cancelled: false });
+    expect(
+      await cancelPaidOrderWithStock(emptyBatchDb, {
+        orderId: 'o',
+        items: [{ variantId: 'v', qty: 1 }],
+        restock: false,
+        cancelledAt: liveNow,
+        postStatements: [],
+      }),
+    ).toEqual({ cancelled: false });
 
     sqlite.close();
   });

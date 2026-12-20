@@ -2,8 +2,7 @@ import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import { z } from 'zod';
 import { FakePaymentProvider } from '../../../lib/adapters/payments/fake';
-import { getCurrentReservation } from '../../../lib/domain/inventory';
-import { getShippingOption } from '../../../lib/domain/shipping';
+import { createOrderFromHold, processPaymentWebhookEvent } from '../../../lib/domain/orders';
 import { ApiError, jsonOk } from '../../../lib/http/error-format';
 import { withApiHandler } from '../../../lib/http/handler';
 import {
@@ -11,7 +10,11 @@ import {
   getSessionFromRequest,
   readJsonBodyLimited,
 } from '../../../lib/http/session';
-import { parseServerEnv, resolveReservationSecrets } from '../../../lib/security/env';
+import {
+  parseServerEnv,
+  resolveEmailConfig,
+  resolveReservationSecrets,
+} from '../../../lib/security/env';
 
 export const prerender = false;
 
@@ -50,7 +53,7 @@ const CheckoutBaseFields = {
     .string()
     .trim()
     .max(160)
-    .email('Podaj poprawny adres e-mail.')
+    .pipe(z.email('Podaj poprawny adres e-mail.'))
     .transform((value) => value.toLowerCase()),
   phone: z
     .string()
@@ -81,12 +84,17 @@ export const CheckoutInputSchema = z.discriminatedUnion('shippingMethod', [
 export type CheckoutInput = z.infer<typeof CheckoutInputSchema>;
 
 function readEnv() {
+  const raw = env as unknown as Record<string, unknown>;
   return parseServerEnv({
     ENVIRONMENT: env.ENVIRONMENT,
-    SENTRY_DSN: (env as unknown as Record<string, unknown>).SENTRY_DSN,
-    SESSION_HMAC_SECRET: (env as unknown as Record<string, unknown>).SESSION_HMAC_SECRET,
-    IP_HMAC_SECRET: (env as unknown as Record<string, unknown>).IP_HMAC_SECRET,
-    TURNSTILE_SECRET_KEY: (env as unknown as Record<string, unknown>).TURNSTILE_SECRET_KEY,
+    SENTRY_DSN: raw.SENTRY_DSN,
+    SESSION_HMAC_SECRET: raw.SESSION_HMAC_SECRET,
+    IP_HMAC_SECRET: raw.IP_HMAC_SECRET,
+    TURNSTILE_SECRET_KEY: raw.TURNSTILE_SECRET_KEY,
+    RESEND_API_KEY: raw.RESEND_API_KEY,
+    EMAIL_FROM: raw.EMAIL_FROM,
+    OWNER_ALERT_EMAIL: raw.OWNER_ALERT_EMAIL,
+    SITE_URL: raw.SITE_URL,
   });
 }
 
@@ -128,42 +136,50 @@ const handlePostCheckout = withApiHandler(
       );
     }
 
-    const reservation = await getCurrentReservation(env.DB, session.sessionHash, nowMs);
-    if (!reservation) {
-      throw new ApiError(
-        'RESERVATION_EXPIRED',
-        'Twoja rezerwacja wygasła. Dodaj produkty ponownie.',
-        409,
-        { serverNow: nowMs },
-      );
-    }
-
-    const data = parsed.data;
-    const shippingOption = getShippingOption(data.shippingMethod, reservation.maxParcelSize);
-    const totalMinor = reservation.subtotalMinor + shippingOption.priceMinor;
-
+    const emailCfg = resolveEmailConfig(serverEnv);
     const paymentProvider = new FakePaymentProvider(serverEnv.ENVIRONMENT);
-    const payment = await paymentProvider.createPayment({
-      reservationId: reservation.id,
-      amountMinor: totalMinor,
-      currency: 'PLN',
-      customerEmail: data.email,
-      customerName: data.fullName,
-      description: `pycshop test checkout ${reservation.id}`,
+
+    const created = await createOrderFromHold(env.DB, {
+      sessionHash: session.sessionHash,
+      input: parsed.data,
+      paymentProvider,
+      nowMs,
     });
+
+    // In M11 test mode, immediately simulate the provider's payment.succeeded webhook.
+    const webhook = await processPaymentWebhookEvent(env.DB, {
+      provider: created.payment.provider,
+      event: {
+        eventId: `fake_evt_${created.payment.providerRef}_${created.orderId}`,
+        type: 'payment.succeeded',
+        providerRef: created.payment.providerRef,
+        amountMinor: created.summary.totalMinor,
+        currency: 'PLN',
+      },
+      siteUrl: emailCfg.siteUrl,
+      ownerAlertEmail: emailCfg.ownerAlertEmail,
+      statusTokenForEmail: created.accessToken,
+      nowMs,
+    });
+
+    const finalStatus =
+      webhook.outcome === 'paid' || webhook.outcome === 'late_paid_reacquired'
+        ? 'paid'
+        : webhook.outcome === 'refund_required'
+          ? 'refund_required'
+          : created.status;
 
     return jsonOk({
       ok: true,
       serverNow: nowMs,
-      reservationId: reservation.id,
-      payment,
-      summary: {
-        items: reservation.items,
-        subtotalMinor: reservation.subtotalMinor,
-        shippingMethod: data.shippingMethod,
-        shippingMinor: shippingOption.priceMinor,
-        totalMinor,
-        currency: 'PLN',
+      reservationId: created.reservationId,
+      payment: created.payment,
+      summary: created.summary,
+      order: {
+        id: created.orderId,
+        publicNumber: created.publicNumber,
+        status: finalStatus,
+        statusUrl: created.statusUrl,
       },
     });
   },

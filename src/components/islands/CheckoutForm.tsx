@@ -38,6 +38,12 @@ interface CheckoutSuccess {
     status: string;
     mode: string;
   };
+  order?: {
+    id: string;
+    publicNumber: string;
+    status: string;
+    statusUrl: string;
+  };
   summary: {
     items: ReservationItem[];
     subtotalMinor: number;
@@ -265,6 +271,7 @@ export default function CheckoutForm() {
           reservationId: body.reservationId,
           payment: body.payment,
           summary: body.summary,
+          ...(body.order ? { order: body.order } : {}),
         });
         return;
       }
@@ -379,6 +386,15 @@ export default function CheckoutForm() {
         </dl>
 
         <div class="flex flex-wrap gap-3">
+          {success.order?.statusUrl && (
+            <a
+              href={success.order.statusUrl}
+              data-checkout-order-link
+              class="btn-press inline-flex min-h-[44px] items-center justify-center rounded-full bg-[var(--bg-ink)] px-5 py-2.5 text-sm font-semibold text-[var(--text-on-ink)] no-underline shadow-[var(--shadow-ink)]"
+            >
+              {success.order.publicNumber} — Zobacz status zamówienia
+            </a>
+          )}
           <button
             type="button"
             disabled={releasing}
@@ -389,7 +405,7 @@ export default function CheckoutForm() {
           </button>
           <a
             href="/"
-            class="btn-press inline-flex min-h-[44px] items-center justify-center rounded-full bg-[var(--bg-ink)] px-5 py-2.5 text-sm font-semibold text-[var(--text-on-ink)] no-underline shadow-[var(--shadow-ink)]"
+            class="btn-press inline-flex min-h-[44px] items-center justify-center rounded-full border border-[var(--border-control)] bg-[var(--bg-surface)] px-5 py-2.5 text-sm font-semibold text-[var(--text-primary)] no-underline"
           >
             {pl.checkout.backToShopCta}
           </a>

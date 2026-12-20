@@ -6,8 +6,8 @@
 | --- | --- |
 | Source of truth | [SPEC.md](file:///e:/Workspace/pycshop/SPEC.md) (Draft v0.1, 2026-12-16) |
 | Target workspace | `e:\Workspace\pycshop` |
-| Status | `M10` Done (code/tests; Access dashboard app pending; ready for `M11`) |
-| Current milestone | `M11` — Order lifecycle with the fake payment provider |
+| Status | `M11` Done (Wave 3 complete; ready for Wave 4 Planning Gate `G1`) |
+| Current milestone | `G1, M12` — Payments planning & integration (launch blocker) |
 | Methodology | Spec-Driven Development (SDD): one milestone per cycle, spec-first conflict resolution |
 | Site language | Polish (`src/i18n/pl.ts`); code, identifiers, CMS field names, and docs in English |
 
@@ -426,15 +426,15 @@ flowchart TD
   - `src/pages/api/v1/webhooks/payments.ts` (behind `FakePaymentProvider` until M12)
   - `scripts/check-invariants.ts` (nightly reconcile cron wiring)
 - **Ordered Steps:**
-  - [ ] Implement `orders` + `order_items` creation from active hold (`counters` atomic increment in batch), generating 128-bit base64url buyer token (SHA-256 hash stored).
-  - [ ] Implement SQL-guarded `order-state.ts` transitions (`pending_payment`, `paid`, `expired`, `packed`, `shipped`, `delivered`, `cancelled`, `refund_required`, `refunded`) including late-payment stock re-acquisition (`expired -> paid` or `expired -> refund_required`) and damaged-item non-restock (`sold -= qty; stock_adjustment -= qty`).
-  - [ ] Queue outbox emails in the same D1 batch as state transitions (confirmation, expired/failed optional, shipped with tracking, cancelled/refunded, owner alerts).
-  - [ ] Build `/zamowienie/[token]` (`noindex`, `Referrer-Policy: no-referrer`, masked PII, rate limited `30/min` per `ip_hash`).
-  - [ ] Wire daily `03:00 UTC` reconcile job calling `check-invariants` (`I3`, `I4`) and alerting on mismatch.
+  - [x] Implement `orders` + `order_items` creation from active hold (`counters` atomic increment in batch, `PYC-YYYY-NNNN`), generating 128-bit base64url buyer token (SHA-256 hash stored).
+  - [x] Implement SQL-guarded `order-state.ts` & `orders.ts` transitions (`pending_payment`, `paid`, `expired`, `packed`, `shipped`, `delivered`, `cancelled`, `refund_required`, `refunded`) including late-payment stock re-acquisition (`expired -> paid` or `expired -> refund_required`) and damaged-item non-restock (`sold -= qty; stock_adjustment -= qty`) exclusively inside `src/lib/domain/inventory.ts`.
+  - [x] Queue outbox emails in the same D1 batch as state transitions (`order_confirmation`, `order_shipped`, `order_cancelled`, `order_refunded`, `owner_new_order`, `owner_refund_required`).
+  - [x] Build `/zamowienie/[token]` and `GET /api/v1/orders/[token]` (`noindex`, `no-store`, `Referrer-Policy: no-referrer`, masked PII, rate limited `30/min` per `ip_hash`), wire `POST /api/v1/checkout` + `POST /api/v1/webhooks/payments` (disabled in `production`), and add admin fulfilment controls on `/admin/orders/[id]`.
+  - [x] Wire daily `03:00 UTC` reconcile job in `src/worker/scheduled.ts` calling `checkInventoryInvariants` (`I1`–`I4`) and firing secondary alert + owner email on mismatch.
 - **Verification & Acceptance Gate:**
-  - Staging end-to-end journey completes with `FakePaymentProvider`.
-  - Automated scenario suite passes with zero `check-invariants` drift across: happy path, duplicate webhook event, out-of-order event, late payment with stock, late payment without stock (`refund_required`), cancel with restock, and cancel damaged without restock.
-  - Every state change writes an `audit_log` row and queues each email at most once (`dedupe_key`).
+  - [x] End-to-end checkout -> payment webhook -> pack -> ship -> deliver -> masked status page flow runs with `FakePaymentProvider` (`inventory.ts` branch coverage **`94.33%`**, `100%` stmts/funcs/lines; `astro check` 185 files, `0` errors / `0` warnings / `0` hints).
+  - [x] Automated scenario suite (`25/25` real `workerd` D1 integration tests) passes with zero invariant drift across: happy path, duplicate webhook event, out-of-order failure after paid, late payment with stock, late payment without stock (`refund_required` + owner alert -> `refunded`), cancel with restock, cancel damaged without restock, and nightly `03:00 UTC` reconcile.
+  - [x] Unit (`84/84`) and Playwright E2E (`39/39`) green; every state change writes an `audit_log` row and queues each email at most once (`dedupe_key`).
 
 ---
 

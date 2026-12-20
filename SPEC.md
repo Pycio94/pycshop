@@ -566,7 +566,7 @@ CREATE INDEX reservations_ip ON reservations (ip_hash, created_at);
 | I1 | `sold >= 0` and `reserved >= 0` | `CHECK` |
 | I2 | `sold + reserved <= edition_size + stock_adjustment` | `CHECK`. No statement can violate it |
 | I3 | `reserved` equals the sum of quantities in active holds of that variant | Nightly `check-invariants`, tests |
-| I4 | `sold` equals the sum of quantities in paid-or-later orders of that variant | Nightly `check-invariants`, tests |
+| I4 | `sold` equals the sum of quantities in `paid`, `packed`, `shipped`, and `delivered` orders of that variant (excluding `refund_required`) | Nightly `check-invariants`, tests |
 | I5 | A hold only moves forward: `active` to `converted`, `released`, or `expired`. Each move is guarded with `WHERE status = 'active'`, so repeating it changes nothing | SQL guards, tests |
 | I6 | An order uses the price snapshot taken when the hold was created | `reservation_items.unit_price_minor` |
 
@@ -613,7 +613,9 @@ A repeated run finds no active expired hold, so it changes nothing.
 
 **Stock correction** (admin). Changes `stock_adjustment` by a signed number with a mandatory reason. The `CHECK` rejects a correction below `sold + reserved`. Audit-logged.
 
-**Cancel after sale** (admin). The owner chooses to restock (`sold -= qty`) or not (for example a damaged piece). Audit-logged.
+**Cancel after sale** (admin). The owner chooses to restock (`sold -= qty`) or not (for example a damaged piece: `sold -= qty; stock_adjustment -= qty`, keeping `available` unchanged and preserving I2/I4). Audit-logged.
+
+**Hold expiry / release coupling.** Expiring an active hold transitions linked `pending_payment` orders to `expired` inside the same atomic batch; releasing an active hold transitions linked `pending_payment` orders to `cancelled`.
 
 **Decisions on edge cases**
 
@@ -659,17 +661,18 @@ At most one drop may be upcoming or live at a time. The catalog sync rejects ove
 | From | To | Trigger |
 | --- | --- | --- |
 | (new) | `pending_payment` | Order created from an active hold |
-| `pending_payment` | `paid` | Payment succeeded (DEFERRED trigger) |
+| `pending_payment` | `paid` | Payment succeeded (`FakePaymentProvider` in M11; real provider in M12) |
 | `pending_payment` | `expired` | Hold expired without payment |
-| `pending_payment` | `cancelled` | Buyer or owner cancels |
+| `pending_payment` | `cancelled` | Buyer releases hold or owner cancels |
+| `expired` | `paid` | Late payment succeeded and stock re-acquired |
+| `expired`, `pending_payment` | `refund_required` | Late payment succeeded without stock |
 | `paid` | `packed` | Owner marks packed |
 | `packed` | `shipped` | Owner enters the tracking number. The shipped email is queued |
 | `shipped` | `delivered` | Owner marks delivered (carrier events later) |
-| `paid`, `packed` | `cancelled` | Owner cancels. Refund and restock decision |
-| `paid` | `refund_required` | Late payment without stock |
-| `cancelled`, `refund_required` | `refunded` | Refund completed (DEFERRED trigger) |
+| `paid`, `packed` | `cancelled` | Owner cancels. Refund and restock decision (`sold -= qty`, plus `stock_adjustment -= qty` if damaged) |
+| `cancelled`, `refund_required` | `refunded` | Refund completed |
 
-Terminal states: `delivered`, `expired`, `refunded`. Every transition is guarded in SQL (`WHERE status = :expected`) and writes an audit row.
+Terminal states: `delivered`, `refunded` (`expired` can still transition on a late payment webhook; `cancelled` from `paid`/`packed` transitions to `refunded`). Every transition is guarded in SQL (`WHERE status = :expected`) and writes an audit row.
 
 ### 3.6 API architecture
 
@@ -683,8 +686,8 @@ Terminal states: `delivered`, `expired`, `refunded`. Every transition is guarded
 | `GET /api/v1/reservations/current` | Read this session's hold (page reload) | Session cookie | Returns remaining time and server-computed `shippingOptions` for the hold's max `parcel_size` |
 | `DELETE /api/v1/reservations/current` | Release this session's hold | Session cookie | Idempotent |
 | `POST /api/v1/checkout` | Start checkout / payment session from an active hold | Session cookie (`__Host-sid`), same-origin check, 8 KB JSON limit | Strict Zod schema rejecting client-supplied prices, shipping costs, or totals. Verifies active unexpired hold (`409 RESERVATION_EXPIRED` if missing/expired), computes authoritative `subtotalMinor`, `shippingMinor`, and `totalMinor` on the server, and calls `PaymentProvider.createPayment(...)` (`FakePaymentProvider` in M8/M11, disabled in `production`; real provider in M12) |
-| `POST /api/v1/webhooks/payments` | Payment provider callbacks | Signature verification | **DEFERRED** |
-| `GET /api/v1/orders/{token}` | Order status for the buyer | 128-bit token, rate limited | `noindex` page uses it |
+| `POST /api/v1/webhooks/payments` | Payment provider callbacks | Signature verification | Behind `FakePaymentProvider` in M11 (disabled in `production`); real provider signature & API check in M12 |
+| `GET /api/v1/orders/{token}` | Order status for the buyer | 128-bit token (SHA-256 stored), `30/min` per `ip_hash` | Masked PII; `/zamowienie/[token]` sends `Cache-Control: no-store`, `X-Robots-Tag: noindex, nofollow`, and `Referrer-Policy: no-referrer` |
 | `POST /api/v1/waitlist` | Subscribe | Turnstile, rate limits | Same response for new and existing addresses |
 | `POST /api/v1/waitlist/confirm`, `POST /api/v1/waitlist/unsubscribe` | Confirm or unsubscribe | Signed/hashed token | Confirm is triggered by a button on `/lista/potwierdz` (never on GET). Unsubscribe supports both JSON `{ token }` (same-origin) from `/lista/wypisz` and RFC 8058 `application/x-www-form-urlencoded` `List-Unsubscribe=One-Click` POSTs from mail clients with an unforgeable HMAC token. Both `/lista/*` pages send `Cache-Control: no-store`, `X-Robots-Tag: noindex, nofollow`, and `Referrer-Policy: no-referrer` |
 | `GET /api/health` | Liveness and D1 check | Public, rate limited | No sensitive details |
@@ -1060,7 +1063,7 @@ Standard commands (defined in M0): `pnpm dev`, `pnpm check` (lint, typecheck, te
 | M8 | Cart and slide-over checkout shell | M3, M6, M7 | L | Done |
 | M9 | Waitlist and email foundation | M1, M5 | M | Done (DNS pending domain) |
 | M10 | Admin (operations) area | M5, M7 | L | Done (Access app setup pending dashboard) |
-| M11 | Order lifecycle with the fake payment provider | M7, M8, M9, M10 | L | Not started |
+| M11 | Order lifecycle with the fake payment provider | M7, M8, M9, M10 | L | Done |
 | G1, M12 | Payments: planning, then implementation | M11 | L | Blocked until planned |
 | G2, M13 | Shipping: planning, then implementation | M11 | M | Blocked until planned |
 | G3, M14 | Legal and compliance pack | M4, M9, M11 | L | Blocked until planned |

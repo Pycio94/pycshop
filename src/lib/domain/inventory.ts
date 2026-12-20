@@ -223,6 +223,16 @@ function buildExpireExpiredStatements(db: D1Database, nowMs: number): D1Prepared
       .bind(nowMs, nowMs),
     db
       .prepare(
+        `UPDATE orders
+         SET status = 'expired'
+         WHERE status = 'pending_payment'
+           AND reservation_id IN (
+             SELECT id FROM reservations WHERE status = 'active' AND expires_at <= ?
+           )`,
+      )
+      .bind(nowMs),
+    db
+      .prepare(
         "UPDATE reservations SET status = 'expired' WHERE status = 'active' AND expires_at <= ?",
       )
       .bind(nowMs),
@@ -232,6 +242,7 @@ function buildExpireExpiredStatements(db: D1Database, nowMs: number): D1Prepared
 function buildReleaseSessionHoldStatements(
   db: D1Database,
   sessionHash: string,
+  nowMs = Date.now(),
 ): D1PreparedStatement[] {
   return [
     db
@@ -256,6 +267,16 @@ function buildReleaseSessionHoldStatements(
       .bind(sessionHash, sessionHash),
     db
       .prepare(
+        `UPDATE orders
+         SET status = 'cancelled', cancelled_at = ?
+         WHERE status = 'pending_payment'
+           AND reservation_id IN (
+             SELECT id FROM reservations WHERE session_hash = ? AND status = 'active'
+           )`,
+      )
+      .bind(nowMs, sessionHash),
+    db
+      .prepare(
         "UPDATE reservations SET status = 'released' WHERE session_hash = ? AND status = 'active'",
       )
       .bind(sessionHash),
@@ -270,7 +291,7 @@ export async function releaseExpiredHolds(
   nowMs = Date.now(),
 ): Promise<{ expiredCount: number }> {
   const results = await db.batch(buildExpireExpiredStatements(db, nowMs));
-  const expiredCount = Number(results[1]?.meta?.changes ?? 0);
+  const expiredCount = Number(results[2]?.meta?.changes ?? 0);
   return { expiredCount };
 }
 
@@ -284,9 +305,9 @@ export async function releaseSessionHold(
 ): Promise<{ released: boolean }> {
   const results = await db.batch([
     ...buildExpireExpiredStatements(db, nowMs),
-    ...buildReleaseSessionHoldStatements(db, sessionHash),
+    ...buildReleaseSessionHoldStatements(db, sessionHash, nowMs),
   ]);
-  const releasedCount = Number(results[3]?.meta?.changes ?? 0);
+  const releasedCount = Number(results[5]?.meta?.changes ?? 0);
   return { released: releasedCount > 0 };
 }
 
@@ -535,7 +556,7 @@ export async function reserveStock(
 
   const batch: D1PreparedStatement[] = [
     ...buildExpireExpiredStatements(db, nowMs),
-    ...buildReleaseSessionHoldStatements(db, params.sessionHash),
+    ...buildReleaseSessionHoldStatements(db, params.sessionHash, nowMs),
     db
       .prepare(
         `INSERT INTO reservations (id, session_hash, ip_hash, idempotency_key, payload_hash, status, created_at, expires_at)
@@ -747,7 +768,7 @@ export async function checkInventoryInvariants(
                 FROM order_items oi
                 JOIN orders o ON o.id = oi.order_id
                 WHERE oi.variant_id = v.id
-                  AND o.status IN ('paid', 'packed', 'shipped', 'delivered', 'refund_required')
+                  AND o.status IN ('paid', 'packed', 'shipped', 'delivered')
               ), 0) AS sold_sum
        FROM variants v
        WHERE v.sold != COALESCE((
@@ -755,7 +776,7 @@ export async function checkInventoryInvariants(
          FROM order_items oi
          JOIN orders o ON o.id = oi.order_id
          WHERE oi.variant_id = v.id
-           AND o.status IN ('paid', 'packed', 'shipped', 'delivered', 'refund_required')
+           AND o.status IN ('paid', 'packed', 'shipped', 'delivered')
        ), 0)`,
     ),
   ]);
@@ -784,4 +805,151 @@ export async function checkInventoryInvariants(
   }
 
   return { ok: violations.length === 0, violations };
+}
+
+/**
+ * Atomically converts an active hold into a paid order (`reserved -= qty`, `sold += qty`).
+ * Guarded by `r.status = 'active'`; callers pass audit/payment/outbox statements in `postStatements`.
+ */
+export async function convertHoldToPaidOrder(
+  db: D1Database,
+  params: {
+    reservationId: string;
+    orderId: string;
+    paidAt: number;
+    postStatements: D1PreparedStatement[];
+  },
+): Promise<{ converted: boolean }> {
+  const results = await db.batch([
+    db
+      .prepare(
+        `UPDATE variants
+         SET sold = sold + (
+               SELECT ri.qty FROM reservation_items ri
+               JOIN reservations r ON r.id = ri.reservation_id
+               WHERE ri.reservation_id = ? AND ri.variant_id = variants.id AND r.status = 'active'
+             ),
+             reserved = reserved - (
+               SELECT ri.qty FROM reservation_items ri
+               JOIN reservations r ON r.id = ri.reservation_id
+               WHERE ri.reservation_id = ? AND ri.variant_id = variants.id AND r.status = 'active'
+             )
+         WHERE id IN (
+           SELECT ri.variant_id FROM reservation_items ri
+           JOIN reservations r ON r.id = ri.reservation_id
+           WHERE ri.reservation_id = ? AND r.status = 'active'
+         )`,
+      )
+      .bind(params.reservationId, params.reservationId, params.reservationId),
+    db
+      .prepare(
+        `UPDATE orders
+         SET status = 'paid', paid_at = ?
+         WHERE id = ?
+           AND status = 'pending_payment'
+           AND EXISTS (SELECT 1 FROM reservations WHERE id = ? AND status = 'active')`,
+      )
+      .bind(params.paidAt, params.orderId, params.reservationId),
+    db
+      .prepare("UPDATE reservations SET status = 'converted' WHERE id = ? AND status = 'active'")
+      .bind(params.reservationId),
+    ...params.postStatements,
+  ]);
+
+  const converted = Number(results[2]?.meta?.changes ?? 0) === 1;
+  return { converted };
+}
+
+/**
+ * Attempts to re-acquire stock for a late payment after hold expiry (`sold += qty`, guarded by DB CHECK).
+ */
+export async function reacquireStockForLatePayment(
+  db: D1Database,
+  params: {
+    orderId: string;
+    items: Array<{ variantId: string; qty: number }>;
+    paidAt: number;
+    postStatements: D1PreparedStatement[];
+  },
+): Promise<{ acquired: boolean }> {
+  const stockStmts = params.items.map((item) =>
+    db
+      .prepare(
+        `UPDATE variants
+         SET sold = sold + ?
+         WHERE id = ?
+           AND EXISTS (SELECT 1 FROM orders WHERE id = ? AND status IN ('expired', 'pending_payment'))`,
+      )
+      .bind(item.qty, item.variantId, params.orderId),
+  );
+
+  try {
+    const results = await db.batch([
+      ...stockStmts,
+      db
+        .prepare(
+          `UPDATE orders
+           SET status = 'paid', paid_at = ?
+           WHERE id = ? AND status IN ('expired', 'pending_payment')`,
+        )
+        .bind(params.paidAt, params.orderId),
+      ...params.postStatements,
+    ]);
+    const orderIdx = stockStmts.length;
+    return { acquired: Number(results[orderIdx]?.meta?.changes ?? 0) === 1 };
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    if (msg.includes('CHECK constraint failed')) {
+      return { acquired: false };
+    }
+    throw error;
+  }
+}
+
+/**
+ * Cancels a paid/packed order atomically (`sold -= qty`, and `stock_adjustment -= qty` when damaged/non-restocked).
+ */
+export async function cancelPaidOrderWithStock(
+  db: D1Database,
+  params: {
+    orderId: string;
+    items: Array<{ variantId: string; qty: number }>;
+    restock: boolean;
+    cancelledAt: number;
+    postStatements: D1PreparedStatement[];
+  },
+): Promise<{ cancelled: boolean }> {
+  const stockStmts = params.items.map((item) =>
+    params.restock
+      ? db
+          .prepare(
+            `UPDATE variants
+             SET sold = sold - ?
+             WHERE id = ?
+               AND EXISTS (SELECT 1 FROM orders WHERE id = ? AND status IN ('paid', 'packed'))`,
+          )
+          .bind(item.qty, item.variantId, params.orderId)
+      : db
+          .prepare(
+            `UPDATE variants
+             SET sold = sold - ?, stock_adjustment = stock_adjustment - ?
+             WHERE id = ?
+               AND EXISTS (SELECT 1 FROM orders WHERE id = ? AND status IN ('paid', 'packed'))`,
+          )
+          .bind(item.qty, item.qty, item.variantId, params.orderId),
+  );
+
+  const results = await db.batch([
+    ...stockStmts,
+    db
+      .prepare(
+        `UPDATE orders
+         SET status = 'cancelled', cancelled_at = ?
+         WHERE id = ? AND status IN ('paid', 'packed')`,
+      )
+      .bind(params.cancelledAt, params.orderId),
+    ...params.postStatements,
+  ]);
+  const orderIdx = stockStmts.length;
+  return { cancelled: Number(results[orderIdx]?.meta?.changes ?? 0) === 1 };
 }

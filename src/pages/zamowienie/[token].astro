@@ -1,0 +1,166 @@
+---
+import { env } from 'cloudflare:workers';
+import Badge, { type BadgeTone } from '../../components/ui/Badge.astro';
+import { pl } from '../../i18n/pl';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import {
+  enforceOrderStatusRateLimit,
+  type WorkersRateLimitBinding,
+} from '../../lib/adapters/rate-limit';
+import { formatPln } from '../../lib/domain/money';
+import { getPublicOrderByToken } from '../../lib/domain/orders';
+import { getClientIp } from '../../lib/http/session';
+import { parseServerEnv, resolveReservationSecrets } from '../../lib/security/env';
+import { hashIpDaily } from '../../lib/security/hmac';
+
+export const prerender = false;
+
+Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+Astro.response.headers.set('Referrer-Policy', 'no-referrer');
+Astro.response.headers.set('X-Content-Type-Options', 'nosniff');
+Astro.response.headers.set('X-Frame-Options', 'DENY');
+
+const rawEnv = env as unknown as Record<string, unknown>;
+let rateLimited = false;
+try {
+  const serverEnv = parseServerEnv({
+    ENVIRONMENT: env.ENVIRONMENT,
+    SESSION_HMAC_SECRET: rawEnv.SESSION_HMAC_SECRET,
+    IP_HMAC_SECRET: rawEnv.IP_HMAC_SECRET,
+    TURNSTILE_SECRET_KEY: rawEnv.TURNSTILE_SECRET_KEY,
+  });
+  const secrets = resolveReservationSecrets(serverEnv);
+  const ipHash = await hashIpDaily(secrets.ipHmacSecret, getClientIp(Astro.request));
+  const rawBindings = env as unknown as Record<string, WorkersRateLimitBinding | undefined>;
+  await enforceOrderStatusRateLimit({ ipHash, ipBinding: rawBindings.RL_ORDER_STATUS_IP });
+} catch {
+  rateLimited = true;
+}
+
+const token = Astro.params.token ?? '';
+const order = !rateLimited ? await getPublicOrderByToken(env.DB, token) : null;
+
+if (rateLimited) {
+  Astro.response.status = 429;
+} else if (!order) {
+  Astro.response.status = 404;
+}
+
+const statusLabels = pl.orderStatus.statuses as Record<string, string>;
+let tone: BadgeTone = 'neutral';
+if (order?.status === 'paid' || order?.status === 'delivered' || order?.status === 'shipped') {
+  tone = 'ok';
+} else if (order?.status === 'refund_required' || order?.status === 'cancelled') {
+  tone = 'danger';
+} else if (order?.status === 'pending_payment' || order?.status === 'packed') {
+  tone = 'accent';
+}
+---
+
+<BaseLayout title={pl.orderStatus.pageTitle} noindex={true}>
+  <section class="mx-auto max-w-2xl space-y-6 px-4 py-10 sm:px-6 sm:py-14">
+    {rateLimited ? (
+      <div class="surface-raised space-y-4 rounded-[var(--radius-lg)] p-6 sm:p-8">
+        <h1 class="text-[var(--text-2xl)] font-bold text-[var(--text-primary)]">
+          {pl.orderStatus.rateLimitedHeading}
+        </h1>
+        <p class="text-sm text-[var(--text-secondary)]">{pl.orderStatus.rateLimitedBody}</p>
+      </div>
+    ) : !order ? (
+      <div class="surface-raised space-y-4 rounded-[var(--radius-lg)] p-6 sm:p-8">
+        <Badge tone="neutral">{pl.orderStatus.eyebrow}</Badge>
+        <h1 class="text-[var(--text-2xl)] font-bold text-[var(--text-primary)]">
+          {pl.orderStatus.notFoundHeading}
+        </h1>
+        <p class="text-sm text-[var(--text-secondary)]">{pl.orderStatus.notFoundBody}</p>
+        <a
+          href="/"
+          class="btn-press inline-flex min-h-[44px] items-center justify-center rounded-full bg-[var(--bg-ink)] px-5 py-2.5 text-sm font-semibold text-[var(--text-on-ink)] no-underline shadow-[var(--shadow-ink)]"
+        >
+          {pl.orderStatus.backHome}
+        </a>
+      </div>
+    ) : (
+      <div class="space-y-5">
+        <header class="surface-raised space-y-3 rounded-[var(--radius-lg)] p-6 sm:p-8">
+          <Badge tone="accent">{pl.orderStatus.eyebrow}</Badge>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h1 class="text-[var(--text-2xl)] font-bold tracking-tight text-[var(--text-primary)]">
+              {order.publicNumber}
+            </h1>
+            <Badge tone={tone}>{statusLabels[order.status] ?? order.status}</Badge>
+          </div>
+          <p class="text-xs text-[var(--text-muted)]">
+            {new Date(order.createdAt).toLocaleString('pl-PL', { timeZone: 'Europe/Warsaw' })}
+          </p>
+          {order.trackingNumber && (
+            <p class="rounded-[var(--radius-sm)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-sm font-semibold text-[var(--text-primary)]">
+              {pl.orderStatus.trackingLabel}: <span class="font-mono">{order.trackingNumber}</span>
+            </p>
+          )}
+        </header>
+
+        <article class="surface-raised space-y-3 rounded-[var(--radius-lg)] p-6">
+          <h2 class="text-[var(--text-lg)] font-bold text-[var(--text-primary)]">
+            {pl.orderStatus.itemsHeading}
+          </h2>
+          <ul class="m-0 list-none space-y-2 p-0 text-sm">
+            {order.items.map((item) => (
+              <li class="flex justify-between gap-3 border-b border-[var(--border-subtle)] pb-2 last:border-b-0 last:pb-0">
+                <div>
+                  <p class="font-semibold text-[var(--text-primary)]">{item.title}</p>
+                  <p class="text-xs text-[var(--text-secondary)]">
+                    {item.label} · {item.qty} × {formatPln(item.unitPriceMinor)}
+                  </p>
+                </div>
+                <span class="tabular-nums shrink-0 font-semibold text-[var(--text-primary)]">
+                  {formatPln(item.lineTotalMinor)}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <dl class="space-y-1.5 border-t border-[var(--border-subtle)] pt-3 text-sm">
+            <div class="flex justify-between gap-2">
+              <dt class="text-[var(--text-secondary)]">{pl.checkout.subtotalLabel}</dt>
+              <dd class="tabular-nums">{formatPln(order.subtotalMinor)}</dd>
+            </div>
+            <div class="flex justify-between gap-2">
+              <dt class="text-[var(--text-secondary)]">{pl.checkout.shippingLabel}</dt>
+              <dd class="tabular-nums">{formatPln(order.shippingMinor)}</dd>
+            </div>
+            <div class="flex justify-between gap-2 border-t border-[var(--border-subtle)] pt-2 text-base font-bold">
+              <dt>{pl.checkout.totalLabel}</dt>
+              <dd class="tabular-nums">{formatPln(order.totalMinor)}</dd>
+            </div>
+          </dl>
+        </article>
+
+        <article class="surface-raised space-y-2 rounded-[var(--radius-lg)] p-6 text-sm">
+          <h2 class="text-[var(--text-lg)] font-bold text-[var(--text-primary)]">
+            {pl.orderStatus.buyerHeading}
+          </h2>
+          <p class="text-xs text-[var(--text-muted)]">{pl.orderStatus.privacyNote}</p>
+          <dl class="grid gap-2 pt-2 sm:grid-cols-2">
+            <div>
+              <dt class="text-xs text-[var(--text-muted)]">{pl.orderStatus.nameLabel}</dt>
+              <dd class="font-medium">{order.maskedName}</dd>
+            </div>
+            <div>
+              <dt class="text-xs text-[var(--text-muted)]">{pl.orderStatus.emailLabel}</dt>
+              <dd class="font-medium">{order.maskedEmail}</dd>
+            </div>
+            <div>
+              <dt class="text-xs text-[var(--text-muted)]">{pl.orderStatus.phoneLabel}</dt>
+              <dd class="tabular-nums font-medium">{order.maskedPhone}</dd>
+            </div>
+            <div>
+              <dt class="text-xs text-[var(--text-muted)]">{pl.orderStatus.shippingLabel}</dt>
+              <dd class="font-medium">{order.shippingSummary}</dd>
+            </div>
+          </dl>
+        </article>
+      </div>
+    )}
+  </section>
+</BaseLayout>
