@@ -3,6 +3,7 @@ import { pl } from '../../i18n/pl';
 import { subscribeLiveDrop, type LiveDropSnapshot } from '../../lib/client/live-drop-store';
 import type { DropState } from '../../lib/domain/drop-state';
 import { formatPln } from '../../lib/domain/money';
+import AddToCart from './AddToCart';
 import StockBadge from './StockBadge';
 
 export interface SelectableVariant {
@@ -52,7 +53,6 @@ export default function VariantSelector({
   live = true,
 }: Props) {
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const [feedback, setFeedback] = useState('');
   const [liveSnapshot, setLiveSnapshot] = useState<LiveDropSnapshot | null>(null);
 
   useEffect(() => {
@@ -69,13 +69,13 @@ export default function VariantSelector({
   const effectiveOnlyHeld = live && liveSnapshot ? liveSnapshot.onlyHeld : onlyHeld;
   const displayPriceMinor = liveVariant?.priceMinor ?? selected.priceMinor;
   const variantUnavailable = liveVariant?.state === 'sold_out' || liveVariant?.state === 'held';
-  const canReservePreview = effectiveDropState === 'live' && !variantUnavailable;
+  const canAddToCart = effectiveDropState === 'live' && !variantUnavailable;
+  const maxItemsPerOrder = live ? liveSnapshot?.drop?.maxItemsPerOrder : undefined;
 
   function handleSelect(index: number) {
     const next = variants[index];
     if (!next) return;
     setSelectedIndex(index);
-    setFeedback('');
     if (next.linkedPhotoKey && typeof document !== 'undefined') {
       document.dispatchEvent(
         new CustomEvent('pyc:variant-photo', {
@@ -84,13 +84,6 @@ export default function VariantSelector({
         }),
       );
     }
-  }
-
-  function handleAction() {
-    if (!canReservePreview) return;
-    setFeedback(
-      `${pl.product.selectedPrefix}: ${selected.label} — ${pl.dropStates.live.previewNote}`,
-    );
   }
 
   const buttonLabel =
@@ -159,24 +152,15 @@ export default function VariantSelector({
         </div>
       </fieldset>
 
-      <div class="space-y-2">
-        <button
-          type="button"
-          disabled={!canReservePreview}
-          onClick={handleAction}
-          data-variant-action
-          class="btn-press inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-full border border-transparent bg-[var(--bg-ink)] px-5 py-2.5 text-sm font-semibold text-[var(--text-on-ink)] shadow-[var(--shadow-ink)] disabled:cursor-not-allowed disabled:opacity-55"
-        >
-          {buttonLabel}
-        </button>
-        <p
-          aria-live="polite"
-          class="min-h-[1.25rem] text-xs text-[var(--text-secondary)]"
-          data-variant-feedback
-        >
-          {feedback}
-        </p>
-      </div>
+      <AddToCart
+        variantId={selected.id}
+        variantLabel={selected.label}
+        productTitle={productTitle}
+        maxPerOrder={liveVariant?.maxPerOrder ?? selected.maxPerOrder}
+        maxItemsPerOrder={maxItemsPerOrder}
+        disabled={!canAddToCart}
+        buttonLabel={buttonLabel}
+      />
     </div>
   );
 }

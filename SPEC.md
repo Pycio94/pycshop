@@ -251,7 +251,7 @@ Rule: only `src/lib/domain/inventory.ts` may change `reserved` or `sold`. Nothin
 | `Seo` | Static | None | Meta tags, Open Graph, JSON-LD |
 | `Reveal` | Static helper | One shared observer script | Marks elements with `data-reveal`. Plays their one-time entrance animation when they scroll into view |
 
-Shared client modules: `cart-store` (nanostores with localStorage), `server-clock` (offset between server and browser time), `reduced-motion`, `reveal`, `reel`.
+Shared client modules: `cart-store` (zero-dependency pub-sub store with `localStorage` under `cart:v1`, matching `live-drop-store.ts` to avoid extra dependencies per section 6.7 rule 7), `server-clock` (offset between server and browser time), `reduced-motion`, `reveal`, `reel`.
 
 ### 2.5 Scrollytelling and animation strategy
 
@@ -678,11 +678,11 @@ Terminal states: `delivered`, `expired`, `refunded`. Every transition is guarded
 | Endpoint | Purpose | Access and protection | Notes |
 | --- | --- | --- | --- |
 | `GET /api/v1/drop` | Current drop state and server time | Public. Edge-cached about 5 s | Cache API (`caches.default`) available on Free (verify custom-domain vs workers.dev behavior in M6) |
-| `GET /api/v1/stock` | Availability per variant of the current drop | Public. Edge-cached about 5 s | Returns a state per variant (`in_stock`, `low`, `held`, `sold_out`) and an exact count only when 3 or fewer remain |
-| `POST /api/v1/reservations` | Create a hold from the cart | Session cookie, Turnstile (first hold of a session), rate limits, `Idempotency-Key` | Section 3.4 |
-| `GET /api/v1/reservations/current` | Read this session's hold (page reload) | Session cookie | Returns remaining time |
+| `GET /api/v1/stock` | Availability per variant of the current drop | Public. Edge-cached about 5 s | Returns a state per variant (`in_stock`, `low`, `held`, `sold_out`), exact count only when 3 or fewer remain, and authoritative `priceMinor` |
+| `POST /api/v1/reservations` | Create a hold from the cart | Session cookie, Turnstile (first hold of a session), rate limits, `Idempotency-Key` | Section 3.4. Response includes server-computed `shippingOptions` for the hold's max `parcel_size` |
+| `GET /api/v1/reservations/current` | Read this session's hold (page reload) | Session cookie | Returns remaining time and server-computed `shippingOptions` for the hold's max `parcel_size` |
 | `DELETE /api/v1/reservations/current` | Release this session's hold | Session cookie | Idempotent |
-| `POST /api/v1/checkout` | Create the order and payment session from the hold | Session cookie | **DEFERRED** (needs payments) |
+| `POST /api/v1/checkout` | Start checkout / payment session from an active hold | Session cookie (`__Host-sid`), same-origin check, 8 KB JSON limit | Strict Zod schema rejecting client-supplied prices, shipping costs, or totals. Verifies active unexpired hold (`409 RESERVATION_EXPIRED` if missing/expired), computes authoritative `subtotalMinor`, `shippingMinor`, and `totalMinor` on the server, and calls `PaymentProvider.createPayment(...)` (`FakePaymentProvider` in M8/M11, disabled in `production`; real provider in M12) |
 | `POST /api/v1/webhooks/payments` | Payment provider callbacks | Signature verification | **DEFERRED** |
 | `GET /api/v1/orders/{token}` | Order status for the buyer | 128-bit token, rate limited | `noindex` page uses it |
 | `POST /api/v1/waitlist` | Subscribe | Turnstile, rate limits | Same response for new and existing addresses |
@@ -735,7 +735,7 @@ Payments get their own planning session (gate G1 in section 7). Nothing in v1 de
 **Fixed now (the contract)**
 
 - A payment always belongs to an **order created from an active, unexpired hold**.
-- Interface `PaymentProvider`: `createPayment(order)` returns a redirect URL or client secret; `parseWebhook(request)` verifies the signature and returns a normalized event; `getPaymentStatus(ref)`; `refund(ref, amount)`.
+- Interface `PaymentProvider` (`src/lib/adapters/payments/types.ts`): `createPayment(input)` returns `{ provider, providerRef, status, redirectUrl, mode }`; `parseWebhook(request)` verifies the signature and returns a normalized event; `getPaymentStatus(ref)`; `refund(ref, amountMinor)`. `FakePaymentProvider` (`src/lib/adapters/payments/fake.ts`) implements this contract for local/staging M8–M11 testing and throws / fails closed when `ENVIRONMENT === 'production'`.
 - Normalized events: `payment.succeeded`, `payment.failed`, `payment.expired`, `payment.refunded`.
 - Webhook rules: verify the signature before parsing; record the event id in `payment_events` for idempotency; confirm status with the provider API where possible instead of trusting the body; compare the paid amount with `orders.total_minor`; answer 2xx quickly; handle out-of-order and duplicate events.
 - The hold length must cover the provider's payment session, or be extendable once.
@@ -752,7 +752,9 @@ v1 scope (Poland only), to be finalized in gate G2:
 - **Methods:** InPost parcel locker (Paczkomat) as the main option, with the buyer choosing a locker on a map widget `[V20]`. Optional courier to an address.
 - **Data captured on the order:** name, email, phone (needed for locker notifications `[V20]`), and `shipping_data` (locker code or address).
 - **Parcel size:** each variant has a `parcel_size` (A, B, or C `[V20]`) and `weight_g`. v1 assumes **one parcel per order**. The shipping price is a flat price for the largest size in the order. If items do not fit one parcel, the owner splits by hand.
-- **Price table:** a small server-side table. Shipping is always computed on the server.
+- **Price table:** a small server-side table (`src/lib/domain/shipping.ts`). Shipping is always computed on the server from the largest `parcel_size` in the hold/order. Baseline flat PLN rates pending Gate G2:
+  - `inpost_locker` (InPost Paczkomat 24/7): A `16.99 zł` (`1699`), B `18.99 zł` (`1899`), C `20.99 zł` (`2099`)
+  - `courier` (Kurier pod adres): A `19.99 zł` (`1999`), B `22.99 zł` (`2299`), C `25.99 zł` (`2599`)
 - **Fulfilment in v1:** the owner creates labels by hand in the carrier's web panel using details from the `/admin` order view, then enters the tracking number. The shipped email goes out automatically.
 - **Later (DEFERRED):** label creation and tracking through the carrier API, plus delivery events.
 
@@ -1055,7 +1057,7 @@ Standard commands (defined in M0): `pnpm dev`, `pnpm check` (lint, typecheck, te
 | M5 | Database foundation, catalog sync, observability baseline | M0 | M | Done |
 | M6 | Drop state and live stock | M3, M5 | M | Done |
 | M7 | Reservation engine | M5 | L | Done |
-| M8 | Cart and slide-over checkout shell | M3, M6, M7 | L | Not started |
+| M8 | Cart and slide-over checkout shell | M3, M6, M7 | L | Done |
 | M9 | Waitlist and email foundation | M1, M5 | M | Not started |
 | M10 | Admin (operations) area | M5, M7 | L | Not started |
 | M11 | Order lifecycle with the fake payment provider | M7, M8, M9, M10 | L | Not started |

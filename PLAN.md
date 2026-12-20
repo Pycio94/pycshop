@@ -6,8 +6,8 @@
 | --- | --- |
 | Source of truth | [SPEC.md](file:///e:/Workspace/pycshop/SPEC.md) (Draft v0.1, 2026-12-16) |
 | Target workspace | `e:\Workspace\pycshop` |
-| Status | `M7` Done (ready for `M8`) |
-| Current milestone | `M3` — Home page: hero, drop states, product stages (or `M5` in parallel) |
+| Status | `M8` Done (ready for `M9`) |
+| Current milestone | `M9` — Waitlist and email foundation |
 | Methodology | Spec-Driven Development (SDD): one milestone per cycle, spec-first conflict resolution |
 | Site language | Polish (`src/i18n/pl.ts`); code, identifiers, CMS field names, and docs in English |
 
@@ -369,13 +369,14 @@ flowchart TD
   - `src/pages/kasa.astro`, `src/pages/api/v1/checkout.ts`
   - `src/lib/adapters/payments/{types,fake}.ts`
 - **Ordered Steps:**
-  - [ ] Implement `cart-store.ts` (`{variantId, qty}` under `cart:v1`, pruned against `catalog.json`, never holding authoritative prices).
-  - [ ] Implement `AddToCart` (honoring `max_per_order`, disabled until `live`, optional direct buy path) and `CartButton` (`client:idle`, `tabular-nums` count bump).
-  - [ ] Implement `CartDrawer` (`<dialog>` `showModal()`, heavy internals lazy-loaded on first open, polite `aria-live` announcements, Turnstile pre-warmed on drawer open, triggers `POST /api/v1/reservations`).
-  - [ ] Build `/kasa` + `CheckoutForm` (`client:load`, `noindex`): synced hold timer (announced at 5 min, 1 min, expiry), contact details (`name`, `email`, `phone` with proper `autocomplete`/`inputmode`), shipping method selector (server-computed prices), `PRICE_CHANGED` / `INSUFFICIENT_STOCK` / `RESERVATION_EXPIRED` recovery UI, and `FakePaymentProvider` `"Pay (test)"` action.
+  - [x] Implement `cart-store.ts` (`{variantId, qty}` under `cart:v1`, zero deps, pruned against `catalog.json`, never holding authoritative prices).
+  - [x] Implement `AddToCart` (honoring `max_per_order`, disabled until `live`, wired into `VariantSelector` with inline quantity stepper and open-cart link) and `CartButton` (`client:idle`, `tabular-nums` count bump, `0.88 KB` gz).
+  - [x] Implement `CartDrawer` (`<dialog>` `showModal()`, `1.10 KB` gz shell with `CartDrawerBody` lazy-loaded on first open, polite `aria-live` announcements, Turnstile pre-warmed on drawer open, triggers `POST /api/v1/reservations`).
+  - [x] Build `/kasa` + `CheckoutForm` (`client:load`, `noindex`, `no-store`, `COOP: same-origin-allow-popups`): synced hold timer (announced at 5 min, 1 min, expiry), contact details (`name`, `email`, `phone` with proper `autocomplete`/`inputmode`), shipping method selector (server-computed `A`/`B`/`C` prices from `src/lib/domain/shipping.ts`), `PRICE_CHANGED` / `INSUFFICIENT_STOCK` / `RESERVATION_EXPIRED` recovery UI, and `FakePaymentProvider` `"Zapłać (test)"` action via `POST /api/v1/checkout` (disabled in `production`).
 - **Verification & Acceptance Gate:**
-  - Playwright E2E covers add, reload persistence, checkout, hold countdown, expiry recovery, sold-out-mid-checkout, price-changed flow, and tampered `localStorage` rejection.
-  - Complete keyboard-only & screen-reader verification; `360px` mobile viewport check; `0` CLS on drawer open/close; axe-core clean.
+  - [x] Unit (`70/70`), `workerd` D1 integration (`16/16`), and Playwright E2E (`32/32`) cover add, reload persistence, checkout, hold countdown, expiry recovery, sold-out-mid-checkout, price-changed flow, and tampered `localStorage` rejection.
+  - [x] Keyboard-only, focus return (`Esc`), `320px`/`360px` mobile zero-overflow, `0` CLS on drawer open/close, and axe-core WCAG 2.1 AA clean on all routes including open `CartDrawer` and `/kasa`.
+  - [x] Budgets & invariants verified: transitive home JS `24.47 KB` gz (`<= 70 KB`), CSS `8.21 KB` gz (`<= 25 KB`), `inventory.ts` branch coverage `93.54%` (`100%` stmts/funcs/lines), invariants `I1`–`I4` OK.
 
 #### `M9`: Waitlist and email foundation
 - **Goal & Spec Refs:** Build `EmailProvider` (Resend + local file transport), durable `email_outbox` + retry/dead-letter cron, Polish email templates, double opt-in waitlist, and domain email DNS. (`SPEC.md` §§1.1 D11, 3.6, 3.8, 4.3, 7.3 M9, Appendix A `[V8]`)

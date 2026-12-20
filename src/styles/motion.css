@@ -265,6 +265,71 @@ dialog.pyc-dialog[open]::backdrop {
   }
 }
 
+/* CartDrawer slide-over native <dialog> (SPEC.md §2.5 & §2.10: 250 ms transform & opacity only) */
+dialog.pyc-drawer {
+  width: min(100vw, 27rem);
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--border-subtle);
+  border-radius: 0;
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-ink);
+  opacity: 0;
+  transform: translateX(100%);
+  transition:
+    opacity var(--dur-base) var(--ease-standard),
+    transform var(--dur-base) var(--ease-standard),
+    display var(--dur-base) allow-discrete,
+    overlay var(--dur-base) allow-discrete;
+}
+
+dialog.pyc-drawer[open] {
+  display: flex;
+  flex-direction: column;
+  opacity: 1;
+  transform: translateX(0);
+}
+
+@starting-style {
+  dialog.pyc-drawer[open] {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+}
+
+dialog.pyc-drawer::backdrop {
+  background-color: rgba(22, 24, 46, 0.45);
+  opacity: 0;
+  transition:
+    opacity var(--dur-base) var(--ease-standard),
+    display var(--dur-base) allow-discrete,
+    overlay var(--dur-base) allow-discrete;
+}
+
+dialog.pyc-drawer[open]::backdrop {
+  opacity: 1;
+}
+
+@starting-style {
+  dialog.pyc-drawer[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+.pyc-cart-bump {
+  transform: scale(1);
+  transition: transform var(--dur-fast) var(--ease-standard);
+}
+
+.pyc-cart-bump[data-bump='true'] {
+  transform: scale(1.1);
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -292,7 +357,11 @@ dialog.pyc-dialog[open]::backdrop {
   .btn-press,
   .btn-press:active,
   dialog.pyc-dialog,
-  dialog.pyc-dialog::backdrop {
+  dialog.pyc-dialog::backdrop,
+  dialog.pyc-drawer,
+  dialog.pyc-drawer::backdrop,
+  .pyc-cart-bump,
+  .pyc-cart-bump[data-bump='true'] {
     transform: none;
     transition: none;
   }

@@ -1,5 +1,7 @@
 ---
 import '../styles/base.css';
+import CartButton from '../components/islands/CartButton';
+import CartDrawer from '../components/islands/CartDrawer';
 import Seo from '../components/Seo.astro';
 import SiteFooter from '../components/sections/SiteFooter.astro';
 import SiteHeader from '../components/sections/SiteHeader.astro';
@@ -94,7 +96,9 @@ const {
   <body class="flex min-h-dvh flex-col">
     <SkipLink />
     <SiteHeader>
-      <slot name="header-actions" slot="actions" />
+      <slot name="header-actions" slot="actions">
+        <CartButton client:idle />
+      </slot>
     </SiteHeader>
     <main id="main-content" class="flex-1">
       <slot />
@@ -104,6 +108,7 @@ const {
         {pl.footer.consentPlaceholder}
       </slot>
     </SiteFooter>
+    <CartDrawer client:idle />
     <script>
       import { initReveal } from '../lib/motion/reveal';
 

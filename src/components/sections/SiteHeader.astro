@@ -15,14 +15,14 @@ const links = [
 ---
 
 <header class="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/92 backdrop-blur-sm">
-  <div class="mx-auto flex min-h-[var(--header-h)] max-w-[var(--container-max)] items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6">
+  <div class="mx-auto flex min-h-[var(--header-h)] max-w-[var(--container-max)] items-center justify-between gap-1.5 px-2.5 sm:gap-4 sm:px-6">
     <a
       href="/"
-      class="inline-flex min-h-[44px] shrink-0 items-center gap-2 text-base font-bold tracking-tight text-[var(--text-primary)] no-underline sm:gap-2.5 sm:text-lg"
+      class="inline-flex min-h-[44px] shrink-0 items-center gap-2 text-sm font-bold tracking-tight text-[var(--text-primary)] no-underline min-[360px]:text-base sm:gap-2.5 sm:text-lg"
     >
       <span
         aria-hidden="true"
-        class="surface-ink inline-flex h-7 w-7 items-center justify-center rounded-xl text-xs font-bold tracking-wider sm:h-8 sm:w-8"
+        class="surface-ink hidden h-7 w-7 items-center justify-center rounded-xl text-xs font-bold tracking-wider min-[375px]:inline-flex sm:h-8 sm:w-8"
       >
         P
       </span>
@@ -40,7 +40,7 @@ const links = [
                 href={link.href}
                 aria-current={isActive ? 'page' : undefined}
                 class:list={[
-                  'nav-link inline-flex min-h-[44px] items-center whitespace-nowrap rounded-full px-2.5 text-xs font-medium no-underline transition-colors duration-150 sm:px-3.5 sm:text-sm',
+                  'nav-link inline-flex min-h-[44px] items-center whitespace-nowrap rounded-full px-1.5 text-xs font-medium no-underline transition-colors duration-150 min-[360px]:px-2 sm:px-3.5 sm:text-sm',
                   isActive
                     ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-raised-sm)]'
                     : 'text-[var(--text-secondary)]',

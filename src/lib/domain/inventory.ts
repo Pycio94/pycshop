@@ -2,6 +2,12 @@ import { z } from 'zod';
 import { ApiError } from '../http/error-format';
 import { sha256Hex } from '../security/hmac';
 import { getDropState, selectCurrentDrop } from './drop-state';
+import {
+  getShippingOptions,
+  resolveMaxParcelSize,
+  type ParcelSize,
+  type ShippingOption,
+} from './shipping';
 import { classifyVariantStock } from './stock';
 
 const CROCKFORD_BASE32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -77,6 +83,7 @@ interface ReservationItemRow {
   variant_id: string;
   qty: number;
   unit_price_minor: number;
+  parcel_size: ParcelSize;
 }
 
 export interface ReservationItemSnapshot {
@@ -94,6 +101,8 @@ export interface ReservationView {
   remainingMs: number;
   items: ReservationItemSnapshot[];
   subtotalMinor: number;
+  maxParcelSize: ParcelSize;
+  shippingOptions: ShippingOption[];
   currency: 'PLN';
 }
 
@@ -154,6 +163,8 @@ function buildReservationView(
     lineTotalMinor: item.qty * item.unit_price_minor,
   }));
   const subtotalMinor = itemViews.reduce((sum, item) => sum + item.lineTotalMinor, 0);
+  const maxParcelSize = resolveMaxParcelSize(items.map((item) => item.parcel_size));
+  const shippingOptions = getShippingOptions(maxParcelSize);
 
   return {
     id: row.id,
@@ -163,6 +174,8 @@ function buildReservationView(
     remainingMs: Math.max(0, row.expires_at - nowMs),
     items: itemViews,
     subtotalMinor,
+    maxParcelSize,
+    shippingOptions,
     currency: 'PLN',
   };
 }
@@ -174,7 +187,11 @@ async function loadReservationWithItems(
 ): Promise<ReservationView> {
   const itemsRes = await db
     .prepare(
-      'SELECT variant_id, qty, unit_price_minor FROM reservation_items WHERE reservation_id = ? ORDER BY variant_id ASC',
+      `SELECT ri.variant_id, ri.qty, ri.unit_price_minor, v.parcel_size
+       FROM reservation_items ri
+       JOIN variants v ON v.id = ri.variant_id
+       WHERE ri.reservation_id = ?
+       ORDER BY ri.variant_id ASC`,
     )
     .bind(row.id)
     .all<ReservationItemRow>();
@@ -611,6 +628,7 @@ export async function reserveStock(
       variant_id: variant.id,
       qty,
       unit_price_minor: variant.price_minor,
+      parcel_size: variant.parcel_size,
     })),
     nowMs,
   );
