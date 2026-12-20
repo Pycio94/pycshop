@@ -168,7 +168,7 @@ export class StripePaymentProvider implements PaymentProvider {
     this.secretKey = options.secretKey;
     this.webhookSecret = options.webhookSecret;
     this.mode = options.mode;
-    this.fetchImpl = options.fetchImpl ?? fetch;
+    this.fetchImpl = options.fetchImpl ?? ((url, init) => globalThis.fetch(url, init));
     this.nowMs = options.nowMs ?? Date.now;
   }
 
@@ -229,7 +229,8 @@ export class StripePaymentProvider implements PaymentProvider {
     const idempotencyKey =
       input.idempotencyKey ?? `checkout_${input.orderId ?? input.reservationId}_${nowSec}`;
 
-    const response = await this.fetchImpl(`${STRIPE_API_BASE}/checkout/sessions`, {
+    const fetchFn = this.fetchImpl;
+    const response = await fetchFn(`${STRIPE_API_BASE}/checkout/sessions`, {
       method: 'POST',
       headers: this.authHeaders({
         'Content-Type': 'application/x-www-form-urlencoded',
@@ -354,7 +355,8 @@ export class StripePaymentProvider implements PaymentProvider {
   }
 
   async getPaymentStatus(ref: string): Promise<PaymentStatusResult> {
-    const response = await this.fetchImpl(
+    const fetchFn = this.fetchImpl;
+    const response = await fetchFn(
       `${STRIPE_API_BASE}/checkout/sessions/${encodeURIComponent(ref)}`,
       {
         method: 'GET',
@@ -408,7 +410,8 @@ export class StripePaymentProvider implements PaymentProvider {
     form.set('payment_intent', paymentIntentId);
     form.set('amount', String(amountMinor));
 
-    const response = await this.fetchImpl(`${STRIPE_API_BASE}/refunds`, {
+    const fetchFn = this.fetchImpl;
+    const response = await fetchFn(`${STRIPE_API_BASE}/refunds`, {
       method: 'POST',
       headers: this.authHeaders({
         'Content-Type': 'application/x-www-form-urlencoded',

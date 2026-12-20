@@ -46,12 +46,13 @@ export class ResendEmailProvider implements EmailProvider {
       throw new Error('ResendEmailProvider requires a non-empty apiKey.');
     }
     this.apiKey = options.apiKey.trim();
-    this.fetchImpl = options.fetchImpl ?? fetch;
+    this.fetchImpl = options.fetchImpl ?? ((url, init) => globalThis.fetch(url, init));
   }
 
   async send(message: EmailMessage): Promise<EmailSendResult> {
     try {
-      const response = await this.fetchImpl(RESEND_EMAILS_URL, {
+      const fetchFn = this.fetchImpl;
+      const response = await fetchFn(RESEND_EMAILS_URL, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${this.apiKey}`,
@@ -100,7 +101,8 @@ export class ResendEmailProvider implements EmailProvider {
         .slice(0, 240)}`;
 
       try {
-        const response = await this.fetchImpl(RESEND_BATCH_URL, {
+        const fetchFn = this.fetchImpl;
+        const response = await fetchFn(RESEND_BATCH_URL, {
           method: 'POST',
           headers: {
             Authorization: `Bearer ${this.apiKey}`,

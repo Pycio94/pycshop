@@ -209,6 +209,41 @@ describe('M12 StripePaymentProvider', () => {
     );
   });
 
+  it('never binds `this` to the provider instance when invoking fetch (workerd Illegal invocation guard)', async () => {
+    const strictFetch = function (this: unknown) {
+      if (this !== undefined && this !== globalThis) {
+        throw new TypeError('Illegal invocation');
+      }
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            id: 'cs_test_strict',
+            url: 'https://checkout.stripe.com/c/pay/cs_test_strict',
+          }),
+          { status: 200 },
+        ),
+      );
+    };
+
+    const provider = new StripePaymentProvider({
+      secretKey,
+      webhookSecret,
+      mode: 'test',
+      fetchImpl: strictFetch as typeof fetch,
+      nowMs: () => fixedNowMs,
+    });
+
+    const res = await provider.createPayment({
+      reservationId: 'res-strict',
+      amountMinor: 1000,
+      currency: 'PLN',
+      customerEmail: 'a@b.pl',
+      customerName: 'A B',
+      description: 'test',
+    });
+    expect(res.providerRef).toBe('cs_test_strict');
+  });
+
   it('rejects non-Stripe redirect URLs', async () => {
     const fetchMock = vi.fn(
       async () =>
