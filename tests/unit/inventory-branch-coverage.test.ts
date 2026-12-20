@@ -10,6 +10,7 @@ import {
   cancelPaidOrderWithStock,
   checkInventoryInvariants,
   convertHoldToPaidOrder,
+  extendReservationHoldOnce,
   generateUlid,
   getCurrentReservation,
   reacquireStockForLatePayment,
@@ -620,6 +621,43 @@ describe('inventory.ts branch coverage (node:sqlite shim)', () => {
         postStatements: [],
       }),
     ).toEqual({ cancelled: false });
+
+    // M12 extendReservationHoldOnce (succeeds once, second call blocked, missing meta handled)
+    const extRes = await reserveStock(db, {
+      sessionHash: 'ext-s',
+      ipHash: 'ext-ip',
+      input: { items: [{ variantId: 'prod-sanie-crash:std-mag', qty: 1 }] },
+      nowMs: liveNow,
+    });
+    expect(
+      await extendReservationHoldOnce(db, {
+        reservationId: extRes.reservation.id,
+        minExpiresAt: liveNow + 32 * 60_000,
+        nowMs: liveNow,
+      }),
+    ).toEqual({ extended: true });
+    expect(
+      await extendReservationHoldOnce(db, {
+        reservationId: extRes.reservation.id,
+        minExpiresAt: liveNow + 60 * 60_000,
+        nowMs: liveNow + 1000,
+      }),
+    ).toEqual({ extended: false });
+    const emptyRunDb = {
+      prepare: () => ({
+        bind: () => ({
+          async run() {
+            return { meta: {} };
+          },
+        }),
+      }),
+    } as unknown as D1Database;
+    expect(
+      await extendReservationHoldOnce(emptyRunDb, {
+        reservationId: 'x',
+        minExpiresAt: liveNow + 1000,
+      }),
+    ).toEqual({ extended: false });
 
     sqlite.close();
   });

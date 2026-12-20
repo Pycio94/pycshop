@@ -9,6 +9,7 @@ import { buildEnqueueEmailStatement } from './email-outbox';
 import {
   cancelPaidOrderWithStock,
   convertHoldToPaidOrder,
+  extendReservationHoldOnce,
   generateUlid,
   getCurrentReservation,
   reacquireStockForLatePayment,
@@ -101,6 +102,11 @@ function buildAuditStmt(
     );
 }
 
+const DEFAULT_SITE_URL = 'https://pycshop-staging.krepiec15.workers.dev';
+/** One-time extension when redirecting to Stripe Hosted Checkout (covers 31-min session TTL). */
+export const STRIPE_HOLD_EXTENSION_MS = 32 * 60_000;
+const STRIPE_SESSION_TTL_SEC = 31 * 60;
+
 /**
  * Creates a `pending_payment` order + `order_items` + `payments` row from the caller's active hold
  * in one atomic D1 batch, snapshotting prices from `reservation_items` (invariant `I6`).
@@ -111,10 +117,12 @@ export async function createOrderFromHold(
     sessionHash: string;
     input: CreateOrderInput;
     paymentProvider: PaymentProvider;
+    siteUrl?: string;
     nowMs?: number;
   },
 ): Promise<CreatedOrderResult> {
   const nowMs = params.nowMs ?? Date.now();
+  const baseUrl = (params.siteUrl ?? DEFAULT_SITE_URL).replace(/\/+$/, '');
   const reservation = await getCurrentReservation(db, params.sessionHash, nowMs);
   if (!reservation) {
     throw new ApiError(
@@ -136,61 +144,6 @@ export async function createOrderFromHold(
     totalMinor,
     currency: 'PLN',
   };
-
-  // Reuse an existing pending_payment order for this hold (idempotent checkout retry).
-  const existing = await db
-    .prepare(
-      `SELECT id, public_number, status, subtotal_minor, shipping_minor, total_minor, shipping_method
-       FROM orders
-       WHERE reservation_id = ?
-       LIMIT 1`,
-    )
-    .bind(reservation.id)
-    .first<ExistingOrderRow>();
-
-  if (existing) {
-    if (existing.status !== 'pending_payment') {
-      throw new ApiError(
-        'VALIDATION_FAILED',
-        'To zamówienie zostało już przekazane do realizacji.',
-        409,
-      );
-    }
-
-    const accessToken = generateRandomToken(16);
-    const accessTokenHash = await sha256Hex(accessToken);
-    await db
-      .prepare('UPDATE orders SET access_token_hash = ? WHERE id = ? AND status = ?')
-      .bind(accessTokenHash, existing.id, 'pending_payment')
-      .run();
-
-    const payment = await params.paymentProvider.createPayment({
-      reservationId: reservation.id,
-      orderId: existing.id,
-      amountMinor: existing.total_minor,
-      currency: 'PLN',
-      customerEmail: params.input.email,
-      customerName: params.input.fullName,
-      description: `pycshop ${existing.public_number}`,
-    });
-
-    return {
-      orderId: existing.id,
-      publicNumber: existing.public_number,
-      status: existing.status,
-      accessToken,
-      statusUrl: `/zamowienie/${accessToken}`,
-      reservationId: reservation.id,
-      payment,
-      summary: {
-        ...summary,
-        subtotalMinor: existing.subtotal_minor,
-        shippingMinor: existing.shipping_minor,
-        totalMinor: existing.total_minor,
-        shippingMethod: existing.shipping_method,
-      },
-    };
-  }
 
   const itemsRes = await db
     .prepare(
@@ -214,22 +167,132 @@ export async function createOrderFromHold(
     );
   }
 
+  const shippingLineLabel =
+    params.input.shippingMethod === 'inpost_locker'
+      ? 'Dostawa: InPost Paczkomat 24/7'
+      : 'Dostawa: Kurier pod adres';
+
+  const lineItems = [
+    ...detailItems.map((item) => ({
+      name: `${item.product_title} — ${item.label}`,
+      unitAmountMinor: item.unit_price_minor,
+      qty: item.qty,
+    })),
+    {
+      name: shippingLineLabel,
+      unitAmountMinor: shippingOption.priceMinor,
+      qty: 1,
+    },
+  ];
+
+  // Reuse an existing pending_payment order for this hold (idempotent checkout retry).
+  const existing = await db
+    .prepare(
+      `SELECT id, public_number, status, subtotal_minor, shipping_minor, total_minor, shipping_method
+       FROM orders
+       WHERE reservation_id = ?
+       LIMIT 1`,
+    )
+    .bind(reservation.id)
+    .first<ExistingOrderRow>();
+
+  if (existing) {
+    if (existing.status !== 'pending_payment') {
+      throw new ApiError(
+        'VALIDATION_FAILED',
+        'To zamówienie zostało już przekazane do realizacji.',
+        409,
+      );
+    }
+
+    const accessToken = generateRandomToken(16);
+    const accessTokenHash = await sha256Hex(accessToken);
+    const retryTotalMinor = existing.subtotal_minor + shippingOption.priceMinor;
+
+    await db
+      .prepare(
+        `UPDATE orders
+         SET email = ?, full_name = ?, phone = ?, shipping_method = ?, shipping_data = ?,
+             shipping_minor = ?, total_minor = ?, access_token_hash = ?
+         WHERE id = ? AND status = 'pending_payment'`,
+      )
+      .bind(
+        params.input.email.trim().toLowerCase(),
+        params.input.fullName.trim(),
+        params.input.phone.trim(),
+        params.input.shippingMethod,
+        JSON.stringify(params.input.shippingData),
+        shippingOption.priceMinor,
+        retryTotalMinor,
+        accessTokenHash,
+        existing.id,
+      )
+      .run();
+
+    const payment = await params.paymentProvider.createPayment({
+      reservationId: reservation.id,
+      orderId: existing.id,
+      publicNumber: existing.public_number,
+      amountMinor: retryTotalMinor,
+      currency: 'PLN',
+      customerEmail: params.input.email,
+      customerName: params.input.fullName,
+      description: `pycshop ${existing.public_number}`,
+      lineItems,
+      successUrl: `${baseUrl}/zamowienie/${accessToken}?paid=1`,
+      cancelUrl: `${baseUrl}/kasa?cancelled=1`,
+      expiresAtSec: Math.floor(nowMs / 1000) + STRIPE_SESSION_TTL_SEC,
+      idempotencyKey: `checkout_${existing.id}_${nowMs}`,
+    });
+
+    if (payment.redirectUrl) {
+      await extendReservationHoldOnce(db, {
+        reservationId: reservation.id,
+        minExpiresAt: nowMs + STRIPE_HOLD_EXTENSION_MS,
+        nowMs,
+      });
+    }
+
+    await db
+      .prepare(
+        `INSERT OR IGNORE INTO payments (id, order_id, provider, provider_ref, status, amount_minor, currency, created_at, updated_at)
+         VALUES (?, ?, ?, ?, 'pending', ?, 'PLN', ?, ?)`,
+      )
+      .bind(
+        generateUlid(nowMs),
+        existing.id,
+        payment.provider,
+        payment.providerRef,
+        retryTotalMinor,
+        nowMs,
+        nowMs,
+      )
+      .run();
+
+    return {
+      orderId: existing.id,
+      publicNumber: existing.public_number,
+      status: existing.status,
+      accessToken,
+      statusUrl: `/zamowienie/${accessToken}`,
+      reservationId: reservation.id,
+      payment,
+      summary: {
+        ...summary,
+        subtotalMinor: existing.subtotal_minor,
+        shippingMinor: shippingOption.priceMinor,
+        totalMinor: retryTotalMinor,
+        shippingMethod: params.input.shippingMethod,
+      },
+    };
+  }
+
   const orderId = generateUlid(nowMs);
   const accessToken = generateRandomToken(16);
   const accessTokenHash = await sha256Hex(accessToken);
   const year = new Date(nowMs).getUTCFullYear();
 
-  const payment = await params.paymentProvider.createPayment({
-    reservationId: reservation.id,
-    orderId,
-    amountMinor: totalMinor,
-    currency: 'PLN',
-    customerEmail: params.input.email,
-    customerName: params.input.fullName,
-    description: `pycshop order ${orderId}`,
-  });
-
-  const batch: D1PreparedStatement[] = [
+  await db.batch([
     db.prepare("UPDATE counters SET value = value + 1 WHERE name = 'order_number'"),
     db
       .prepare(
@@ -272,20 +335,6 @@ export async function createOrderFromHold(
           item.qty,
         ),
     ),
-    db
-      .prepare(
-        `INSERT INTO payments (id, order_id, provider, provider_ref, status, amount_minor, currency, created_at, updated_at)
-         VALUES (?, ?, ?, ?, 'pending', ?, 'PLN', ?, ?)`,
-      )
-      .bind(
-        generateUlid(nowMs),
-        orderId,
-        payment.provider,
-        payment.providerRef,
-        totalMinor,
-        nowMs,
-        nowMs,
-      ),
     buildAuditStmt(db, {
       nowMs,
       actor: 'buyer',
@@ -294,18 +343,58 @@ export async function createOrderFromHold(
       before: null,
       after: { status: 'pending_payment', reservationId: reservation.id, totalMinor },
     }),
-  ];
-
-  await db.batch(batch);
+  ]);
 
   const created = await db
     .prepare('SELECT public_number FROM orders WHERE id = ? LIMIT 1')
     .bind(orderId)
     .first<{ public_number: string }>();
 
+  const publicNumber = created?.public_number ?? `PYC-${year}-0000`;
+
+  const payment = await params.paymentProvider.createPayment({
+    reservationId: reservation.id,
+    orderId,
+    publicNumber,
+    amountMinor: totalMinor,
+    currency: 'PLN',
+    customerEmail: params.input.email,
+    customerName: params.input.fullName,
+    description: `pycshop ${publicNumber}`,
+    lineItems,
+    successUrl: `${baseUrl}/zamowienie/${accessToken}?paid=1`,
+    cancelUrl: `${baseUrl}/kasa?cancelled=1`,
+    expiresAtSec: Math.floor(nowMs / 1000) + STRIPE_SESSION_TTL_SEC,
+    idempotencyKey: `checkout_${orderId}_${nowMs}`,
+  });
+
+  if (payment.redirectUrl) {
+    await extendReservationHoldOnce(db, {
+      reservationId: reservation.id,
+      minExpiresAt: nowMs + STRIPE_HOLD_EXTENSION_MS,
+      nowMs,
+    });
+  }
+
+  await db
+    .prepare(
+      `INSERT INTO payments (id, order_id, provider, provider_ref, status, amount_minor, currency, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 'pending', ?, 'PLN', ?, ?)`,
+    )
+    .bind(
+      generateUlid(nowMs),
+      orderId,
+      payment.provider,
+      payment.providerRef,
+      totalMinor,
+      nowMs,
+      nowMs,
+    )
+    .run();
+
   return {
     orderId,
-    publicNumber: created?.public_number ?? `PYC-${year}-0000`,
+    publicNumber,
     status: 'pending_payment',
     accessToken,
     statusUrl: `/zamowienie/${accessToken}`,
@@ -318,6 +407,7 @@ export async function createOrderFromHold(
 export type WebhookOutcome =
   | 'duplicate'
   | 'unknown_ref'
+  | 'unconfirmed'
   | 'amount_mismatch'
   | 'already_paid'
   | 'paid'
@@ -341,6 +431,7 @@ interface WebhookOrderRow {
 
 /**
  * Processes a normalized payment webhook idempotently via `payment_events` (SPEC.md §§3.4, 3.5, 4.1).
+ * When `paymentProvider` is supplied, confirms `payment.succeeded` via the provider API BEFORE recording `payment_events`.
  */
 export async function processPaymentWebhookEvent(
   db: D1Database,
@@ -348,6 +439,7 @@ export async function processPaymentWebhookEvent(
     provider: string;
     event: NormalizedPaymentEvent;
     siteUrl: string;
+    paymentProvider?: PaymentProvider;
     ownerAlertEmail?: string;
     statusTokenForEmail?: string;
     nowMs?: number;
@@ -355,6 +447,18 @@ export async function processPaymentWebhookEvent(
 ): Promise<{ outcome: WebhookOutcome; orderId?: string }> {
   const nowMs = params.nowMs ?? Date.now();
   const baseUrl = params.siteUrl.replace(/\/+$/, '');
+
+  // Confirm succeeded payment with provider API before inserting into payment_events so transient 5xx allows retry.
+  let authoritativeAmountMinor = params.event.amountMinor;
+  if (params.event.type === 'payment.succeeded' && params.paymentProvider) {
+    const confirmed = await params.paymentProvider.getPaymentStatus(params.event.providerRef);
+    if (confirmed.status !== 'succeeded') {
+      return { outcome: 'unconfirmed' };
+    }
+    if (confirmed.amountMinor !== undefined) {
+      authoritativeAmountMinor = confirmed.amountMinor;
+    }
+  }
 
   const insertEvent = await db
     .prepare(
@@ -377,7 +481,7 @@ export async function processPaymentWebhookEvent(
       )
       .bind(nowMs, outcome, params.provider, params.event.eventId);
 
-  const row = await db
+  let row = await db
     .prepare(
       `SELECT p.id AS payment_id, o.id AS order_id, o.public_number, o.status AS order_status,
               o.reservation_id, r.status AS reservation_status, o.email, o.total_minor
@@ -390,6 +494,23 @@ export async function processPaymentWebhookEvent(
     .bind(params.event.providerRef)
     .first<WebhookOrderRow>();
 
+  // For charge.refunded (which references pi_... rather than cs_...), fall back to metadata.order_id.
+  if (!row && params.event.type === 'payment.refunded' && params.event.orderId) {
+    row = await db
+      .prepare(
+        `SELECT p.id AS payment_id, o.id AS order_id, o.public_number, o.status AS order_status,
+                o.reservation_id, r.status AS reservation_status, o.email, o.total_minor
+         FROM payments p
+         JOIN orders o ON o.id = p.order_id
+         JOIN reservations r ON r.id = o.reservation_id
+         WHERE p.order_id = ? AND p.provider = ?
+         ORDER BY p.created_at DESC
+         LIMIT 1`,
+      )
+      .bind(params.event.orderId, params.provider)
+      .first<WebhookOrderRow>();
+  }
+
   if (!row) {
     await recordOutcome('unknown_ref').run();
     return { outcome: 'unknown_ref' };
@@ -400,7 +521,7 @@ export async function processPaymentWebhookEvent(
     : `${baseUrl}/`;
 
   if (params.event.type === 'payment.succeeded') {
-    if (params.event.amountMinor !== undefined && params.event.amountMinor !== row.total_minor) {
+    if (authoritativeAmountMinor !== undefined && authoritativeAmountMinor !== row.total_minor) {
       const stmts: D1PreparedStatement[] = [
         recordOutcome('amount_mismatch'),
         buildAuditStmt(db, {
@@ -409,7 +530,7 @@ export async function processPaymentWebhookEvent(
           action: 'payment.amount_mismatch',
           entityId: row.order_id,
           before: { totalMinor: row.total_minor },
-          after: { receivedMinor: params.event.amountMinor },
+          after: { receivedMinor: authoritativeAmountMinor },
         }),
       ];
       if (params.ownerAlertEmail) {
@@ -419,7 +540,7 @@ export async function processPaymentWebhookEvent(
             toEmail: params.ownerAlertEmail,
             payload: {
               title: `Niezgodna kwota płatności: ${row.public_number}`,
-              message: `Oczekiwano ${row.total_minor} gr, otrzymano ${params.event.amountMinor} gr.`,
+              message: `Oczekiwano ${row.total_minor} gr, otrzymano ${authoritativeAmountMinor} gr.`,
               details: { orderId: row.order_id, eventId: params.event.eventId },
             },
             dedupeKey: `owner_amount_mismatch:${row.order_id}:${params.event.eventId}`,
@@ -822,16 +943,31 @@ export async function cancelOrderByAdmin(
 
 /**
  * Transitions `cancelled | refund_required -> refunded` (terminal state) with audit & email.
+ * When `paymentProvider` is supplied and the order has a succeeded Stripe payment, issues a provider refund first.
  */
 export async function markOrderRefunded(
   db: D1Database,
-  params: { orderId: string; siteUrl: string; actor: string; nowMs?: number },
-): Promise<{ status: 'refunded' }> {
+  params: {
+    orderId: string;
+    siteUrl: string;
+    actor: string;
+    paymentProvider?: PaymentProvider;
+    nowMs?: number;
+  },
+): Promise<{ status: 'refunded'; refundRef?: string }> {
   const nowMs = params.nowMs ?? Date.now();
   const order = await db
-    .prepare('SELECT id, public_number, email, status FROM orders WHERE id = ? LIMIT 1')
+    .prepare(
+      'SELECT id, public_number, email, status, total_minor FROM orders WHERE id = ? LIMIT 1',
+    )
     .bind(params.orderId)
-    .first<{ id: string; public_number: string; email: string; status: OrderStatus }>();
+    .first<{
+      id: string;
+      public_number: string;
+      email: string;
+      status: OrderStatus;
+      total_minor: number;
+    }>();
 
   if (!order) throw new ApiError('NOT_FOUND', 'Nie znaleziono zamówienia.', 404);
   if (!['cancelled', 'refund_required'].includes(order.status)) {
@@ -840,6 +976,28 @@ export async function markOrderRefunded(
       'Zwrot możliwy tylko dla zamówień anulowanych lub wymagających zwrotu.',
       409,
     );
+  }
+
+  let refundRef: string | undefined;
+  if (params.paymentProvider) {
+    const paymentRow = await db
+      .prepare(
+        `SELECT provider, provider_ref
+         FROM payments
+         WHERE order_id = ? AND status = 'succeeded'
+         ORDER BY updated_at DESC
+         LIMIT 1`,
+      )
+      .bind(order.id)
+      .first<{ provider: string; provider_ref: string }>();
+
+    if (paymentRow && paymentRow.provider === 'stripe') {
+      const refund = await params.paymentProvider.refund(
+        paymentRow.provider_ref,
+        order.total_minor,
+      );
+      refundRef = refund.refundRef;
+    }
   }
 
   await db.batch([
@@ -857,7 +1015,7 @@ export async function markOrderRefunded(
       action: 'order.refunded',
       entityId: order.id,
       before: { status: order.status },
-      after: { status: 'refunded' },
+      after: refundRef ? { status: 'refunded', refundRef } : { status: 'refunded' },
     }),
     buildEnqueueEmailStatement(db, {
       kind: 'order_cancelled',
@@ -872,7 +1030,7 @@ export async function markOrderRefunded(
     }),
   ]);
 
-  return { status: 'refunded' };
+  return refundRef ? { status: 'refunded', refundRef } : { status: 'refunded' };
 }
 
 export interface PublicOrderView {

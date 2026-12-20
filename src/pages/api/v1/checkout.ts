@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import { z } from 'zod';
-import { FakePaymentProvider } from '../../../lib/adapters/payments/fake';
+import { createPaymentProvider } from '../../../lib/adapters/payments';
 import { createOrderFromHold, processPaymentWebhookEvent } from '../../../lib/domain/orders';
 import { ApiError, jsonOk } from '../../../lib/http/error-format';
 import { withApiHandler } from '../../../lib/http/handler';
@@ -95,6 +95,8 @@ function readEnv() {
     EMAIL_FROM: raw.EMAIL_FROM,
     OWNER_ALERT_EMAIL: raw.OWNER_ALERT_EMAIL,
     SITE_URL: raw.SITE_URL,
+    STRIPE_SECRET_KEY: raw.STRIPE_SECRET_KEY,
+    STRIPE_WEBHOOK_SECRET: raw.STRIPE_WEBHOOK_SECRET,
   });
 }
 
@@ -104,9 +106,7 @@ const handlePostCheckout = withApiHandler(
     assertSameOrigin(request);
 
     const serverEnv = readEnv();
-    if (serverEnv.ENVIRONMENT === 'production') {
-      throw new ApiError('INTERNAL', 'Płatności nie są jeszcze aktywne.', 503);
-    }
+    const { provider: paymentProvider, providerName } = createPaymentProvider(serverEnv);
 
     const body = await readJsonBodyLimited(request, 8192);
     const parsed = CheckoutInputSchema.safeParse(body);
@@ -137,37 +137,40 @@ const handlePostCheckout = withApiHandler(
     }
 
     const emailCfg = resolveEmailConfig(serverEnv);
-    const paymentProvider = new FakePaymentProvider(serverEnv.ENVIRONMENT);
 
     const created = await createOrderFromHold(env.DB, {
       sessionHash: session.sessionHash,
       input: parsed.data,
       paymentProvider,
-      nowMs,
-    });
-
-    // In M11 test mode, immediately simulate the provider's payment.succeeded webhook.
-    const webhook = await processPaymentWebhookEvent(env.DB, {
-      provider: created.payment.provider,
-      event: {
-        eventId: `fake_evt_${created.payment.providerRef}_${created.orderId}`,
-        type: 'payment.succeeded',
-        providerRef: created.payment.providerRef,
-        amountMinor: created.summary.totalMinor,
-        currency: 'PLN',
-      },
       siteUrl: emailCfg.siteUrl,
-      ownerAlertEmail: emailCfg.ownerAlertEmail,
-      statusTokenForEmail: created.accessToken,
       nowMs,
     });
 
-    const finalStatus =
-      webhook.outcome === 'paid' || webhook.outcome === 'late_paid_reacquired'
-        ? 'paid'
-        : webhook.outcome === 'refund_required'
-          ? 'refund_required'
-          : created.status;
+    let finalStatus = created.status;
+    // In local/staging fallback mode (no Stripe secrets), simulate the immediate webhook.
+    if (providerName === 'fake') {
+      const webhook = await processPaymentWebhookEvent(env.DB, {
+        provider: created.payment.provider,
+        event: {
+          eventId: `fake_evt_${created.payment.providerRef}_${created.orderId}`,
+          type: 'payment.succeeded',
+          providerRef: created.payment.providerRef,
+          amountMinor: created.summary.totalMinor,
+          currency: 'PLN',
+        },
+        siteUrl: emailCfg.siteUrl,
+        ownerAlertEmail: emailCfg.ownerAlertEmail,
+        statusTokenForEmail: created.accessToken,
+        nowMs,
+      });
+
+      finalStatus =
+        webhook.outcome === 'paid' || webhook.outcome === 'late_paid_reacquired'
+          ? 'paid'
+          : webhook.outcome === 'refund_required'
+            ? 'refund_required'
+            : created.status;
+    }
 
     return jsonOk({
       ok: true,

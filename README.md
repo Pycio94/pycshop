@@ -55,3 +55,17 @@ Copy `.dev.vars.example` to `.dev.vars` (never commit `.dev.vars`).
   1. Add `SANITY_PROJECT_ID` and `SANITY_DATASET` (`production`) as GitHub Actions variables, and `SANITY_READ_TOKEN` (Viewer token for staging drafts) as a GitHub Actions secret.
   2. Configure the Sanity webhook in `studio/README.md` to dispatch `sanity-change` to GitHub.
   3. Optionally seed Appendix C documents with `SANITY_PROJECT_ID=... SANITY_WRITE_TOKEN=... node --experimental-strip-types scripts/seed-sanity.ts` (then upload 2000+ px photos in Studio).
+
+## Stripe Payments Setup (G1 / M12)
+
+- Local and staging environments automatically fall back to `FakePaymentProvider` when `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` are unset.
+- **Production fails closed** unless `STRIPE_SECRET_KEY` (`sk_live_...`) and `STRIPE_WEBHOOK_SECRET` (`whsec_...`) are set as Worker secrets. **Staging refuses `sk_live_` keys.**
+- To test Stripe sandbox on staging:
+  1. Enable **Card** (incl. Apple Pay / Google Pay), **BLIK**, and **Przelewy24** in the Stripe Dashboard (test mode).
+  2. Create a webhook endpoint pointing to `https://pycshop-staging.<subdomain>.workers.dev/api/v1/webhooks/payments` subscribed to:
+     - `checkout.session.completed`
+     - `checkout.session.async_payment_succeeded`
+     - `checkout.session.async_payment_failed`
+     - `checkout.session.expired`
+     - `charge.refunded`
+  3. Set `STRIPE_SECRET_KEY` (`sk_test_...`) and `STRIPE_WEBHOOK_SECRET` (`whsec_...`) as staging Worker secrets.

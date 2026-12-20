@@ -953,3 +953,32 @@ export async function cancelPaidOrderWithStock(
   const orderIdx = stockStmts.length;
   return { cancelled: Number(results[orderIdx]?.meta?.changes ?? 0) === 1 };
 }
+
+/**
+ * Extends an active, unexpired reservation hold at most once (`extended_at IS NULL`)
+ * so an external hosted checkout session does not race the minute sweeper.
+ */
+export async function extendReservationHoldOnce(
+  db: D1Database,
+  params: {
+    reservationId: string;
+    minExpiresAt: number;
+    nowMs?: number;
+  },
+): Promise<{ extended: boolean }> {
+  const nowMs = params.nowMs ?? Date.now();
+  const res = await db
+    .prepare(
+      `UPDATE reservations
+       SET expires_at = CASE WHEN expires_at < ? THEN ? ELSE expires_at END,
+           extended_at = ?
+       WHERE id = ?
+         AND status = 'active'
+         AND expires_at > ?
+         AND extended_at IS NULL`,
+    )
+    .bind(params.minExpiresAt, params.minExpiresAt, nowMs, params.reservationId, nowMs)
+    .run();
+
+  return { extended: Number(res.meta?.changes ?? 0) === 1 };
+}

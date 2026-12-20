@@ -1,14 +1,26 @@
 export type PaymentEventType =
   'payment.succeeded' | 'payment.failed' | 'payment.expired' | 'payment.refunded';
 
+export interface PaymentLineItem {
+  name: string;
+  unitAmountMinor: number;
+  qty: number;
+}
+
 export interface CreatePaymentInput {
   reservationId: string;
   orderId?: string;
+  publicNumber?: string;
   amountMinor: number;
   currency: 'PLN';
   customerEmail: string;
   customerName: string;
   description: string;
+  lineItems?: PaymentLineItem[];
+  successUrl?: string;
+  cancelUrl?: string;
+  expiresAtSec?: number;
+  idempotencyKey?: string;
 }
 
 export interface CreatePaymentResult {
@@ -25,6 +37,8 @@ export interface NormalizedPaymentEvent {
   providerRef: string;
   amountMinor?: number;
   currency?: 'PLN';
+  orderId?: string;
+  paymentIntentId?: string;
   raw?: unknown;
 }
 
@@ -32,6 +46,7 @@ export interface PaymentStatusResult {
   providerRef: string;
   status: 'pending' | 'succeeded' | 'failed' | 'expired' | 'refunded';
   amountMinor?: number;
+  paymentIntentId?: string;
 }
 
 export interface RefundResult {
@@ -43,11 +58,11 @@ export interface RefundResult {
 
 /**
  * Payment gateway abstraction (SPEC.md §4.1).
- * Real provider is selected in Gate G1 / Milestone M12.
+ * Uses Stripe Poland Hosted Checkout in production (`src/lib/adapters/payments/stripe.ts`).
  */
 export interface PaymentProvider {
   createPayment(input: CreatePaymentInput): Promise<CreatePaymentResult>;
-  parseWebhook(request: Request): Promise<NormalizedPaymentEvent>;
+  parseWebhook(request: Request): Promise<NormalizedPaymentEvent | null>;
   getPaymentStatus(ref: string): Promise<PaymentStatusResult>;
   refund(ref: string, amountMinor: number): Promise<RefundResult>;
 }

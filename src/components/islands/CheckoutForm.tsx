@@ -36,6 +36,7 @@ interface CheckoutSuccess {
     provider: string;
     providerRef: string;
     status: string;
+    redirectUrl?: string | null;
     mode: string;
   };
   order?: {
@@ -88,6 +89,8 @@ export default function CheckoutForm() {
   const [errors, setErrors] = useState<FieldError[]>([]);
   const [submitError, setSubmitError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [redirecting, setRedirecting] = useState(false);
+  const [cancelledNotice, setCancelledNotice] = useState(false);
   const [releasing, setReleasing] = useState(false);
   const [success, setSuccess] = useState<CheckoutSuccess | null>(null);
 
@@ -99,6 +102,9 @@ export default function CheckoutForm() {
   useEffect(() => {
     let cancelled = false;
     const startedAt = Date.now();
+    if (new URLSearchParams(window.location.search).get('cancelled') === '1') {
+      setCancelledNotice(true);
+    }
 
     Promise.all([
       fetch('/api/v1/reservations/current', { headers: { Accept: 'application/json' } }),
@@ -267,6 +273,14 @@ export default function CheckoutForm() {
 
       if (response.ok && body.payment && body.summary && body.reservationId) {
         clearCart();
+        if (
+          body.payment.redirectUrl &&
+          body.payment.redirectUrl.startsWith('https://checkout.stripe.com/')
+        ) {
+          setRedirecting(true);
+          window.location.assign(body.payment.redirectUrl);
+          return;
+        }
         setSuccess({
           reservationId: body.reservationId,
           payment: body.payment,
@@ -491,6 +505,16 @@ export default function CheckoutForm() {
             </span>
           </div>
         </div>
+
+        {cancelledNotice && (
+          <div
+            role="status"
+            data-checkout-cancelled-notice
+            class="rounded-[var(--radius-sm)] border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-sm text-[var(--text-primary)]"
+          >
+            {pl.checkout.cancelledNotice}
+          </div>
+        )}
 
         <p class="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-sunken)] px-3.5 py-2.5 text-xs text-[var(--text-secondary)]">
           {pl.checkout.testNotice}
@@ -832,13 +856,15 @@ export default function CheckoutForm() {
         <div class="flex flex-wrap items-center gap-3 border-t border-[var(--border-subtle)] pt-5">
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || redirecting}
             data-checkout-pay-btn
             class="btn-press inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center rounded-full border border-transparent bg-[var(--bg-ink)] px-6 py-3 text-sm font-semibold text-[var(--text-on-ink)] shadow-[var(--shadow-ink)] disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {submitting
-              ? pl.checkout.paying
-              : `${pl.checkout.payTestCta} — ${formatPln(totalMinor)}`}
+            {redirecting
+              ? pl.checkout.redirectingToPayment
+              : submitting
+                ? pl.checkout.paying
+                : `${pl.checkout.payCta} — ${formatPln(totalMinor)}`}
           </button>
           <button
             type="button"

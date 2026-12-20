@@ -117,7 +117,7 @@ Each row has a short reason and at most one alternative.
 | D17 | Tooling | `pnpm` (`12`), Node.js `24` LTS, TypeScript `5.9`, ESLint, Prettier, `astro check` | Fast installs, `minimumReleaseAge: 1440` supply-chain delay | npm |
 | D18 | Testing | **Vitest** (`5.1`, with `@cloudflare/vitest-plugin` for real `workerd` and D1 tests), **Playwright** (`1.66`) with axe-core, **Lighthouse CI**, **k6** for the drop rehearsal | Tests run on the same runtime as production | None needed |
 | D19 | API style | Plain HTTP endpoints under `/api/v1/*` with Zod validation (not Astro Actions) | Explicit status codes, headers, caching, and idempotency. Easy to test and load-test | Astro Actions (nice for forms, hides HTTP details) |
-| D20 | Payments | **DEFERRED.** Hidden behind a `PaymentProvider` interface (section 4.1) | The choice depends on fees, BLIK support, and the 0 PLN budget. Decide in a dedicated planning step | Not applicable |
+| D20 | Payments | **Stripe Poland** (Hosted Checkout redirect, `checkout.stripe.com`, PLN) behind `PaymentProvider` (section 4.1) | `0 PLN/mo` fixed & `0 PLN` setup; BLIK, cards, Apple/Google Pay, and Przelewy24; PCI `SAQ A`; pure `fetch` + Web Crypto HMAC-SHA-256 on Workers | Przelewy24 direct (`1.29% + 0.30 PLN`, `59 PLN` refundable activation, slower onboarding) |
 | D21 | Shipping | **Partly deferred.** v1 plan: InPost parcel locker (Paczkomat) first, labels created by hand in the carrier panel, API automation later `[V20]` | Smallest thing that works for about 20 parcels per drop | Courier only |
 | D22 | Stock reservation | Reserve stock when the buyer **starts checkout**, not at add-to-cart, with a short hold (default 10 minutes) | Idle carts and bots cannot lock stock | Reserve only at payment confirmation (no holds; refund when oversold) |
 | D23 | Inventory integrity | Enforced **in the database**: `CHECK` constraints, atomic batches, counters `sold` and `reserved` per variant | A bug in app code still cannot oversell (section 3.4) | Application-level locking (fragile; rejected) |
@@ -731,22 +731,31 @@ One cron trigger runs every minute (Free tier allows up to 3 Cron Triggers per W
 
 ## 4. Payments, shipping, and communication
 
-### 4.1 Payments (DEFERRED)
+### 4.1 Payments (Stripe Poland — Gate G1 decided)
 
-Payments get their own planning session (gate G1 in section 7). Nothing in v1 depends on the provider choice, because of the interface below. Until then, a `FakePaymentProvider` lets us build and test the entire flow.
+**Provider & fee envelope (PLN, JDG, 0 PLN fixed budget):**
 
-**Fixed now (the contract)**
+- **Provider:** **Stripe Poland** (`0 PLN/mo` fixed fee, `0 PLN` setup).
+- **Per-transaction fees (PLN, indicative — verify in Stripe Dashboard before launch):** EEA cards + Apple Pay / Google Pay ~`1.5% + 1.00 PLN` (`+1.5%` non-EEA); BLIK ~`1.6%–1.9% + 1.00 PLN`; Przelewy24 (online bank transfers via Stripe) ~`1.9% + 1.00 PLN`.
+- **Checkout UX:** **Hosted Stripe Checkout redirect** (`https://checkout.stripe.com/...`). Minimal PCI scope (`SAQ A`), zero payment-form scripts (`js.stripe.com`) on `/kasa`, and zero added client JS bundle weight.
+- **Methods enabled:** `card` (includes Apple Pay & Google Pay), `blik`, `p24` (Polish online bank transfers via Przelewy24), `currency=pln`, `locale=pl`.
+- **Receipts & invoices:** Manual JDG invoicing / receipts outside the shop (e.g. inFakt); automated Stripe customer receipt emails are disabled in v1.
+
+**Runtime contract (`src/lib/adapters/payments/`):**
 
 - A payment always belongs to an **order created from an active, unexpired hold**.
-- Interface `PaymentProvider` (`src/lib/adapters/payments/types.ts`): `createPayment(input)` returns `{ provider, providerRef, status, redirectUrl, mode }`; `parseWebhook(request)` verifies the signature and returns a normalized event; `getPaymentStatus(ref)`; `refund(ref, amountMinor)`. `FakePaymentProvider` (`src/lib/adapters/payments/fake.ts`) implements this contract for local/staging M8–M11 testing and throws / fails closed when `ENVIRONMENT === 'production'`.
-- Normalized events: `payment.succeeded`, `payment.failed`, `payment.expired`, `payment.refunded`.
-- Webhook rules: verify the signature before parsing; record the event id in `payment_events` for idempotency; confirm status with the provider API where possible instead of trusting the body; compare the paid amount with `orders.total_minor`; answer 2xx quickly; handle out-of-order and duplicate events.
-- The hold length must cover the provider's payment session, or be extendable once.
-- Late success after expiry follows section 3.4 (re-acquire or `refund_required`).
+- Interface `PaymentProvider` (`src/lib/adapters/payments/types.ts`): `createPayment(input)` returns `{ provider, providerRef, status, redirectUrl, mode }`; `parseWebhook(request)` verifies the signature and returns a normalized event (or `null` for verified events that should be acknowledged `200` and ignored); `getPaymentStatus(ref)`; `refund(ref, amountMinor)`.
+- `StripePaymentProvider` (`src/lib/adapters/payments/stripe.ts`): zero-dependency `fetch()` + Web Crypto (`crypto.subtle`) adapter (no `nodejs_compat`, no `stripe` npm SDK).
+  - Creates sessions via `POST /v1/checkout/sessions` (`mode=payment`, `currency=pln`, `locale=pl`, `payment_method_types=[card, blik, p24]`, itemized `line_items` including shipping, `expires_at` = `now + 31 min` to stay safely above Stripe's `30 min` minimum, `Idempotency-Key`, and `payment_intent_data[metadata][order_id]`).
+  - **One-time hold extension:** Creating an external checkout session extends the active reservation **once** (`reservations.extended_at IS NULL`) to at least `now + 32 min` via `extendReservationHoldOnce` in `src/lib/domain/inventory.ts`, preventing normal checkout sessions from racing the minute sweeper while strictly bounding holds to a single extension.
+  - **Normalized events:** `payment.succeeded`, `payment.failed`, `payment.expired`, `payment.refunded`.
+  - **Async payment handling (P24 / delayed):** `checkout.session.completed` with `payment_status !== 'paid'` returns `null` and does **not** fulfil the order. Fulfilment occurs only on `checkout.session.completed` (`payment_status === 'paid'`) or `checkout.session.async_payment_succeeded`.
+  - **Webhook verification & confirmation:** Verify `Stripe-Signature` (HMAC-SHA-256 over `{t}.{rawBody}`, `300s` timestamp tolerance, constant-time compare across multiple `v1` rotation signatures) **before** `JSON.parse`. Confirm `payment.succeeded` status and `amount_total` via `GET /v1/checkout/sessions/{id}` **before** inserting into `payment_events` (so transient Stripe 5xx errors trigger safe webhook retries). Compare authoritative amount against `orders.total_minor`; reject mismatches with audit + owner alert. Handle duplicates, out-of-order events, and late success after expiry (re-acquire or `refund_required`).
+  - **Refunds:** `POST /v1/refunds` via `payment_intent` (resolved from `cs_...` session when needed) triggered from `/admin/orders/[id]` (`markOrderRefunded`) or reflected idempotently via `charge.refunded` webhook (`metadata.order_id` fallback lookup).
+- `FakePaymentProvider` (`src/lib/adapters/payments/fake.ts`): deterministic local/staging fallback when Stripe test secrets are unset; fails closed when `ENVIRONMENT === 'production'`.
+- **Secrets & environment guard (`src/lib/security/env.ts`):** `STRIPE_SECRET_KEY` (`sk_live_` required in `production`; `sk_test_` only in `staging`, `sk_live_` refused in `staging`) and `STRIPE_WEBHOOK_SECRET` (`whsec_`).
 
-**To decide in the planning session:** provider shortlist and per-transaction fees against the 0 PLN fixed budget; payment methods wanted (BLIK, cards, Apple Pay and Google Pay, bank transfer); hosted or embedded checkout; asynchronous methods; refunds; receipts and invoices; test matrix; CSP additions; secrets handling.
-
-**Launch blocker:** yes.
+**Launch blocker:** resolved in Gate `G1` / `M12` (live launch still requires owner Stripe live account verification + live secrets in `production`).
 
 ### 4.2 Shipping
 
@@ -865,16 +874,16 @@ style-src 'self';                                      # no inline styles: hashe
 img-src 'self' data: https://cdn.sanity.io;
 media-src 'self' https://cdn.sanity.io;
 font-src 'self';
-connect-src 'self';
+connect-src 'self' https://*.ingest.de.sentry.io;
 frame-src https://challenges.cloudflare.com;
-form-action 'self';
-base-uri 'none';
+form-action 'self' https://checkout.stripe.com;
+base-uri 'self';
 object-src 'none';
 frame-ancestors 'none';
 upgrade-insecure-requests
 ```
 
-Notes: Astro supports built-in experimental CSP hashing (available since Astro 5.9); test it in M15 alongside `public/_headers` (noting `frame-ancestors` must stay in HTTP headers). The aim is no `unsafe-inline` for scripts. Later additions: Cloudflare Web Analytics hosts (if used, subject to the DEFERRED consent decision), the Sentry ingest host if the browser SDK is used, the payment provider (M12), and the carrier map widget (M13). Send violation reports to a free endpoint (Sentry) to catch mistakes.
+Notes: Canonical CSP builder lives in `src/lib/security/csp.ts`. Astro supports built-in experimental CSP hashing (available since Astro 5.9); test it in M15 alongside `public/_headers` (noting `frame-ancestors` must stay in HTTP headers). The aim is no `unsafe-inline` for scripts. Because v1 uses **Stripe Hosted Checkout redirect** (`checkout.stripe.com`), **no `js.stripe.com` script or Stripe iframe is needed on `/kasa`** — only `form-action 'self' https://checkout.stripe.com` and `Cross-Origin-Opener-Policy: same-origin-allow-popups` on `/kasa`. Later additions: Cloudflare Web Analytics hosts (if used, subject to the DEFERRED consent decision), and the carrier map widget (M13). Send violation reports to a free endpoint (Sentry) to catch mistakes.
 
 ### 5.6 Secrets and keys
 
@@ -888,7 +897,8 @@ Notes: Astro supports built-in experimental CSP hashing (available since Astro 5
 | `RESEND_API_KEY` | Wrangler secret | Sending email | "Sending access" permission only |
 | `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ADMIN_EMAILS` | Wrangler vars | Admin JWT validation | Not secret, but per environment |
 | `SENTRY_DSN` | Wrangler var | Error reporting | Low sensitivity. `SENTRY_AUTH_TOKEN` (source maps) is a GitHub secret |
-| Payment keys | DEFERRED | | |
+| `STRIPE_SECRET_KEY` | Wrangler secret | Stripe Checkout Sessions & Refunds API | `sk_live_` required in `production`; `sk_test_` in `staging` (`sk_live_` refused) |
+| `STRIPE_WEBHOOK_SECRET` | Wrangler secret | Stripe webhook HMAC-SHA-256 verification | `whsec_` signing secret; supports rotation with multiple `v1` headers |
 
 Rules: never commit secrets. Never give a secret a `PUBLIC_` prefix. Read secrets only on the server through a typed environment schema (`src/lib/security/env.ts`). Local values live in a git-ignored `.dev.vars`, with a committed `.dev.vars.example` that has no values. CI runs secret scanning (gitleaks); GitHub's native push protection is not free on private repositories (requires GitHub Advanced Security), so CI gitleaks and pre-commit hygiene are mandatory. Use least privilege and rotate at least yearly. After any suspected leak, rotate first and investigate second.
 
@@ -1166,7 +1176,7 @@ Numbered editions ("No. 7 of 20") assigned at fulfilment; randomized lottery win
 
 | Area | What is deferred | Hook already in this spec | Needed before launch |
 | --- | --- | --- | --- |
-| Payments | Provider, methods, fees, checkout experience, webhooks, refunds, receipts | `PaymentProvider` interface, `FakePaymentProvider`, `payments` and `payment_events` placeholders, order state machine, configurable hold length, late-payment rule | Yes (G1, M12) |
+| Payments | Provider, methods, fees, checkout experience, webhooks, refunds, receipts | **Resolved in G1 / M12:** Stripe Poland Hosted Checkout (`checkout.stripe.com`), `card`/`blik`/`p24`, one-time hold extension, API confirmation, refunds, manual JDG invoicing (inFakt) | Done in code (live keys needed for M19) |
 | Shipping automation | Carrier API labels, tracking events, courier option, final price table | `parcel_size`, `weight_g`, `shipping_data`, manual fulfilment flow | Locker widget and manual flow: yes (G2, M13). API automation: no |
 | Legal and compliance | Documents, checkout wording, withdrawal handling, consent, cookies and analytics, invoicing, VAT and fiscal handling, retention, processors, product safety | Reserved URLs, consent gate slot, `consent_version`, order snapshots, audit log, retention job placeholder | Yes (G3, M14) |
 | Analytics | Whether to enable Cloudflare Web Analytics in production, and under which consent model | Planned in D15, disabled in production until decided | With G3 |

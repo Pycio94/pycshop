@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
-import { FakePaymentProvider } from '../../../../lib/adapters/payments/fake';
+import { createPaymentProvider } from '../../../../lib/adapters/payments';
 import { processPaymentWebhookEvent } from '../../../../lib/domain/orders';
 import { ApiError, jsonOk } from '../../../../lib/http/error-format';
 import { withApiHandler } from '../../../../lib/http/handler';
@@ -17,6 +17,8 @@ function readEnv() {
     EMAIL_FROM: raw.EMAIL_FROM,
     OWNER_ALERT_EMAIL: raw.OWNER_ALERT_EMAIL,
     SITE_URL: raw.SITE_URL,
+    STRIPE_SECRET_KEY: raw.STRIPE_SECRET_KEY,
+    STRIPE_WEBHOOK_SECRET: raw.STRIPE_WEBHOOK_SECRET,
   });
 }
 
@@ -24,23 +26,24 @@ const handleWebhook = withApiHandler(
   '/api/v1/webhooks/payments',
   async ({ request }) => {
     const serverEnv = readEnv();
-    if (serverEnv.ENVIRONMENT === 'production') {
-      throw new ApiError('INTERNAL', 'Webhook płatności nie jest jeszcze aktywny.', 503);
-    }
-
     const emailCfg = resolveEmailConfig(serverEnv);
-    const provider = new FakePaymentProvider(serverEnv.ENVIRONMENT);
+    const { provider, providerName } = createPaymentProvider(serverEnv);
 
     let event;
     try {
       event = await provider.parseWebhook(request);
     } catch {
-      throw new ApiError('VALIDATION_FAILED', 'Nieprawidłowy payload webhooka.', 400);
+      throw new ApiError('VALIDATION_FAILED', 'Nieprawidłowy podpis lub payload webhooka.', 400);
+    }
+
+    if (!event) {
+      return jsonOk({ ok: true, outcome: 'ignored' });
     }
 
     const result = await processPaymentWebhookEvent(env.DB, {
-      provider: 'fake',
+      provider: providerName,
       event,
+      paymentProvider: providerName === 'stripe' ? provider : undefined,
       siteUrl: emailCfg.siteUrl,
       ownerAlertEmail: emailCfg.ownerAlertEmail,
     });

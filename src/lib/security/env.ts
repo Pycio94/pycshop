@@ -98,6 +98,24 @@ const ServerEnvSchema = z.object({
     .trim()
     .optional()
     .transform((value) => (value ? value : undefined)),
+  STRIPE_SECRET_KEY: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => (value ? value : undefined))
+    .refine(
+      (value) => !value || /^sk_(test|live)_[A-Za-z0-9]+$/.test(value),
+      'STRIPE_SECRET_KEY must start with sk_test_ or sk_live_.',
+    ),
+  STRIPE_WEBHOOK_SECRET: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => (value ? value : undefined))
+    .refine(
+      (value) => !value || /^whsec_[A-Za-z0-9]+$/.test(value),
+      'STRIPE_WEBHOOK_SECRET must start with whsec_.',
+    ),
 });
 
 export type ServerEnv = z.infer<typeof ServerEnvSchema>;
@@ -128,6 +146,18 @@ export interface AdminRuntimeConfig {
   githubDispatchToken?: string;
   githubRepo: string;
 }
+
+export type PaymentRuntimeConfig =
+  | {
+      provider: 'stripe';
+      secretKey: string;
+      webhookSecret: string;
+      mode: 'live' | 'test';
+    }
+  | {
+      provider: 'fake';
+      mode: 'test';
+    };
 
 const DEV_SESSION_SECRET = 'local-dev-session-hmac-secret-not-for-prod';
 const DEV_IP_SECRET = 'local-dev-ip-hmac-secret-not-for-prod';
@@ -163,6 +193,8 @@ export function parseServerEnv(rawEnv: Record<string, unknown>): ServerEnv {
     ADMIN_DEV_EMAIL: rawEnv.ADMIN_DEV_EMAIL,
     GITHUB_DISPATCH_TOKEN: rawEnv.GITHUB_DISPATCH_TOKEN,
     GITHUB_REPO: rawEnv.GITHUB_REPO,
+    STRIPE_SECRET_KEY: rawEnv.STRIPE_SECRET_KEY,
+    STRIPE_WEBHOOK_SECRET: rawEnv.STRIPE_WEBHOOK_SECRET,
   });
 }
 
@@ -251,5 +283,47 @@ export function resolveAdminConfig(serverEnv: ServerEnv): AdminRuntimeConfig {
     csrfSecret: serverEnv.SESSION_HMAC_SECRET ?? DEV_SESSION_SECRET,
     githubDispatchToken: serverEnv.GITHUB_DISPATCH_TOKEN,
     githubRepo: serverEnv.GITHUB_REPO ?? 'Pycio94/pycshop',
+  };
+}
+
+/**
+ * Resolves payment provider config.
+ * - `production`: requires live `sk_live_` key + `whsec_` webhook secret (fails closed).
+ * - `staging`: refuses `sk_live_` keys to prevent accidental real charges; uses Stripe test mode if configured, else `fake`.
+ * - `local`: uses Stripe if both keys are set, else `fake`.
+ */
+export function resolvePaymentConfig(serverEnv: ServerEnv): PaymentRuntimeConfig {
+  const { STRIPE_SECRET_KEY: secretKey, STRIPE_WEBHOOK_SECRET: webhookSecret } = serverEnv;
+
+  if (serverEnv.ENVIRONMENT === 'production') {
+    if (!secretKey || !secretKey.startsWith('sk_live_') || !webhookSecret) {
+      throw new Error(
+        'Missing or invalid production Stripe config (sk_live_ STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET required).',
+      );
+    }
+    return {
+      provider: 'stripe',
+      secretKey,
+      webhookSecret,
+      mode: 'live',
+    };
+  }
+
+  if (serverEnv.ENVIRONMENT === 'staging' && secretKey?.startsWith('sk_live_')) {
+    throw new Error('Refusing sk_live_ STRIPE_SECRET_KEY in staging environment.');
+  }
+
+  if (secretKey && webhookSecret) {
+    return {
+      provider: 'stripe',
+      secretKey,
+      webhookSecret,
+      mode: secretKey.startsWith('sk_live_') ? 'live' : 'test',
+    };
+  }
+
+  return {
+    provider: 'fake',
+    mode: 'test',
   };
 }

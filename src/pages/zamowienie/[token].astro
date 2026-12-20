@@ -94,6 +94,17 @@ if (order?.status === 'paid' || order?.status === 'delivered' || order?.status =
           <p class="text-xs text-[var(--text-muted)]">
             {new Date(order.createdAt).toLocaleString('pl-PL', { timeZone: 'Europe/Warsaw' })}
           </p>
+          {order.status === 'pending_payment' && (
+            <div class="space-y-2.5 rounded-[var(--radius-sm)] border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3.5 py-3 text-sm text-[var(--text-primary)]">
+              <p class="m-0">{pl.orderStatus.pendingPaymentNotice}</p>
+              <a
+                href={Astro.url.pathname}
+                class="btn-press inline-flex min-h-[40px] items-center justify-center rounded-full border border-[var(--border-control)] bg-[var(--bg-surface)] px-4 py-1.5 text-xs font-semibold text-[var(--text-primary)] no-underline"
+              >
+                {pl.orderStatus.refreshStatusCta}
+              </a>
+            </div>
+          )}
           {order.trackingNumber && (
             <p class="rounded-[var(--radius-sm)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-sm font-semibold text-[var(--text-primary)]">
               {pl.orderStatus.trackingLabel}: <span class="font-mono">{order.trackingNumber}</span>

@@ -402,11 +402,15 @@ export const pl = {
     cityLabel: 'Miejscowość',
     errorSummaryHeading: 'Popraw następujące pola przed płatnością:',
     payTestCta: 'Zapłać (test)',
-    paying: 'Przetwarzam płatność testową…',
+    payCta: 'Przejdź do płatności',
+    paying: 'Przetwarzam płatność…',
+    redirectingToPayment: 'Przekierowuję do bezpiecznej płatności Stripe…',
     releaseCta: 'Zwolnij rezerwację',
     releasing: 'Zwalniam rezerwację…',
+    cancelledNotice:
+      'Płatność została przerwana. Twoja rezerwacja nadal obowiązuje — możesz spróbować ponownie poniżej.',
     testNotice:
-      'Tryb testowy (M8): płatność obsługuje FakePaymentProvider. Prawdziwe transakcje zostaną włączone po bramce G1 (M12).',
+      'Płatność obsługuje bezpieczny Stripe Checkout (BLIK, karta, Apple Pay, Google Pay, Przelewy24). W środowisku lokalnym bez kluczy Stripe działa tryb testowy.',
     successHeading: 'Płatność testowa przyjęta',
     successBody:
       'To testowe potwierdzenie z FakePaymentProvider. Żadne środki nie zostały pobrane, a pełny cykl zamówienia zostanie podłączony w M11.',
@@ -557,6 +561,9 @@ export const pl = {
     rateLimitedHeading: 'Zbyt wiele prób',
     rateLimitedBody: 'Odczekaj minutę i spróbuj ponownie.',
     backHome: 'Wróć na stronę główną',
+    pendingPaymentNotice:
+      'Czekamy na potwierdzenie płatności ze Stripe. Przy BLIK i kartach trwa to zwykle kilka sekund; przy przelewie Przelewy24 może potrwać dłużej.',
+    refreshStatusCta: 'Odśwież status',
     statuses: {
       pending_payment: 'Oczekuje na płatność',
       paid: 'Opłacone',

@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import { z } from 'zod';
+import { createPaymentProvider } from '../../../../lib/adapters/payments';
 import {
   cancelOrderByAdmin,
   markOrderDelivered,
@@ -143,10 +144,12 @@ const handlePost = withApiHandler('/api/admin/orders/[id]', async ({ request }) 
         actor: admin.email,
       });
     } else {
+      const { provider } = createPaymentProvider(admin.serverEnv);
       result = await markOrderRefunded(env.DB, {
         orderId,
         siteUrl: emailCfg.siteUrl,
         actor: admin.email,
+        paymentProvider: provider,
       });
     }
 
