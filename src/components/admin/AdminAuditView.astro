@@ -1,0 +1,48 @@
+---
+import { pl } from '../../i18n/pl';
+import type { AdminAuditRow } from '../../lib/domain/admin';
+
+interface Props {
+  rows: AdminAuditRow[];
+}
+
+const { rows } = Astro.props;
+---
+
+<section class="space-y-4">
+  <h1 class="text-[var(--text-2xl)] font-bold tracking-tight text-[var(--text-primary)]">
+    {pl.admin.audit.heading}
+  </h1>
+
+  {rows.length === 0 ? (
+    <p class="surface-raised rounded-[var(--radius-md)] p-6 text-sm text-[var(--text-secondary)]">
+      {pl.admin.audit.empty}
+    </p>
+  ) : (
+    <div class="grid gap-3">
+      {rows.map((row) => (
+        <article class="surface-raised space-y-2 rounded-[var(--radius-md)] p-4 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="text-sm font-bold text-[var(--text-primary)]">{row.action}</p>
+            <p class="text-[var(--text-muted)]">
+              {new Date(row.at).toLocaleString('pl-PL', { timeZone: 'Europe/Warsaw' })}
+            </p>
+          </div>
+          <p class="text-[var(--text-secondary)]">
+            {row.actor} · {row.entityType}:{row.entityId}
+          </p>
+          {row.before && (
+            <p class="break-words rounded-[var(--radius-sm)] bg-[var(--bg-canvas)] p-2 font-mono">
+              <strong>{pl.admin.audit.beforeLabel}:</strong> {row.before}
+            </p>
+          )}
+          {row.after && (
+            <p class="break-words rounded-[var(--radius-sm)] bg-[var(--bg-canvas)] p-2 font-mono">
+              <strong>{pl.admin.audit.afterLabel}:</strong> {row.after}
+            </p>
+          )}
+        </article>
+      ))}
+    </div>
+  )}
+</section>

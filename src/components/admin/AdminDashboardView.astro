@@ -1,0 +1,158 @@
+---
+import { pl } from '../../i18n/pl';
+import type { AdminDashboardData } from '../../lib/domain/admin';
+import Badge from '../ui/Badge.astro';
+
+interface Props {
+  data: AdminDashboardData;
+}
+
+const { data } = Astro.props;
+---
+
+<section class="space-y-6">
+  <h1 class="text-[var(--text-2xl)] font-bold tracking-tight text-[var(--text-primary)]">
+    {pl.admin.dashboard.heading}
+  </h1>
+
+  {data.waitlist.capWarning && (
+    <p
+      role="alert"
+      class="rounded-[var(--radius-sm)] border border-[var(--status-warn-text)]/30 bg-[var(--status-warn-bg)] px-4 py-3 text-sm font-semibold text-[var(--status-warn-text)]"
+    >
+      {pl.admin.dashboard.capWarningPrefix} ({data.waitlist.confirmed} / {data.waitlist.dailyCap}).
+    </p>
+  )}
+
+  <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <article class="surface-raised space-y-2 rounded-[var(--radius-md)] p-5">
+      <h2 class="text-xs font-semibold tracking-wide text-[var(--text-muted)] uppercase">
+        {pl.admin.dashboard.dropStatusHeading}
+      </h2>
+      {data.currentDrop ? (
+        <div class="space-y-2">
+          <p class="text-lg font-bold text-[var(--text-primary)]">{data.currentDrop.title}</p>
+          <div class="flex flex-wrap gap-2">
+            <Badge tone={data.currentDrop.state === 'live' ? 'ok' : 'accent'}>
+              {data.currentDrop.state}
+            </Badge>
+            <Badge tone={data.currentDrop.salesEnabled ? 'ok' : 'danger'}>
+              {data.currentDrop.salesEnabled
+                ? pl.admin.dashboard.salesEnabled
+                : pl.admin.dashboard.salesPaused}
+            </Badge>
+          </div>
+        </div>
+      ) : (
+        <p class="text-sm text-[var(--text-secondary)]">{pl.admin.dashboard.noDrop}</p>
+      )}
+    </article>
+
+    <article class="surface-raised space-y-2 rounded-[var(--radius-md)] p-5">
+      <h2 class="text-xs font-semibold tracking-wide text-[var(--text-muted)] uppercase">
+        {pl.admin.dashboard.stockHeading}
+      </h2>
+      <dl class="grid grid-cols-2 gap-2 text-sm">
+        <div>
+          <dt class="text-xs text-[var(--text-muted)]">{pl.admin.dashboard.availableLabel}</dt>
+          <dd class="tabular-nums text-lg font-bold text-[var(--text-primary)]">
+            {data.stock.totalAvailable}
+          </dd>
+        </div>
+        <div>
+          <dt class="text-xs text-[var(--text-muted)]">{pl.admin.dashboard.activeHoldsLabel}</dt>
+          <dd class="tabular-nums text-lg font-bold text-[var(--text-primary)]">
+            {data.activeHolds}
+          </dd>
+        </div>
+        <div>
+          <dt class="text-xs text-[var(--text-muted)]">{pl.admin.dashboard.soldLabel}</dt>
+          <dd class="tabular-nums font-semibold text-[var(--text-primary)]">
+            {data.stock.totalSold}
+          </dd>
+        </div>
+        <div>
+          <dt class="text-xs text-[var(--text-muted)]">{pl.admin.dashboard.reservedLabel}</dt>
+          <dd class="tabular-nums font-semibold text-[var(--text-primary)]">
+            {data.stock.totalReserved}
+          </dd>
+        </div>
+      </dl>
+    </article>
+
+    <article class="surface-raised space-y-2 rounded-[var(--radius-md)] p-5">
+      <h2 class="text-xs font-semibold tracking-wide text-[var(--text-muted)] uppercase">
+        {pl.admin.dashboard.ordersHeading}
+      </h2>
+      <dl class="grid grid-cols-2 gap-2 text-sm">
+        <div>
+          <dt class="text-xs text-[var(--text-muted)]">{pl.admin.dashboard.ordersTotal}</dt>
+          <dd class="tabular-nums text-lg font-bold text-[var(--text-primary)]">
+            {data.orders.total}
+          </dd>
+        </div>
+        <div>
+          <dt class="text-xs text-[var(--text-muted)]">{pl.admin.dashboard.ordersPaid}</dt>
+          <dd class="tabular-nums text-lg font-bold text-[var(--text-primary)]">
+            {data.orders.paidOrLater}
+          </dd>
+        </div>
+        <div>
+          <dt class="text-xs text-[var(--text-muted)]">{pl.admin.dashboard.ordersRefund}</dt>
+          <dd class="tabular-nums font-semibold text-[var(--text-primary)]">
+            {data.orders.refundRequired}
+          </dd>
+        </div>
+        <div>
+          <dt class="text-xs text-[var(--text-muted)]">{pl.admin.dashboard.ordersSuspicious}</dt>
+          <dd class="tabular-nums font-semibold text-[var(--text-primary)]">
+            {data.orders.suspiciousCount}
+          </dd>
+        </div>
+      </dl>
+    </article>
+
+    <article class="surface-raised space-y-2 rounded-[var(--radius-md)] p-5">
+      <h2 class="text-xs font-semibold tracking-wide text-[var(--text-muted)] uppercase">
+        {pl.admin.dashboard.waitlistHeading}
+      </h2>
+      <dl class="grid grid-cols-2 gap-2 text-sm">
+        <div>
+          <dt class="text-xs text-[var(--text-muted)]">{pl.admin.dashboard.confirmedLabel}</dt>
+          <dd class="tabular-nums text-lg font-bold text-[var(--text-primary)]">
+            {data.waitlist.confirmed}
+          </dd>
+        </div>
+        <div>
+          <dt class="text-xs text-[var(--text-muted)]">{pl.admin.dashboard.pendingLabel}</dt>
+          <dd class="tabular-nums text-lg font-bold text-[var(--text-primary)]">
+            {data.waitlist.pending}
+          </dd>
+        </div>
+      </dl>
+      <p class="tabular-nums text-xs text-[var(--text-muted)]">
+        Limit: {data.waitlist.confirmed} / {data.waitlist.dailyCap} dziennie
+      </p>
+    </article>
+
+    <article class="surface-raised space-y-2 rounded-[var(--radius-md)] p-5">
+      <h2 class="text-xs font-semibold tracking-wide text-[var(--text-muted)] uppercase">
+        {pl.admin.dashboard.outboxHeading}
+      </h2>
+      <dl class="grid grid-cols-2 gap-2 text-sm">
+        <div>
+          <dt class="text-xs text-[var(--text-muted)]">{pl.admin.dashboard.outboxPending}</dt>
+          <dd class="tabular-nums text-lg font-bold text-[var(--text-primary)]">
+            {data.outbox.pending}
+          </dd>
+        </div>
+        <div>
+          <dt class="text-xs text-[var(--text-muted)]">{pl.admin.dashboard.outboxDeadLetter}</dt>
+          <dd class="tabular-nums text-lg font-bold text-[var(--text-primary)]">
+            {data.outbox.deadLetter}
+          </dd>
+        </div>
+      </dl>
+    </article>
+  </div>
+</section>

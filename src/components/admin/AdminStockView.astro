@@ -1,0 +1,208 @@
+---
+import { pl } from '../../i18n/pl';
+import type { AdminStockVariant } from '../../lib/domain/admin';
+import { formatPln } from '../../lib/domain/money';
+import Badge from '../ui/Badge.astro';
+
+interface Props {
+  drops: Array<{
+    id: string;
+    title: string;
+    salesEnabled: boolean;
+    closedEarlyAt: number | null;
+    state: string;
+  }>;
+  variants: AdminStockVariant[];
+  csrfToken: string;
+}
+
+const { drops, variants, csrfToken } = Astro.props;
+---
+
+<section class="space-y-6">
+  <h1 class="text-[var(--text-2xl)] font-bold tracking-tight text-[var(--text-primary)]">
+    {pl.admin.stock.heading}
+  </h1>
+
+  <div class="grid gap-4 lg:grid-cols-2">
+    {drops.map((drop) => (
+      <article class="surface-raised space-y-4 rounded-[var(--radius-md)] p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-lg font-bold text-[var(--text-primary)]">{drop.title}</h2>
+          <Badge tone={drop.salesEnabled ? 'ok' : 'danger'}>{drop.state}</Badge>
+        </div>
+
+        <form method="POST" action="/api/admin/drop">
+          <input type="hidden" name="csrfToken" value={csrfToken} />
+          <input type="hidden" name="action" value="toggle_sales" />
+          <input type="hidden" name="dropId" value={drop.id} />
+          <input type="hidden" name="salesEnabled" value={drop.salesEnabled ? 'false' : 'true'} />
+          <button
+            type="submit"
+            class="btn-press inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-full bg-[var(--bg-ink)] px-5 py-2.5 text-sm font-semibold text-[var(--text-on-ink)] shadow-[var(--shadow-ink)]"
+          >
+            {drop.salesEnabled ? pl.admin.stock.pauseSales : pl.admin.stock.resumeSales}
+          </button>
+        </form>
+
+        {!drop.closedEarlyAt && (
+          <form
+            method="POST"
+            action="/api/admin/drop"
+            class="space-y-3 border-t border-[var(--border-subtle)] pt-4"
+          >
+            <input type="hidden" name="csrfToken" value={csrfToken} />
+            <input type="hidden" name="action" value="close_early" />
+            <input type="hidden" name="dropId" value={drop.id} />
+            <p class="text-sm font-semibold text-[var(--text-primary)]">
+              {pl.admin.stock.closeEarlyHeading}
+            </p>
+            <div class="space-y-1">
+              <label
+                for={`close-reason-${drop.id}`}
+                class="block text-xs font-medium text-[var(--text-secondary)]"
+              >
+                {pl.admin.stock.closeReasonLabel}
+              </label>
+              <input
+                id={`close-reason-${drop.id}`}
+                name="reason"
+                type="text"
+                required
+                class="min-h-[44px] w-full rounded-[var(--radius-sm)] border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 text-sm"
+              />
+            </div>
+            <label class="flex min-h-[44px] items-center gap-2 text-xs text-[var(--text-secondary)]">
+              <input
+                type="checkbox"
+                name="confirm"
+                required
+                class="h-4 w-4 accent-[var(--accent)]"
+              />
+              <span>{pl.admin.stock.closeConfirmLabel}</span>
+            </label>
+            <button
+              type="submit"
+              class="btn-press inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border border-[var(--status-danger-text)] bg-[var(--status-danger-bg)] px-5 py-2 text-sm font-semibold text-[var(--status-danger-text)]"
+            >
+              {pl.admin.stock.closeEarlyCta}
+            </button>
+          </form>
+        )}
+      </article>
+    ))}
+
+    <article class="surface-raised space-y-3 rounded-[var(--radius-md)] p-5">
+      <h2 class="text-lg font-bold text-[var(--text-primary)]">{pl.admin.stock.rebuildHeading}</h2>
+      <form method="POST" action="/api/admin/drop" class="space-y-3">
+        <input type="hidden" name="csrfToken" value={csrfToken} />
+        <input type="hidden" name="action" value="trigger_rebuild" />
+        <label class="flex min-h-[44px] items-center gap-2 text-xs text-[var(--text-secondary)]">
+          <input type="checkbox" name="confirm" required class="h-4 w-4 accent-[var(--accent)]" />
+          <span>{pl.admin.stock.rebuildConfirmLabel}</span>
+        </label>
+        <button
+          type="submit"
+          class="btn-press inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border border-[var(--border-control)] bg-[var(--bg-surface)] px-5 py-2 text-sm font-semibold text-[var(--text-primary)]"
+        >
+          {pl.admin.stock.rebuildCta}
+        </button>
+      </form>
+    </article>
+  </div>
+
+  <div class="space-y-3">
+    <h2 class="text-[var(--text-xl)] font-bold text-[var(--text-primary)]">
+      {pl.admin.stock.variantsHeading}
+    </h2>
+
+    {variants.length === 0 ? (
+      <p class="surface-raised rounded-[var(--radius-md)] p-6 text-sm text-[var(--text-secondary)]">
+        {pl.admin.stock.empty}
+      </p>
+    ) : (
+      <div class="grid gap-3">
+        {variants.map((v) => (
+          <article class="surface-raised space-y-3 rounded-[var(--radius-md)] p-4">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div class="min-w-0">
+                <p class="font-bold text-[var(--text-primary)]">{v.productTitle}</p>
+                <p class="text-xs text-[var(--text-secondary)]">
+                  {v.sku} · {v.label} · {formatPln(v.priceMinor)}
+                </p>
+              </div>
+              <dl class="m-0 flex flex-wrap gap-3 text-xs tabular-nums">
+                <div>
+                  <dt class="text-[var(--text-muted)]">{pl.admin.stock.editionShort}</dt>
+                  <dd class="font-semibold">{v.editionSize}</dd>
+                </div>
+                <div>
+                  <dt class="text-[var(--text-muted)]">{pl.admin.stock.adjShort}</dt>
+                  <dd class="font-semibold">{v.stockAdjustment}</dd>
+                </div>
+                <div>
+                  <dt class="text-[var(--text-muted)]">{pl.admin.stock.soldShort}</dt>
+                  <dd class="font-semibold">{v.sold}</dd>
+                </div>
+                <div>
+                  <dt class="text-[var(--text-muted)]">{pl.admin.stock.reservedShort}</dt>
+                  <dd class="font-semibold">{v.reserved}</dd>
+                </div>
+                <div>
+                  <dt class="text-[var(--text-muted)]">{pl.admin.stock.availShort}</dt>
+                  <dd class="font-bold text-[var(--accent)]">{v.available}</dd>
+                </div>
+              </dl>
+            </div>
+
+            <form
+              method="POST"
+              action="/api/admin/stock"
+              class="grid gap-2 sm:grid-cols-[8rem_1fr_auto] sm:items-end"
+            >
+              <input type="hidden" name="csrfToken" value={csrfToken} />
+              <input type="hidden" name="variantId" value={v.id} />
+              <div class="space-y-1">
+                <label
+                  for={`delta-${v.id}`}
+                  class="block text-xs font-medium text-[var(--text-secondary)]"
+                >
+                  {pl.admin.stock.deltaLabel}
+                </label>
+                <input
+                  id={`delta-${v.id}`}
+                  name="delta"
+                  type="number"
+                  step="1"
+                  required
+                  class="min-h-[44px] w-full rounded-[var(--radius-sm)] border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 text-sm tabular-nums"
+                />
+              </div>
+              <div class="space-y-1">
+                <label
+                  for={`reason-${v.id}`}
+                  class="block text-xs font-medium text-[var(--text-secondary)]"
+                >
+                  {pl.admin.stock.reasonLabel}
+                </label>
+                <input
+                  id={`reason-${v.id}`}
+                  name="reason"
+                  type="text"
+                  required
+                  class="min-h-[44px] w-full rounded-[var(--radius-sm)] border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 text-sm"
+                />
+              </div>
+              <button
+                type="submit"
+                class="btn-press inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full bg-[var(--bg-ink)] px-5 py-2 text-sm font-semibold text-[var(--text-on-ink)]"
+              >
+                {pl.admin.stock.applyDeltaCta}
+              </button>
+            </form>
+          </article>
+        ))}
+      </div>
+    )}
+  </div>
+</section>

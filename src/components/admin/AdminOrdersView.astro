@@ -1,0 +1,67 @@
+---
+import { pl } from '../../i18n/pl';
+import type { AdminOrderListItem } from '../../lib/domain/admin';
+import { formatPln } from '../../lib/domain/money';
+import Badge from '../ui/Badge.astro';
+
+interface Props {
+  orders: AdminOrderListItem[];
+}
+
+const { orders } = Astro.props;
+const flagLabels = pl.admin.orders.flags as Record<string, string>;
+---
+
+<section class="space-y-4">
+  <h1 class="text-[var(--text-2xl)] font-bold tracking-tight text-[var(--text-primary)]">
+    {pl.admin.orders.heading}
+  </h1>
+
+  {orders.length === 0 ? (
+    <p class="surface-raised rounded-[var(--radius-md)] p-6 text-sm text-[var(--text-secondary)]">
+      {pl.admin.orders.empty}
+    </p>
+  ) : (
+    <div class="grid gap-3">
+      {orders.map((order) => (
+        <article class="surface-raised flex flex-col gap-3 rounded-[var(--radius-md)] p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div class="min-w-0 space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <a
+                href={`/admin/orders/${order.id}`}
+                class="inline-flex min-h-[44px] items-center font-bold text-[var(--accent)] underline-offset-4 hover:underline"
+              >
+                {order.publicNumber}
+              </a>
+              <Badge
+                tone={
+                  order.status === 'paid'
+                    ? 'ok'
+                    : order.status === 'refund_required'
+                      ? 'danger'
+                      : 'neutral'
+                }
+              >
+                {order.status}
+              </Badge>
+              {order.suspiciousFlags.map((flag) => (
+                <Badge tone="warn">{flagLabels[flag] ?? flag}</Badge>
+              ))}
+            </div>
+            <p class="truncate text-sm text-[var(--text-secondary)]">
+              {order.fullName} · {order.email}
+            </p>
+          </div>
+          <div class="shrink-0 text-left sm:text-right">
+            <p class="tabular-nums text-base font-bold text-[var(--text-primary)]">
+              {formatPln(order.totalMinor)}
+            </p>
+            <p class="text-xs text-[var(--text-muted)]">
+              {new Date(order.createdAt).toLocaleString('pl-PL', { timeZone: 'Europe/Warsaw' })}
+            </p>
+          </div>
+        </article>
+      ))}
+    </div>
+  )}
+</section>

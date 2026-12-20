@@ -1,0 +1,28 @@
+---
+import { env } from 'cloudflare:workers';
+import AdminOrdersView from '../../components/admin/AdminOrdersView.astro';
+import AdminShell from '../../components/admin/AdminShell.astro';
+import { pl } from '../../i18n/pl';
+import { listAdminOrders } from '../../lib/domain/admin';
+import { applyAdminHeaders, requireAdminPage } from '../../lib/security/admin-auth';
+
+export const prerender = false;
+
+const auth = await requireAdminPage(Astro.request, env as unknown as Record<string, unknown>);
+if (!auth.ok) return auth.response;
+
+applyAdminHeaders(Astro.response.headers);
+const status = Astro.url.searchParams.get('status') ?? undefined;
+const orders = await listAdminOrders(env.DB, { status });
+---
+
+<AdminShell
+  title={pl.admin.nav.orders}
+  activeTab="orders"
+  adminEmail={auth.admin.email}
+  isDevBypass={auth.admin.isDevBypass}
+  flashOk={Astro.url.searchParams.get('ok')}
+  flashErr={Astro.url.searchParams.get('err')}
+>
+  <AdminOrdersView orders={orders} />
+</AdminShell>

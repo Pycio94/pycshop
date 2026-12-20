@@ -1,0 +1,113 @@
+---
+import { env } from 'cloudflare:workers';
+import AdminDashboardView from '../../components/admin/AdminDashboardView.astro';
+import AdminOrdersView from '../../components/admin/AdminOrdersView.astro';
+import AdminShell from '../../components/admin/AdminShell.astro';
+import AdminStockView from '../../components/admin/AdminStockView.astro';
+import type {
+  AdminDashboardData,
+  AdminOrderListItem,
+  AdminStockVariant,
+} from '../../lib/domain/admin';
+
+export const prerender = false;
+
+if (env.ENVIRONMENT === 'production') {
+  return new Response(null, { status: 404 });
+}
+
+const now = Date.now();
+const dashboardData: AdminDashboardData = {
+  serverNow: now,
+  currentDrop: {
+    id: 'drop-01-swiateczny-crash',
+    slug: 'drop-01-swiateczny-crash',
+    title: 'Drop #01 — Świąteczny Crash',
+    opensAt: now - 3_600_000,
+    closesAt: now + 86_400_000,
+    closedEarlyAt: null,
+    announceAt: now - 3_600_000,
+    announcedAt: now - 3_500_000,
+    salesEnabled: true,
+    state: 'live',
+    onlyHeld: false,
+  },
+  stock: { totalEdition: 24, totalSold: 6, totalReserved: 2, totalAvailable: 16 },
+  activeHolds: 2,
+  orders: { total: 6, paidOrLater: 5, pendingPayment: 1, refundRequired: 0, suspiciousCount: 1 },
+  waitlist: { confirmed: 84, pending: 9, unsubscribed: 2, dailyCap: 100, capWarning: true },
+  outbox: { pending: 1, deadLetter: 0 },
+};
+
+const sampleOrders: AdminOrderListItem[] = [
+  {
+    id: '01DEMO1',
+    publicNumber: 'PYC-2026-0001',
+    status: 'paid',
+    email: 'buyer@example.pl',
+    fullName: 'Jan Kowalski',
+    phone: '501234567',
+    shippingMethod: 'inpost_locker',
+    shippingData: '{"lockerCode":"WAW01A"}',
+    totalMinor: 6599,
+    createdAt: now - 120_000,
+    paidAt: now - 60_000,
+    trackingNumber: null,
+    suspiciousFlags: [],
+  },
+  {
+    id: '01DEMO2',
+    publicNumber: 'PYC-2026-0002',
+    status: 'pending_payment',
+    email: 'test@mailinator.com',
+    fullName: 'Anna Nowak',
+    phone: '500000000',
+    shippingMethod: 'courier',
+    shippingData: '{"street":"ul. Prosta 1"}',
+    totalMinor: 6899,
+    createdAt: now - 30_000,
+    paidAt: null,
+    trackingNumber: null,
+    suspiciousFlags: ['disposable_email'],
+  },
+];
+
+const sampleDrops = [
+  {
+    id: 'drop-01-swiateczny-crash',
+    title: 'Drop #01 — Świąteczny Crash',
+    salesEnabled: true,
+    closedEarlyAt: null,
+    state: 'live',
+  },
+];
+
+const sampleVariants: AdminStockVariant[] = [
+  {
+    id: 'prod-mikolaj-crash:std-mag',
+    sku: 'D01-MIKOLAJ-STD-MAG',
+    productId: 'prod-mikolaj-crash',
+    productTitle: 'Mikołaj',
+    dropId: 'drop-01-swiateczny-crash',
+    label: 'Standard · Magnes 10×2 mm',
+    priceMinor: 4900,
+    editionSize: 4,
+    stockAdjustment: 0,
+    sold: 1,
+    reserved: 1,
+    available: 2,
+    isActive: true,
+  },
+];
+---
+
+<AdminShell
+  title="Podgląd DEV"
+  activeTab="dashboard"
+  adminEmail="owner@pycshop.local"
+  isDevBypass={true}
+>
+  <AdminDashboardView data={dashboardData} />
+  <AdminOrdersView orders={sampleOrders} />
+  <AdminStockView drops={sampleDrops} variants={sampleVariants} csrfToken="dev-preview-token" />
+</AdminShell>

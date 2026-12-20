@@ -1,0 +1,35 @@
+---
+import { env } from 'cloudflare:workers';
+import AdminOrderDetailView from '../../../components/admin/AdminOrderDetailView.astro';
+import AdminShell from '../../../components/admin/AdminShell.astro';
+import { pl } from '../../../i18n/pl';
+import { getAdminOrderDetail } from '../../../lib/domain/admin';
+import { applyAdminHeaders, requireAdminPage } from '../../../lib/security/admin-auth';
+
+export const prerender = false;
+
+const auth = await requireAdminPage(Astro.request, env as unknown as Record<string, unknown>);
+if (!auth.ok) return auth.response;
+
+applyAdminHeaders(Astro.response.headers);
+const orderId = Astro.params.id ?? '';
+const order = orderId ? await getAdminOrderDetail(env.DB, orderId) : null;
+if (!order) {
+  Astro.response.status = 404;
+}
+---
+
+<AdminShell
+  title={order ? order.publicNumber : pl.admin.orders.heading}
+  activeTab="orders"
+  adminEmail={auth.admin.email}
+  isDevBypass={auth.admin.isDevBypass}
+>
+  {order ? (
+    <AdminOrderDetailView order={order} />
+  ) : (
+    <p class="surface-raised rounded-[var(--radius-md)] p-6 text-sm text-[var(--text-secondary)]">
+      Nie znaleziono zamówienia.
+    </p>
+  )}
+</AdminShell>

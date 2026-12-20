@@ -1,0 +1,103 @@
+---
+import { pl } from '../../i18n/pl';
+
+interface Props {
+  data: {
+    confirmed: number;
+    pending: number;
+    unsubscribed: number;
+    dailyCap: number;
+    capWarning: boolean;
+    currentDrop: {
+      id: string;
+      title: string;
+      announceAt: number | null;
+      announcedAt: number | null;
+    } | null;
+  };
+  csrfToken: string;
+}
+
+const { data, csrfToken } = Astro.props;
+---
+
+<section class="space-y-6">
+  <h1 class="text-[var(--text-2xl)] font-bold tracking-tight text-[var(--text-primary)]">
+    {pl.admin.waitlist.heading}
+  </h1>
+
+  {data.capWarning && (
+    <p
+      role="alert"
+      class="rounded-[var(--radius-sm)] border border-[var(--status-warn-text)]/30 bg-[var(--status-warn-bg)] px-4 py-3 text-sm font-semibold text-[var(--status-warn-text)]"
+    >
+      {pl.admin.dashboard.capWarningPrefix} ({data.confirmed} / {data.dailyCap}).
+    </p>
+  )}
+
+  <div class="grid gap-4 sm:grid-cols-3">
+    <article class="surface-raised rounded-[var(--radius-md)] p-5">
+      <p class="text-xs font-medium text-[var(--text-muted)]">
+        {pl.admin.dashboard.confirmedLabel}
+      </p>
+      <p class="tabular-nums mt-1 text-2xl font-bold">{data.confirmed}</p>
+    </article>
+    <article class="surface-raised rounded-[var(--radius-md)] p-5">
+      <p class="text-xs font-medium text-[var(--text-muted)]">{pl.admin.dashboard.pendingLabel}</p>
+      <p class="tabular-nums mt-1 text-2xl font-bold">{data.pending}</p>
+    </article>
+    <article class="surface-raised rounded-[var(--radius-md)] p-5">
+      <p class="text-xs font-medium text-[var(--text-muted)]">Wypisani</p>
+      <p class="tabular-nums mt-1 text-2xl font-bold">{data.unsubscribed}</p>
+    </article>
+  </div>
+
+  <article class="surface-raised space-y-3 rounded-[var(--radius-md)] p-5">
+    <p class="text-sm text-[var(--text-secondary)]">{pl.admin.waitlist.exportNote}</p>
+    <a
+      href="/api/admin/waitlist/export"
+      class="btn-press inline-flex min-h-[44px] items-center justify-center rounded-full border border-[var(--border-control)] bg-[var(--bg-surface)] px-5 py-2.5 text-sm font-semibold text-[var(--text-primary)] no-underline"
+    >
+      {pl.admin.waitlist.exportCta}
+    </a>
+  </article>
+
+  <article class="surface-raised space-y-3 rounded-[var(--radius-md)] p-5">
+    <h2 class="text-lg font-bold text-[var(--text-primary)]">{pl.admin.waitlist.alertHeading}</h2>
+    {data.currentDrop ? (
+      <div class="space-y-3">
+        <p class="text-sm text-[var(--text-secondary)]">
+          <strong>{data.currentDrop.title}</strong> · {pl.admin.waitlist.alertPreviewPrefix}{' '}
+          <strong class="tabular-nums">{data.confirmed}</strong>
+        </p>
+        {data.currentDrop.announcedAt ? (
+          <p class="text-sm font-medium text-[var(--status-ok-text)]">
+            {pl.admin.waitlist.alertAlreadySent}
+          </p>
+        ) : (
+          <form method="POST" action="/api/admin/waitlist/alert" class="space-y-3">
+            <input type="hidden" name="csrfToken" value={csrfToken} />
+            <input type="hidden" name="dropId" value={data.currentDrop.id} />
+            <label class="flex min-h-[44px] items-center gap-2 text-xs text-[var(--text-secondary)]">
+              <input
+                type="checkbox"
+                name="confirm"
+                required
+                class="h-4 w-4 accent-[var(--accent)]"
+              />
+              <span>{pl.admin.waitlist.alertConfirmLabel}</span>
+            </label>
+            <button
+              type="submit"
+              class="btn-press inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full bg-[var(--bg-ink)] px-5 py-2.5 text-sm font-semibold text-[var(--text-on-ink)] shadow-[var(--shadow-ink)]"
+            >
+              {pl.admin.waitlist.alertSendCta}
+            </button>
+          </form>
+        )}
+      </div>
+    ) : (
+      <p class="text-sm text-[var(--text-secondary)]">{pl.admin.waitlist.noDrop}</p>
+    )}
+  </article>
+</section>

@@ -1,0 +1,92 @@
+---
+import { pl } from '../../i18n/pl';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Badge from '../ui/Badge.astro';
+
+interface Props {
+  title: string;
+  activeTab: 'dashboard' | 'orders' | 'stock' | 'waitlist' | 'audit';
+  adminEmail: string;
+  isDevBypass?: boolean;
+  flashOk?: string | null;
+  flashErr?: string | null;
+}
+
+const {
+  title,
+  activeTab,
+  adminEmail,
+  isDevBypass = false,
+  flashOk = null,
+  flashErr = null,
+} = Astro.props;
+
+const tabs = [
+  { id: 'dashboard', href: '/admin', label: pl.admin.nav.dashboard },
+  { id: 'orders', href: '/admin/orders', label: pl.admin.nav.orders },
+  { id: 'stock', href: '/admin/stock', label: pl.admin.nav.stock },
+  { id: 'waitlist', href: '/admin/waitlist', label: pl.admin.nav.waitlist },
+  { id: 'audit', href: '/admin/audit', label: pl.admin.nav.audit },
+] as const;
+
+const okMessages = pl.admin.flash as Record<string, string>;
+const okText = flashOk ? (okMessages[flashOk] ?? flashOk) : null;
+---
+
+<BaseLayout title={`${title} — ${pl.admin.titleSuffix}`} noindex={true}>
+  <div class="mx-auto max-w-[var(--container-max)] space-y-6 px-4 py-6 sm:px-6 sm:py-10">
+    <header class="surface-raised space-y-4 rounded-[var(--radius-lg)] p-4 sm:p-6">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <Badge tone="accent">{pl.admin.eyebrow}</Badge>
+          {isDevBypass && <Badge tone="warn">{pl.admin.devBypassBadge}</Badge>}
+        </div>
+        <p class="truncate text-xs font-medium text-[var(--text-secondary)]">{adminEmail}</p>
+      </div>
+
+      <nav aria-label={pl.admin.nav.label}>
+        <ul class="m-0 flex list-none flex-wrap gap-2 p-0">
+          {tabs.map((tab) => {
+            const active = tab.id === activeTab;
+            return (
+              <li>
+                <a
+                  href={tab.href}
+                  aria-current={active ? 'page' : undefined}
+                  class:list={[
+                    'inline-flex min-h-[44px] items-center rounded-full px-4 text-sm font-semibold no-underline',
+                    active
+                      ? 'bg-[var(--bg-ink)] text-[var(--text-on-ink)] shadow-[var(--shadow-ink)]'
+                      : 'border border-[var(--border-control)] bg-[var(--bg-surface)] text-[var(--text-primary)]',
+                  ]}
+                >
+                  {tab.label}
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+    </header>
+
+    {okText && (
+      <p
+        role="status"
+        class="rounded-[var(--radius-sm)] border border-[var(--status-ok-text)]/30 bg-[var(--status-ok-bg)] px-4 py-3 text-sm font-medium text-[var(--status-ok-text)]"
+      >
+        {okText}
+      </p>
+    )}
+
+    {flashErr && (
+      <p
+        role="alert"
+        class="rounded-[var(--radius-sm)] border border-[var(--status-danger-text)]/30 bg-[var(--status-danger-bg)] px-4 py-3 text-sm font-medium text-[var(--status-danger-text)]"
+      >
+        {flashErr}
+      </p>
+    )}
+
+    <slot />
+  </div>
+</BaseLayout>

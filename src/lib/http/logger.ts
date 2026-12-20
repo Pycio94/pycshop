@@ -1,5 +1,5 @@
 const REDACTED_KEY_PATTERN =
-  /^(email|email_normalized|to_email|phone|full_name|fullname|shipping_data|billing_data|token|access_token|confirm_token|unsubscribe_token|confirmToken|unsubscribeToken|authorization|cookie|set-cookie|secret|password|dsn|sentry_dsn|resend_api_key|owner_alert_webhook_url|ip)$/i;
+  /^(email|email_normalized|to_email|phone|full_name|fullname|shipping_data|billing_data|token|access_token|confirm_token|unsubscribe_token|confirmToken|unsubscribeToken|csrf_token|csrfToken|cf-access-jwt-assertion|authorization|cookie|set-cookie|secret|password|dsn|sentry_dsn|resend_api_key|owner_alert_webhook_url|github_dispatch_token|ip)$/i;
 
 /**
  * Recursively scrubs PII and secret keys before emitting structured logs or error payloads.

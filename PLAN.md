@@ -6,8 +6,8 @@
 | --- | --- |
 | Source of truth | [SPEC.md](file:///e:/Workspace/pycshop/SPEC.md) (Draft v0.1, 2026-12-16) |
 | Target workspace | `e:\Workspace\pycshop` |
-| Status | `M9` Done (code/tests; domain DNS pending `#1`; ready for `M10`) |
-| Current milestone | `M10` — Admin (operations) area |
+| Status | `M10` Done (code/tests; Access dashboard app pending; ready for `M11`) |
+| Current milestone | `M11` — Order lifecycle with the fake payment provider |
 | Methodology | Spec-Driven Development (SDD): one milestone per cycle, spec-first conflict resolution |
 | Site language | Polish (`src/i18n/pl.ts`); code, identifiers, CMS field names, and docs in English |
 
@@ -405,13 +405,13 @@ flowchart TD
   - `src/pages/admin/{index,orders,stock,waitlist,audit}.astro`, `src/pages/admin/orders/[id].astro`
   - `src/pages/api/admin/*.ts`
 - **Ordered Steps:**
-  - [ ] Verify `[V10]` (Cloudflare Access Free limits, IdP MFA, JWT validation) and update `SPEC.md`.
-  - [ ] Implement fail-closed `Cf-Access-Jwt-Assertion` verifier (signature via Web Crypto JWKS cache, `aud`, `iss`, `exp`, `email in ADMIN_EMAILS`), `Origin`/`Sec-Fetch-Site`, CSRF form token, `Cache-Control: no-store`, and `noindex`.
-  - [ ] Build mobile-friendly `/admin` views: dashboard (live drop status, free-tier/waitlist cap warnings), orders list & detail (with suspicious-pattern flags), stock correction (`stock_adjustment` + mandatory reason, `CHECK`-guarded), drop kill switch (`sales_enabled`) & close early + site rebuild trigger, waitlist count/CSV export/drop-alert preview & trigger, and `audit_log` viewer.
+  - [x] Verify `[V10]` (Cloudflare Zero Trust Free: 50 users/seats, OTP/Google/GitHub IdPs + MFA, path policies, RS256 `Cf-Access-Jwt-Assertion` + `/cdn-cgi/access/certs` JWKS) and update `SPEC.md`.
+  - [x] Implement fail-closed `Cf-Access-Jwt-Assertion` verifier (`src/lib/security/access-jwt.ts`: pure Web Crypto RS256 JWKS cache + `kid` rotation refresh, `aud`, `iss`, `exp`, `nbf`, `email in ADMIN_EMAILS`), stateless email-bound CSRF (`src/lib/security/admin-csrf.ts`), `Origin`/`Sec-Fetch-Site`, `Cache-Control: no-store`, `X-Robots-Tag: noindex, nofollow`, `Referrer-Policy: no-referrer`, and `X-Frame-Options: DENY`.
+  - [x] Build mobile-friendly card-based `/admin` views (zero JS islands): dashboard (live drop status, 80% waitlist daily cap warning, outbox queue), orders list & detail (suspicious-pattern flags), stock correction (`stock_adjustment` via `inventory.ts`, mandatory reason, `CHECK`-guarded), drop kill switch (`sales_enabled`), close early & GitHub rebuild dispatch (checkbox-confirmed), waitlist counts/formula-safe CSV export/drop-alert preview & trigger, and `audit_log` viewer.
 - **Verification & Acceptance Gate:**
-  - Automated security tests prove missing, expired, wrong-`aud`, or non-allowlisted Access JWTs return `403` on every `/admin/*` and `/api/admin/*` route.
-  - Every admin mutation writes a before/after `audit_log` row.
-  - Admin area verified usable at `360px` mobile width.
+  - [x] Automated security tests (unit `81/81` incl. real Web Crypto RSA-2048 JWTs + E2E `37/37`) prove missing, expired, wrong-`aud`, forged, or non-allowlisted Access JWTs return `403` + `no-store` on every `/admin/*` and `/api/admin/*` route (and `ADMIN_DEV_EMAIL` is ignored outside `local`).
+  - [x] Every admin mutation writes a before/after `audit_log` row (`20/20` real `workerd` D1 integration tests).
+  - [x] `/dev/admin-preview` verified usable at `360px` and `1280px` with zero horizontal overflow and axe-core WCAG 2.1 AA clean.
 
 ---
 

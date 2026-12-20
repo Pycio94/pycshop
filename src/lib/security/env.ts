@@ -64,6 +64,40 @@ const ServerEnvSchema = z.object({
       (value) => !value || /^https?:\/\/.+/.test(value),
       'SITE_URL must be a valid http(s):// URL.',
     ),
+  ACCESS_TEAM_DOMAIN: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => (value ? value.replace(/\/+$/, '') : undefined))
+    .refine(
+      (value) => !value || /^https:\/\/.+/.test(value),
+      'ACCESS_TEAM_DOMAIN must be an https:// URL.',
+    ),
+  ACCESS_AUD: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => (value ? value : undefined)),
+  ADMIN_EMAILS: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => (value ? value : undefined)),
+  ADMIN_DEV_EMAIL: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => (value ? value.toLowerCase() : undefined)),
+  GITHUB_DISPATCH_TOKEN: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => (value ? value : undefined)),
+  GITHUB_REPO: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => (value ? value : undefined)),
 });
 
 export type ServerEnv = z.infer<typeof ServerEnvSchema>;
@@ -82,6 +116,17 @@ export interface EmailRuntimeConfig {
   ownerAlertWebhookUrl?: string;
   siteUrl: string;
   unsubscribeSecret: string;
+}
+
+export interface AdminRuntimeConfig {
+  environment: ServerEnv['ENVIRONMENT'];
+  accessTeamDomain?: string;
+  accessAud?: string;
+  adminEmails: Set<string>;
+  adminDevEmail?: string;
+  csrfSecret: string;
+  githubDispatchToken?: string;
+  githubRepo: string;
 }
 
 const DEV_SESSION_SECRET = 'local-dev-session-hmac-secret-not-for-prod';
@@ -112,6 +157,12 @@ export function parseServerEnv(rawEnv: Record<string, unknown>): ServerEnv {
     OWNER_ALERT_EMAIL: rawEnv.OWNER_ALERT_EMAIL,
     OWNER_ALERT_WEBHOOK_URL: rawEnv.OWNER_ALERT_WEBHOOK_URL,
     SITE_URL: rawEnv.SITE_URL,
+    ACCESS_TEAM_DOMAIN: rawEnv.ACCESS_TEAM_DOMAIN,
+    ACCESS_AUD: rawEnv.ACCESS_AUD,
+    ADMIN_EMAILS: rawEnv.ADMIN_EMAILS,
+    ADMIN_DEV_EMAIL: rawEnv.ADMIN_DEV_EMAIL,
+    GITHUB_DISPATCH_TOKEN: rawEnv.GITHUB_DISPATCH_TOKEN,
+    GITHUB_REPO: rawEnv.GITHUB_REPO,
   });
 }
 
@@ -172,5 +223,33 @@ export function resolveEmailConfig(serverEnv: ServerEnv): EmailRuntimeConfig {
     ownerAlertWebhookUrl: serverEnv.OWNER_ALERT_WEBHOOK_URL,
     siteUrl: (serverEnv.SITE_URL ?? DEFAULT_STAGING_SITE_URL).replace(/\/+$/, ''),
     unsubscribeSecret: serverEnv.SESSION_HMAC_SECRET ?? DEV_SESSION_SECRET,
+  };
+}
+
+/**
+ * Resolves Cloudflare Access & admin operations config.
+ * `adminDevEmail` is ignored outside `local` environment (enforced by `admin-auth.ts`).
+ */
+export function resolveAdminConfig(serverEnv: ServerEnv): AdminRuntimeConfig {
+  const adminEmails = new Set(
+    (serverEnv.ADMIN_EMAILS ?? '')
+      .split(',')
+      .map((entry) => entry.trim().toLowerCase())
+      .filter(Boolean),
+  );
+
+  if (serverEnv.ENVIRONMENT === 'production' && !serverEnv.SESSION_HMAC_SECRET) {
+    throw new Error('Missing required production secret (SESSION_HMAC_SECRET) for admin CSRF.');
+  }
+
+  return {
+    environment: serverEnv.ENVIRONMENT,
+    accessTeamDomain: serverEnv.ACCESS_TEAM_DOMAIN,
+    accessAud: serverEnv.ACCESS_AUD,
+    adminEmails,
+    adminDevEmail: serverEnv.ENVIRONMENT === 'local' ? serverEnv.ADMIN_DEV_EMAIL : undefined,
+    csrfSecret: serverEnv.SESSION_HMAC_SECRET ?? DEV_SESSION_SECRET,
+    githubDispatchToken: serverEnv.GITHUB_DISPATCH_TOKEN,
+    githubRepo: serverEnv.GITHUB_REPO ?? 'Pycio94/pycshop',
   };
 }
