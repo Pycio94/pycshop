@@ -6,8 +6,8 @@
 | --- | --- |
 | Source of truth | [SPEC.md](file:///e:/Workspace/pycshop/SPEC.md) (Draft v0.1, 2026-12-16) |
 | Target workspace | `e:\Workspace\pycshop` |
-| Status | `M8` Done (ready for `M9`) |
-| Current milestone | `M9` — Waitlist and email foundation |
+| Status | `M9` Done (code/tests; domain DNS pending `#1`; ready for `M10`) |
+| Current milestone | `M10` — Admin (operations) area |
 | Methodology | Spec-Driven Development (SDD): one milestone per cycle, spec-first conflict resolution |
 | Site language | Polish (`src/i18n/pl.ts`); code, identifiers, CMS field names, and docs in English |
 
@@ -386,15 +386,16 @@ flowchart TD
   - `src/pages/api/v1/waitlist/index.ts`, `src/pages/api/v1/waitlist/{confirm,unsubscribe}.ts`
   - `src/pages/lista/{potwierdz,wypisz}.astro`
 - **Ordered Steps:**
-  - [ ] Verify `[V8]` (Resend/Brevo daily & monthly limits, batch API, EU region) and update `SPEC.md`.
-  - [ ] Implement `EmailProvider` (Resend HTTP `fetch` + batch support + `Idempotency-Key` in prod; console + `.dev/emails/*.html` in local dev) and HTML+text inline-CSS Polish templates.
-  - [ ] Implement durable `email_outbox` worker step in cron (atomic `status = 'sending'` claim, `1m -> 5m -> 30m` backoff, dead-letter + secondary owner alert).
-  - [ ] Implement waitlist signup (`POST /api/v1/waitlist` with Turnstile, rate limits, uniform anti-enumeration response), double opt-in confirm page (button-triggered POST so email scanners cannot auto-confirm), and unsubscribe page + RFC 8058 one-click `POST`.
-  - [ ] Configure SPF, DKIM, and DMARC (`p=none` initially) on the real domain.
+  - [x] Verify `[V8]` (Resend Free `100/day`, `3,000/mo`, `/emails/batch` <= 100, `Idempotency-Key`, EU sending caveat; Brevo Free `300/day` fallback) and update `SPEC.md`.
+  - [x] Implement `EmailProvider` (`ResendEmailProvider` HTTP `fetch` + batch + `Idempotency-Key`; `workerd`-safe `LocalEmailProvider` ring buffer + sanitized logs; `pnpm emails:export` writes `.dev/emails/*.html`) and 6 inline-CSS Polish templates with HTML escaping & RFC 8058 headers on `drop_alert`.
+  - [x] Implement durable `email_outbox` worker step in cron (atomic `status = 'sending'` claim + 5m stale recovery, `1m -> 5m -> 30m` backoff, 4th-attempt `dead_letter` + secondary non-email owner alert via Sentry/webhook).
+  - [x] Implement waitlist signup (`POST /api/v1/waitlist` with Turnstile, `5/hr` IP rate limit, uniform anti-enumeration response, 10m confirmation throttle without rotating active token), double opt-in confirm page (`/lista/potwierdz` button-triggered POST), unsubscribe page (`/lista/wypisz`) + RFC 8058 one-click `POST`, and `0003_waitlist_tokens.sql` migration.
+  - [ ] Configure SPF, DKIM, and DMARC (`p=none` initially) on the real domain (waiting on owner prerequisite `#1` real domain, `#7` support email, `#8` expected launch waitlist size).
 - **Verification & Acceptance Gate:**
-  - Vitest snapshot & link checks pass on all Polish email templates.
-  - Integration tests confirm uniform signup responses, confirm/unsubscribe token validation, `dedupe_key` duplicate prevention, and backoff -> dead-letter + alert on provider failure.
-  - Manual render check of sent test emails in Gmail + one other email client.
+  - [x] Unit (`76/76`, incl. all 6 Polish email templates, XSS escaping, Resend batching, HMAC tokens, 5/hr rate limit) pass.
+  - [x] Integration (`19/19` on real `workerd` D1) confirm uniform signup, non-rotating 10m `dedupe_key` throttle, confirm/expiry, unsubscribe, `1m -> 5m -> 30m` backoff -> `dead_letter` + secondary alert, and scheduled `drop_alert` + pending cleanup.
+  - [x] Playwright E2E (`35/35` incl. `m9-waitlist.spec.ts` + rerun `m3-home.spec.ts` 6/6) pass with `no-store`, `Referrer-Policy: no-referrer`, `noindex`, axe-core clean, transitive home JS `26.53 KB` gz (`<= 70 KB`), CSS `8.24 KB` gz (`<= 25 KB`).
+  - [ ] Manual render check of sent test emails in Gmail + one other email client (previews exported via `pnpm emails:export` to `.dev/emails/*.html`).
 
 #### `M10`: Admin (operations) area
 - **Goal & Spec Refs:** Protect `/admin/*` & `/api/admin/*` with Cloudflare Access + server JWT validation and build mobile-usable operations pages with full audit logging. (`SPEC.md` §§1.1 D9/D14, 3.7, 5.3, 7.3 M10, Appendix A `[V10]`)

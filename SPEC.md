@@ -498,7 +498,7 @@ Column ownership is part of the design: the catalog sync writes only the sync-ow
 | `order_items` | `order_id`, `variant_id`, `sku`, `title_snapshot`, `label_snapshot`, `unit_price_minor`, `qty` | Snapshots keep old orders correct if the catalog changes |
 | `payments` | `id`, `order_id`, `provider`, `provider_ref` (unique), `status`, `amount_minor`, `currency`, timestamps | **DEFERRED placeholder.** Final shape set in the payments step |
 | `payment_events` | `provider`, `event_id` (primary key together), `type`, `received_at`, `processed_at`, `outcome` | **DEFERRED placeholder.** Idempotency record for webhooks |
-| `waitlist_subscribers` | `id`, `email_normalized` (unique), `status` (pending, confirmed, unsubscribed), `confirm_token_hash`, `created_at`, `confirmed_at`, `unsubscribed_at`, `consent_version`, `source` | Exact consent-evidence columns are set in the legal step |
+| `waitlist_subscribers` | `id`, `email_normalized` (unique), `status` (pending, confirmed, unsubscribed), `confirm_token_hash`, `confirm_token_expires_at`, `unsubscribe_token_hash`, `created_at`, `confirmed_at`, `unsubscribed_at`, `consent_version`, `source` | Exact consent-evidence columns are set in the legal step; `unsubscribe_token_hash` accompanies stateless HMAC-SHA-256 verification so cron drop-alerts generate unforgeable links without storing plaintext tokens |
 | `email_outbox` | `id`, `kind`, `to_email`, `payload` (JSON), `status`, `attempts`, `next_attempt_at`, `dedupe_key` (unique), `created_at`, `sent_at`, `error` | Durable email queue (section 4.3) |
 | `audit_log` | `id`, `at`, `actor`, `action`, `entity_type`, `entity_id`, `before` (JSON), `after` (JSON) | Every admin and system state change |
 | `counters` | `name`, `value` | Sequential order numbers |
@@ -686,7 +686,7 @@ Terminal states: `delivered`, `expired`, `refunded`. Every transition is guarded
 | `POST /api/v1/webhooks/payments` | Payment provider callbacks | Signature verification | **DEFERRED** |
 | `GET /api/v1/orders/{token}` | Order status for the buyer | 128-bit token, rate limited | `noindex` page uses it |
 | `POST /api/v1/waitlist` | Subscribe | Turnstile, rate limits | Same response for new and existing addresses |
-| `POST /api/v1/waitlist/confirm`, `POST /api/v1/waitlist/unsubscribe` | Confirm or unsubscribe | Signed token | Triggered by a button on the page, not by opening the link |
+| `POST /api/v1/waitlist/confirm`, `POST /api/v1/waitlist/unsubscribe` | Confirm or unsubscribe | Signed/hashed token | Confirm is triggered by a button on `/lista/potwierdz` (never on GET). Unsubscribe supports both JSON `{ token }` (same-origin) from `/lista/wypisz` and RFC 8058 `application/x-www-form-urlencoded` `List-Unsubscribe=One-Click` POSTs from mail clients with an unforgeable HMAC token. Both `/lista/*` pages send `Cache-Control: no-store`, `X-Robots-Tag: noindex, nofollow`, and `Referrer-Policy: no-referrer` |
 | `GET /api/health` | Liveness and D1 check | Public, rate limited | No sensitive details |
 | `/api/admin/*` | Admin actions | Cloudflare Access plus JWT check | Section 5.3 |
 
@@ -772,13 +772,13 @@ v1 scope (Poland only), to be finalized in gate G2:
 
 **Rules**
 
-- **Outbox.** Every email is first a row in `email_outbox`, written in the same batch as the state change that causes it. So there is never a state change without its email, nor an email without its change. A job sends and retries with backoff (1 minute, 5 minutes, 30 minutes), then dead-letters and alerts the owner. A unique `dedupe_key` (for example `order_confirmation:{orderId}`) prevents duplicates.
-- **Templates** are plain functions that return HTML and a text version in Polish, with inline CSS. They are snapshot-tested. No heavy email framework, to stay inside the 10 ms free CPU limit.
-- **Provider** sits behind `EmailProvider`. Production uses the Resend HTTP API through `fetch`. Local development writes emails to the console and to `.dev/emails/*.html`.
-- **Domain.** Send from the real domain with SPF, DKIM, and DMARC (start with `p=none`, tighten after clean reports). Handle bounces and complaints later `[V8]`.
-- **Marketing versus transactional.** The drop alert includes an unsubscribe link and `List-Unsubscribe` headers (one-click POST). Order emails contain no marketing.
-- **Waitlist flow.** Subscribe creates a `pending` row and sends a confirmation email. The link opens a page with one button, which confirms by POST. Because the click is a button, email scanners that pre-open links cannot confirm or unsubscribe anyone. The signup response is identical for new and existing addresses, so the form cannot be used to discover who is subscribed. The consent text version is stored (wording is DEFERRED).
-- **Daily cap rule.** The drop alert must fit inside the provider's daily cap. Before launch pick a plan whose cap is at least 1.2 times the number of confirmed subscribers. The admin dashboard warns at 80 percent of the cap `[V8]`. Never spread one drop alert over several days.
+- **Outbox.** Every email is first a row in `email_outbox`, written in the same batch as the state change that causes it. So there is never a state change without its email, nor an email without its change. A minute cron job atomically claims due rows (`status = 'sending'` with 5-minute stale-lock recovery), dispatches single emails via `POST /emails` or batches (<= 100) via `POST /emails/batch` with `Idempotency-Key`, and retries with backoff (`1 min -> 5 min -> 30 min`, 4 attempts total). Permanent `4xx` errors (except `429`) or exhausted retries transition to `dead_letter` and trigger a secondary non-email owner alert (`src/lib/http/alerts.ts`: Sentry event + optional `OWNER_ALERT_WEBHOOK_URL` POST). A unique `dedupe_key` (for example `order_confirmation:{orderId}`) prevents duplicates.
+- **Templates** are plain functions (`src/lib/email/templates/`) that return HTML and a text version in Polish, with inline CSS and strict HTML escaping. They are unit/snapshot-tested. No heavy email framework, to stay inside the 10 ms free CPU limit.
+- **Provider** sits behind `EmailProvider`. Production uses the Resend HTTP API through `fetch`. Local/staging without `RESEND_API_KEY` uses `LocalEmailProvider` (`workerd`-safe ring buffer + sanitized logs; `pnpm emails:export` writes `.dev/emails/*.html` for client review).
+- **Domain.** Send from the real domain with SPF, DKIM, and DMARC (start with `p=none`, tighten after clean reports). Handle bounces and complaints later.
+- **Marketing versus transactional.** The drop alert includes a visible unsubscribe link and RFC 8058 headers (`List-Unsubscribe` and `List-Unsubscribe-Post: List-Unsubscribe=One-Click`). Order and confirmation emails contain no marketing.
+- **Waitlist flow.** Subscribe creates/updates a `pending` row (with `confirm_token_expires_at` = 48h and 10-minute confirmation-email throttle via `dedupe_key`) and sends a confirmation email. The link opens `/lista/potwierdz` (`no-store`, `noindex`, `Referrer-Policy: no-referrer`) with one button, which confirms by POST. Because the click is a button, email scanners that pre-open links cannot confirm or unsubscribe anyone. The signup response is identical for new, pending, and existing addresses, so the form cannot be used to discover who is subscribed. Waitlist tokens are scrubbed from logs and Sentry envelopes. The consent text version is stored (final legal wording is DEFERRED).
+- **Daily cap rule.** The drop alert must fit inside the provider's daily cap. Before launch pick a plan whose cap is at least 1.2 times the number of confirmed subscribers. The admin dashboard warns at 80 percent of the cap (Resend Free: **100/day** hard cap, 3,000/mo; Brevo Free fallback: **300/day**). Never spread one drop alert over several days.
 - **Scheduling.** The opening alert is sent at `announce_at` (default `opens_at`). The owner can cancel or send it manually, and sees the recipient count first.
 
 ---
@@ -1058,7 +1058,7 @@ Standard commands (defined in M0): `pnpm dev`, `pnpm check` (lint, typecheck, te
 | M6 | Drop state and live stock | M3, M5 | M | Done |
 | M7 | Reservation engine | M5 | L | Done |
 | M8 | Cart and slide-over checkout shell | M3, M6, M7 | L | Done |
-| M9 | Waitlist and email foundation | M1, M5 | M | Not started |
+| M9 | Waitlist and email foundation | M1, M5 | M | Done (DNS pending domain) |
 | M10 | Admin (operations) area | M5, M7 | L | Not started |
 | M11 | Order lifecycle with the fake payment provider | M7, M8, M9, M10 | L | Not started |
 | G1, M12 | Payments: planning, then implementation | M11 | L | Blocked until planned |
@@ -1177,7 +1177,7 @@ Numbered editions ("No. 7 of 20") assigned at fulfilment; randomized lottery win
 | ID | Risk | Likelihood | Impact | Mitigation |
 | --- | --- | --- | --- | --- |
 | R1 | A free-tier limit is hit during a drop (Workers requests or CPU, D1, email) | Medium | High | Static-first design, cached endpoints, WAF shield, measurement in M6 to M9 and M18, weekly usage check, documented upgrade (Workers Paid is USD 5/month base + usage) |
-| R2 | A free plan's commercial-use terms differ from the assumption (Cloudflare, Sanity, Resend) | Medium | High | Cloudflare Workers Free & Sanity Free commercial use verified; verify Resend `[V8]`. Adapters and listed alternatives limit switching cost |
+| R2 | A free plan's commercial-use terms differ from the assumption (Cloudflare, Sanity, Resend) | Medium | High | Cloudflare Workers Free & Sanity Free commercial use verified; Resend Free (`100/day`, `3k/mo`) & Brevo Free (`300/day`) verified in M9. Adapters and listed alternatives limit switching cost |
 | R3 | Astro and the Workers adapter lack something needed (scheduled handler, CPU headroom) | Low (resolved in M0) | Medium | M0 spike confirmed single-Worker `scheduled()` support and ~155 KiB gzip bundle; separate cron Worker remains a clean fallback |
 | R4 | Overselling bug | Low | Very high | Database constraints, atomic batches, property tests, nightly invariants, pause switch |
 | R5 | Bots hoard stock | Medium | Medium | Layered defenses (5.4), short holds, manual review before shipping |
@@ -1246,7 +1246,7 @@ Verify each item against official documentation in M0 (or when its area is first
 | V5 | **Partially verified (M0):** Workers Rate Limiting binding (`ratelimits`) and SQLite-backed Durable Objects (5 GB, 100 classes) are available on Free. Still verify exact Free WAF rate-limit rule count and Bot Fight Mode behavior in M7/M15 | D13, 5.4 |
 | V6 | **Verified (M0):** `@astrojs/cloudflare@15` uses `cloudflare.config.ts` (`cf/config`), `import { env } from 'cloudflare:workers'`, and supports custom `entrypoint` with `scheduled()` in one Worker | D2, 3.8 |
 | V7 | **Verified (M2):** Sanity Free permits commercial use (hard cap -> HTTP 402): 20 seats, 2 public datasets, 10k docs, 250k API req/mo, 1M API CDN req/mo, 100 GB bandwidth & 100 GB storage; Content Lake in GCP EU (Belgium); MFA via Google/GitHub IdP; free hosted Studio | D8, 1.2, 5.3 |
-| V8 | Resend Free: monthly and daily caps, EU region, domain limit, bounce webhooks. Brevo free daily cap | D11, 4.3 |
+| V8 | **Verified (M9):** Resend Free ($0/mo): 3,000 emails/mo, hard cap 100 emails/day (resets 00:00 UTC, sending stops at cap), 3 verified domains, 1 webhook, 10 req/s, `POST /emails/batch` up to 100 emails/call, `Idempotency-Key` (<= 256 chars, 24 h cache). Paid multi-region adds `eu-west-1` sending (Pro $20/mo, 50k/mo, no daily cap); account/API metadata is stored in US (note for G3 GDPR DPA). Brevo Free ($0/mo): 300 emails/day combined marketing + transactional (1,000 retry buffer) fallback | D11, 4.3 |
 | V9 | **Verified (M7):** Turnstile Free: unlimited challenges/verifications, up to 20 widgets/account, 10 hostnames/widget, 7-day analytics, 5-minute single-use tokens (`POST https://challenges.cloudflare.com/turnstile/v0/siteverify`), official test keys (`1x00000000000000000000AA` pass, `2x00000000000000000000AB` fail) | D12 |
 | V10 | Cloudflare Access Free: user limit; identity providers (one-time PIN, Google, GitHub); MFA enforcement; path-based policies; JWT validation guidance | D14, 5.3 |
 | V11 | **Verified (M0):** `@starting-style` is Baseline Widely Available; cross-document View Transitions in Chromium & Safari 18.2+; `Save-Data` / `navigator.connection` Chromium-only (use as progressive enhancement) | D5, 2.5, 2.8 |

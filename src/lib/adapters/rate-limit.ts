@@ -83,3 +83,39 @@ export async function enforceReservationRateLimits(input: {
     }
   }
 }
+
+/**
+ * Enforces SPEC.md §5.4 waitlist signup limit: 5 requests per hour per IP hash.
+ */
+export async function enforceWaitlistRateLimit(input: {
+  ipHash: string;
+  nowMs?: number;
+  ipBinding?: WorkersRateLimitBinding;
+}): Promise<void> {
+  const nowMs = input.nowMs ?? Date.now();
+  const windowMs = 3_600_000;
+
+  if (input.ipBinding) {
+    const res = await input.ipBinding.limit({ key: `waitlist:ip:${input.ipHash}` });
+    if (!res.success) {
+      throw new ApiError(
+        'RATE_LIMITED',
+        'Zbyt wiele prób zapisu. Spróbuj ponownie za godzinę.',
+        429,
+      );
+    }
+    return;
+  }
+
+  const res = checkMemoryRateLimit(`waitlist:ip:${input.ipHash}`, 5, windowMs, nowMs);
+  if (!res.success) {
+    throw new ApiError(
+      'RATE_LIMITED',
+      'Zbyt wiele prób zapisu. Spróbuj ponownie za godzinę.',
+      429,
+      {
+        retryAfterSec: res.retryAfterSec,
+      },
+    );
+  }
+}

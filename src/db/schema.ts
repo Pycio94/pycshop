@@ -242,6 +242,8 @@ export const waitlistSubscribers = sqliteTable(
     emailNormalized: text('email_normalized').notNull().unique(),
     status: text('status').notNull(),
     confirmTokenHash: text('confirm_token_hash'),
+    confirmTokenExpiresAt: integer('confirm_token_expires_at'),
+    unsubscribeTokenHash: text('unsubscribe_token_hash'),
     createdAt: integer('created_at').notNull(),
     confirmedAt: integer('confirmed_at'),
     unsubscribedAt: integer('unsubscribed_at'),
@@ -249,6 +251,8 @@ export const waitlistSubscribers = sqliteTable(
     source: text('source'),
   },
   (table) => [
+    index('waitlist_confirm_token_idx').on(table.confirmTokenHash),
+    index('waitlist_unsubscribe_token_idx').on(table.unsubscribeTokenHash),
     check('waitlist_status_ck', sql`${table.status} IN ('pending', 'confirmed', 'unsubscribed')`),
   ],
 );

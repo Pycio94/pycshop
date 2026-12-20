@@ -24,6 +24,7 @@
     "db:migrate:local": "cf d1 migrations apply f28b8211-bd91-400e-bb4e-d2a76c58beda --local",
     "db:seed": "node --experimental-strip-types scripts/seed-dev.ts",
     "sync:catalog": "node --experimental-strip-types scripts/sync-catalog.ts",
+    "emails:export": "node --experimental-strip-types scripts/export-dev-emails.ts",
     "check:invariants": "node --experimental-strip-types scripts/check-invariants.ts",
     "cf:typegen": "astro sync"
   },

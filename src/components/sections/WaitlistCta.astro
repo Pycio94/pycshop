@@ -1,5 +1,6 @@
 ---
 import { pl } from '../../i18n/pl';
+import WaitlistForm from '../islands/WaitlistForm';
 import Badge from '../ui/Badge.astro';
 import Button from '../ui/Button.astro';
 import Icon from '../ui/Icon.astro';
@@ -13,16 +14,21 @@ const { id = 'waitlist' } = Astro.props;
 
 <section id={id} class="mx-auto max-w-[var(--container-max)] px-4 py-12 sm:px-6 sm:py-16">
   <div data-reveal="pending" class="surface-raised rounded-[var(--radius-lg)] p-6 sm:p-10">
-    <div class="max-w-2xl space-y-4">
-      <Badge tone="accent">{pl.waitlistCta.eyebrow}</Badge>
-      <h2 class="text-[var(--text-2xl)] font-bold tracking-tight text-[var(--text-primary)]">
-        {pl.waitlistCta.heading}
-      </h2>
-      <p class="text-[var(--text-base)] leading-relaxed text-[var(--text-secondary)]">
-        {pl.waitlistCta.body}
-      </p>
-      <p class="text-xs font-medium text-[var(--text-muted)]">{pl.waitlistCta.statusNote}</p>
-      <div class="flex flex-wrap gap-3 pt-2">
+    <div class="max-w-2xl space-y-5">
+      <div class="space-y-3">
+        <Badge tone="accent">{pl.waitlistCta.eyebrow}</Badge>
+        <h2 class="text-[var(--text-2xl)] font-bold tracking-tight text-[var(--text-primary)]">
+          {pl.waitlistCta.heading}
+        </h2>
+        <p class="text-[var(--text-base)] leading-relaxed text-[var(--text-secondary)]">
+          {pl.waitlistCta.body}
+        </p>
+      </div>
+
+      <WaitlistForm client:visible source="home" />
+
+      <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4">
+        <p class="text-xs font-medium text-[var(--text-muted)]">{pl.waitlistCta.statusNote}</p>
         <Button href="/archiwum" variant="secondary">
           <span>{pl.waitlistCta.archiveAction}</span>
           <Icon name="arrow-right" size={18} />

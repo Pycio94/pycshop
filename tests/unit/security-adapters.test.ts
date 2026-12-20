@@ -16,7 +16,7 @@ import {
   getSessionFromRequest,
   readJsonBodyLimited,
 } from '../../src/lib/http/session';
-import { resolveReservationSecrets } from '../../src/lib/security/env';
+import { parseServerEnv, resolveReservationSecrets } from '../../src/lib/security/env';
 import {
   generateRandomToken,
   hashIpDaily,
@@ -49,23 +49,11 @@ describe('HMAC, session, Turnstile, and rate-limit adapters', () => {
   });
 
   it('fails closed for missing production secrets and provides dev/test defaults otherwise', () => {
-    expect(() =>
-      resolveReservationSecrets({
-        ENVIRONMENT: 'production',
-        SENTRY_DSN: undefined,
-        SESSION_HMAC_SECRET: undefined,
-        IP_HMAC_SECRET: undefined,
-        TURNSTILE_SECRET_KEY: undefined,
-      }),
-    ).toThrow(/production secrets/i);
+    expect(() => resolveReservationSecrets(parseServerEnv({ ENVIRONMENT: 'production' }))).toThrow(
+      /production secrets/i,
+    );
 
-    const staging = resolveReservationSecrets({
-      ENVIRONMENT: 'staging',
-      SENTRY_DSN: undefined,
-      SESSION_HMAC_SECRET: undefined,
-      IP_HMAC_SECRET: undefined,
-      TURNSTILE_SECRET_KEY: undefined,
-    });
+    const staging = resolveReservationSecrets(parseServerEnv({ ENVIRONMENT: 'staging' }));
     expect(staging.turnstileSecretKey).toBe(TEST_TURNSTILE_PASS_SECRET);
   });
 

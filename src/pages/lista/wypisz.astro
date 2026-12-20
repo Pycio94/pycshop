@@ -1,0 +1,28 @@
+---
+import WaitlistAction from '../../components/islands/WaitlistAction';
+import Badge from '../../components/ui/Badge.astro';
+import { pl } from '../../i18n/pl';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+export const prerender = false;
+
+Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+Astro.response.headers.set('Referrer-Policy', 'no-referrer');
+Astro.response.headers.set('X-Content-Type-Options', 'nosniff');
+Astro.response.headers.set('X-Frame-Options', 'DENY');
+
+const token = Astro.url.searchParams.get('token')?.trim() ?? '';
+---
+
+<BaseLayout title={pl.waitlist.unsubscribePage.title} noindex={true}>
+  <section class="mx-auto max-w-2xl px-4 py-12 sm:px-6 sm:py-16">
+    <div class="surface-raised space-y-5 rounded-[var(--radius-lg)] p-6 sm:p-8">
+      <Badge tone="neutral">{pl.waitlist.unsubscribePage.eyebrow}</Badge>
+      <h1 class="text-[var(--text-2xl)] font-bold tracking-tight text-[var(--text-primary)]">
+        {pl.waitlist.unsubscribePage.heading}
+      </h1>
+      <WaitlistAction client:load mode="unsubscribe" token={token} />
+    </div>
+  </section>
+</BaseLayout>
