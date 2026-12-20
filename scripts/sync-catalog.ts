@@ -58,19 +58,31 @@ function findLocalSqliteFile(): string {
 }
 
 function queryRemoteD1<T>(sql: string, batch?: SqlStatement[]): T[] {
-  const args = ['exec', 'cf', 'd1', 'query', dbId, '-m', mode];
+  const cfBin = path.resolve('node_modules/cf/bin/cf');
+  const args = [cfBin, 'd1', 'query', dbId, '-m', mode];
   if (batch) {
     args.push('--batch', JSON.stringify(batch));
   } else {
     args.push('--sql', sql);
   }
 
-  const pnpmCmd = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
-  const raw = execFileSync(pnpmCmd, args, {
-    encoding: 'utf8',
-    shell: process.platform === 'win32',
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  let raw: string;
+  try {
+    raw = execFileSync(process.execPath, args, {
+      encoding: 'utf8',
+      shell: false,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+  } catch (error) {
+    const stderr =
+      error && typeof error === 'object' && 'stderr' in error
+        ? String((error as { stderr?: unknown }).stderr ?? '').trim()
+        : '';
+    const msg = error instanceof Error ? error.message : String(error);
+    throw new Error(stderr ? `cf d1 query failed: ${stderr}` : `cf d1 query failed: ${msg}`, {
+      cause: error,
+    });
+  }
 
   const parsed = JSON.parse(raw) as Array<{ results?: T[] }> | { results?: T[] };
   if (Array.isArray(parsed)) {
