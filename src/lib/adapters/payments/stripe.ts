@@ -137,6 +137,22 @@ function extractPaymentIntentId(
   return undefined;
 }
 
+async function readStripeErrorSummary(response: Response): Promise<string> {
+  try {
+    const body = (await response.json()) as {
+      error?: { code?: string; param?: string; message?: string };
+    };
+    const parts = [
+      body.error?.code ? `code=${body.error.code}` : '',
+      body.error?.param ? `param=${body.error.param}` : '',
+      body.error?.message ? body.error.message : '',
+    ].filter(Boolean);
+    return parts.join(' ').slice(0, 200);
+  } catch {
+    return '';
+  }
+}
+
 /**
  * Zero-dependency Stripe Poland Hosted Checkout adapter (`fetch` + Web Crypto, `workerd`-safe).
  * Supports `card` (incl. Apple Pay / Google Pay), `blik`, and `p24` in `PLN` (`locale=pl`).
@@ -182,9 +198,7 @@ export class StripePaymentProvider implements PaymentProvider {
     form.set('locale', 'pl');
     form.set('customer_email', input.customerEmail);
     form.set('client_reference_id', input.orderId ?? input.reservationId);
-    form.set('payment_method_types[0]', 'card');
-    form.set('payment_method_types[1]', 'blik');
-    form.set('payment_method_types[2]', 'p24');
+    // Omit payment_method_types to use Stripe Dynamic Payment Methods (card, Apple/Google Pay, blik, p24 from Dashboard).
     form.set('expires_at', String(expiresAt));
 
     if (input.successUrl) form.set('success_url', input.successUrl);
@@ -225,7 +239,12 @@ export class StripePaymentProvider implements PaymentProvider {
     });
 
     if (!response.ok) {
-      throw new Error(`Stripe create session failed (${response.status}).`);
+      const detail = await readStripeErrorSummary(response);
+      throw new Error(
+        detail
+          ? `Stripe create session failed (${response.status}): ${detail}`
+          : `Stripe create session failed (${response.status}).`,
+      );
     }
 
     const data = (await response.json()) as StripeSessionResponse;
@@ -344,7 +363,12 @@ export class StripePaymentProvider implements PaymentProvider {
     );
 
     if (!response.ok) {
-      throw new Error(`Stripe get session failed (${response.status}).`);
+      const detail = await readStripeErrorSummary(response);
+      throw new Error(
+        detail
+          ? `Stripe get session failed (${response.status}): ${detail}`
+          : `Stripe get session failed (${response.status}).`,
+      );
     }
 
     const data = (await response.json()) as StripeSessionResponse;
@@ -394,7 +418,12 @@ export class StripePaymentProvider implements PaymentProvider {
     });
 
     if (!response.ok) {
-      throw new Error(`Stripe refund failed (${response.status}).`);
+      const detail = await readStripeErrorSummary(response);
+      throw new Error(
+        detail
+          ? `Stripe refund failed (${response.status}): ${detail}`
+          : `Stripe refund failed (${response.status}).`,
+      );
     }
 
     const data = (await response.json()) as StripeRefundResponse;

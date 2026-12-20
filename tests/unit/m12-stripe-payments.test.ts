@@ -121,9 +121,7 @@ describe('M12 StripePaymentProvider', () => {
       expect(params.get('mode')).toBe('payment');
       expect(params.get('currency')).toBe('pln');
       expect(params.get('locale')).toBe('pl');
-      expect(params.get('payment_method_types[0]')).toBe('card');
-      expect(params.get('payment_method_types[1]')).toBe('blik');
-      expect(params.get('payment_method_types[2]')).toBe('p24');
+      expect(params.get('payment_method_types[0]')).toBeNull();
       expect(Number(params.get('expires_at'))).toBeGreaterThanOrEqual(
         fixedNowSec + STRIPE_CHECKOUT_MIN_TTL_SEC,
       );
@@ -173,6 +171,42 @@ describe('M12 StripePaymentProvider', () => {
       redirectUrl: 'https://checkout.stripe.com/c/pay/cs_test_123',
       mode: 'test',
     });
+  });
+
+  it('surfaces safe Stripe error code/param/message on non-2xx responses', async () => {
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            error: {
+              code: 'parameter_invalid_empty',
+              param: 'payment_method_types',
+              message: 'The payment method type provided: blik is invalid.',
+            },
+          }),
+          { status: 400 },
+        ),
+    );
+    const provider = new StripePaymentProvider({
+      secretKey,
+      webhookSecret,
+      mode: 'test',
+      fetchImpl: fetchMock as typeof fetch,
+      nowMs: () => fixedNowMs,
+    });
+
+    await expect(
+      provider.createPayment({
+        reservationId: 'res-1',
+        amountMinor: 1000,
+        currency: 'PLN',
+        customerEmail: 'a@b.pl',
+        customerName: 'A B',
+        description: 'test',
+      }),
+    ).rejects.toThrow(
+      'Stripe create session failed (400): code=parameter_invalid_empty param=payment_method_types',
+    );
   });
 
   it('rejects non-Stripe redirect URLs', async () => {
