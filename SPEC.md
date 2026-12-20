@@ -1059,7 +1059,7 @@ Standard commands (defined in M0): `pnpm dev`, `pnpm check` (lint, typecheck, te
 | M7 | Reservation engine | M5 | L | Done |
 | M8 | Cart and slide-over checkout shell | M3, M6, M7 | L | Done |
 | M9 | Waitlist and email foundation | M1, M5 | M | Done (DNS pending domain) |
-| M10 | Admin (operations) area | M5, M7 | L | Not started |
+| M10 | Admin (operations) area | M5, M7 | L | Done (Access app setup pending dashboard) |
 | M11 | Order lifecycle with the fake payment provider | M7, M8, M9, M10 | L | Not started |
 | G1, M12 | Payments: planning, then implementation | M11 | L | Blocked until planned |
 | G2, M13 | Shipping: planning, then implementation | M11 | M | Blocked until planned |
