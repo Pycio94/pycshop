@@ -103,6 +103,15 @@ export function assertSameOrigin(request: Request): void {
 
   const origin = request.headers.get('origin')?.trim();
   if (origin) {
+    // Browsers send `Origin: null` on same-origin HTML form POSTs from `Referrer-Policy: no-referrer`
+    // pages (such as `/admin/*`). Trust it only when Fetch Metadata confirms `same-origin`.
+    if (origin.toLowerCase() === 'null') {
+      if (secFetchSite === 'same-origin') {
+        return;
+      }
+      throw new ApiError('UNAUTHORIZED', 'Nieprawidłowy nagłówek Origin.', 403);
+    }
+
     let originHost: string;
     let requestHost: string;
     try {

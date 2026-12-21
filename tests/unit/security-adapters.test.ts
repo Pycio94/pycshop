@@ -92,6 +92,25 @@ describe('HMAC, session, Turnstile, and rate-limit adapters', () => {
     });
     expect(() => assertSameOrigin(cross)).toThrow(/międzydomenowe|Origin/i);
 
+    // `Origin: null` allowed ONLY when browser Fetch Metadata confirms `same-origin`
+    const nullSameOrigin = new Request('https://pycshop.example/api/admin/test-alert', {
+      method: 'POST',
+      headers: { Origin: 'null', 'Sec-Fetch-Site': 'same-origin' },
+    });
+    expect(() => assertSameOrigin(nullSameOrigin)).not.toThrow();
+
+    const nullCrossSite = new Request('https://pycshop.example/api/admin/test-alert', {
+      method: 'POST',
+      headers: { Origin: 'null', 'Sec-Fetch-Site': 'cross-site' },
+    });
+    expect(() => assertSameOrigin(nullCrossSite)).toThrow(/międzydomenowe|Origin/i);
+
+    const nullNoFetchSite = new Request('https://pycshop.example/api/admin/test-alert', {
+      method: 'POST',
+      headers: { Origin: 'null' },
+    });
+    expect(() => assertSameOrigin(nullNoFetchSite)).toThrow(/Nieprawidłowy nagłówek Origin/i);
+
     // Oversized body blocked (> 8 KB)
     const big = new Request('https://pycshop.example/api/v1/reservations', {
       method: 'POST',
