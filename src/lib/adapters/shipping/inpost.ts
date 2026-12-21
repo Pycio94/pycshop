@@ -3,7 +3,7 @@ import { PARCEL_SPECS, type ParcelSize } from '../../domain/shipping';
 export const INPOST_GEOWIDGET_JS_URL = 'https://geowidget.inpost.pl/inpost-geowidget.js';
 export const INPOST_GEOWIDGET_CSS_URL = 'https://geowidget.inpost.pl/inpost-geowidget.css';
 
-const LOCKER_CODE_REGEX = /^[A-Z]{3}[0-9A-Z]{2,5}$/;
+const LOCKER_CODE_REGEX = /^[A-Z0-9-]{4,14}$/;
 
 export interface SelectedLockerPoint {
   lockerCode: string;

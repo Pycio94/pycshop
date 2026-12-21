@@ -93,6 +93,8 @@ describe('M13 InPost adapter & scoped CSP', () => {
       description: 'Obok wejścia',
     });
 
+    expect(normalizeInPostPoint({ name: 'WAW01SAPP' })?.lockerCode).toBe('WAW01SAPP');
+    expect(normalizeInPostPoint({ name: 'POP-WAW12' })?.lockerCode).toBe('POP-WAW12');
     expect(normalizeInPostPoint({ name: 'bad!' })).toBeNull();
     expect(normalizeInPostPoint(null)).toBeNull();
   });

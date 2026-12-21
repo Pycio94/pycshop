@@ -19,7 +19,7 @@ import {
 export const prerender = false;
 
 const POLISH_PHONE_REGEX = /^(\+48)?\d{9}$/;
-const LOCKER_CODE_REGEX = /^[A-Z]{3}[0-9A-Z]{2,5}$/i;
+const LOCKER_CODE_REGEX = /^[A-Z0-9-]{4,14}$/i;
 const POSTAL_CODE_REGEX = /^\d{2}-\d{3}$/;
 
 const LockerShippingDataSchema = z

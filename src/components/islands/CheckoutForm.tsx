@@ -76,7 +76,7 @@ interface FieldError {
 }
 
 const POLISH_PHONE_REGEX = /^(\+48)?\d{9}$/;
-const LOCKER_CODE_REGEX = /^[A-Z]{3}[0-9A-Z]{2,5}$/i;
+const LOCKER_CODE_REGEX = /^[A-Z0-9-]{4,14}$/i;
 const POSTAL_CODE_REGEX = /^\d{2}-\d{3}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -537,7 +537,8 @@ export default function CheckoutForm() {
     widget.setAttribute('config', 'parcelCollect');
     widget.style.display = 'block';
     widget.style.width = '100%';
-    widget.style.minHeight = '420px';
+    widget.style.height = '100%';
+    widget.style.minHeight = '100%';
 
     const handlePointSelect = (evt: Event) => {
       const detail = (evt as CustomEvent).detail;
@@ -1078,10 +1079,17 @@ export default function CheckoutForm() {
           event.preventDefault();
           closeMapDialog();
         }}
-        class="m-auto w-[min(94vw,42rem)] rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 text-[var(--text-primary)] shadow-[var(--shadow-raised)] backdrop:bg-[#16182e]/50 sm:p-6"
+        class={[
+          'm-auto rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-raised)] backdrop:bg-[#16182e]/50',
+          geowidgetToken && !mapError
+            ? 'h-[min(88dvh,48rem)] w-[min(96vw,72rem)] max-h-[88dvh] max-w-[96vw] overflow-hidden p-4 sm:p-5'
+            : 'w-[min(94vw,42rem)] p-5 sm:p-6',
+        ].join(' ')}
       >
-        <div class="space-y-4">
-          <div class="flex items-center justify-between gap-3">
+        <div
+          class={geowidgetToken && !mapError ? 'flex h-full min-h-0 flex-col gap-3' : 'space-y-4'}
+        >
+          <div class="flex shrink-0 items-center justify-between gap-3">
             <h2 id="inpost-dialog-title" class="text-[var(--text-lg)] font-bold">
               {pl.checkout.mapPickerDialogTitle}
             </h2>
@@ -1095,11 +1103,13 @@ export default function CheckoutForm() {
           </div>
 
           {geowidgetToken && !mapError ? (
-            <div class="min-h-[300px] space-y-2">
+            <div class="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
               {mapLoading && (
-                <p class="text-sm text-[var(--text-secondary)]">{pl.checkout.mapPickerLoading}</p>
+                <p class="p-4 text-sm text-[var(--text-secondary)]">
+                  {pl.checkout.mapPickerLoading}
+                </p>
               )}
-              <div ref={mapWidgetHostRef} class="w-full" />
+              <div ref={mapWidgetHostRef} class="h-full min-h-0 w-full flex-1" />
             </div>
           ) : (
             <div class="space-y-3">
