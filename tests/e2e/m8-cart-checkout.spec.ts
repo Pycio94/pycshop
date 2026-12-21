@@ -324,6 +324,7 @@ test('/kasa validates form, toggles shipping, completes FakePaymentProvider test
   await page.locator('#checkout-street').fill('ul. Kwiatowa 12');
   await page.locator('#checkout-postalCode').fill('00-001');
   await page.locator('#checkout-city').fill('Warszawa');
+  await page.locator('#checkout-acceptedTerms').check();
 
   await page.locator('[data-checkout-pay-btn]').click();
   await expect(page.locator('[data-checkout-success]')).toBeVisible();
@@ -349,6 +350,7 @@ test('POST /api/v1/checkout rejects missing hold and cross-origin requests', asy
       fullName: 'Jan Kowalski',
       email: 'jan@example.pl',
       phone: '501234567',
+      acceptedTerms: true,
       shippingMethod: 'inpost_locker',
       shippingData: { lockerCode: 'WAW01A' },
     },
@@ -364,6 +366,7 @@ test('POST /api/v1/checkout rejects missing hold and cross-origin requests', asy
       fullName: 'Jan Kowalski',
       email: 'jan@example.pl',
       phone: '501234567',
+      acceptedTerms: true,
       shippingMethod: 'inpost_locker',
       shippingData: { lockerCode: 'WAW01A' },
     },

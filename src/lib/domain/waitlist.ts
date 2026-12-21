@@ -2,11 +2,12 @@ import { ApiError } from '../http/error-format';
 import { generateRandomToken, hmacSha256Hex, sha256Hex } from '../security/hmac';
 import { buildEnqueueEmailStatement } from './email-outbox';
 import { generateUlid } from './inventory';
+import { LEGAL_CONSENT_VERSION, RETENTION_DAYS, DAY_MS } from './legal';
 
-export const WAITLIST_CONSENT_VERSION = 'v1-draft-m9';
+export const WAITLIST_CONSENT_VERSION = LEGAL_CONSENT_VERSION;
 export const CONFIRM_TOKEN_TTL_MS = 48 * 60 * 60 * 1000;
 export const CONFIRM_THROTTLE_MS = 10 * 60 * 1000;
-export const PENDING_CLEANUP_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+export const PENDING_CLEANUP_TTL_MS = RETENTION_DAYS.pendingWaitlist * DAY_MS;
 
 function constantTimeEqual(a: string, b: string): boolean {
   if (a.length !== b.length) return false;

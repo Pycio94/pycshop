@@ -163,6 +163,7 @@ export const orders = sqliteTable(
     shippedAt: integer('shipped_at'),
     cancelledAt: integer('cancelled_at'),
     notes: text('notes'),
+    consentVersion: text('consent_version'),
   },
   (table) => [
     index('orders_status_idx').on(table.status, table.createdAt),

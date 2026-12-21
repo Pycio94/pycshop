@@ -21,7 +21,7 @@ export const pl = {
     privacy: 'Prywatność',
     cookies: 'Cookies',
     shipping: 'Dostawa i zwroty',
-    consentPlaceholder: 'Ustawienia zgód zostaną uzupełnione przed startem sprzedaży.',
+    consentNotice: 'Używamy wyłącznie niezbędnych plików cookie — bez śledzenia i reklam.',
     copyrightPrefix: '© 2026',
   },
   ui: {
@@ -105,8 +105,11 @@ export const pl = {
     photosHeading: 'Galeria zdjęć',
     openPhotoPrefix: 'Otwórz zdjęcie',
     ofWord: 'z',
-    safetyNote:
-      'Dekoracja kolekcjonerska — to nie jest zabawka. Wariant z magnesem zawiera mały magnes neodymowy (trzymać z dala od małych dzieci).',
+    safetyHeading: 'Bezpieczeństwo i pielęgnacja (GPSR)',
+    generalSafetyNote:
+      'Produkt dekoracyjny wykonany w technologii druku 3D (PLA) — to nie jest zabawka. Nieodpowiedni dla dzieci poniżej 3. roku życia. Chronić przed wysoką temperaturą (powyżej 55°C) oraz bezpośrednim nagrzewaniem, które mogą odkształcić wydruk.',
+    magnetSafetyNote:
+      'Uwaga — wariant z magnesem: zawiera mały magnes neodymowy (10 × 2 mm). Ryzyko połknięcia — trzymać z dala od małych dzieci i zwierząt.',
   },
   gallery: {
     close: 'Zamknij galerię',
@@ -128,8 +131,10 @@ export const pl = {
     emailLabel: 'Twój adres e-mail',
     emailHint: 'Wyślemy wiadomość z przyciskiem potwierdzającym zapis (podwójne opt-in).',
     emailPlaceholder: 'imie@domena.pl',
-    consentNote:
-      'Wersja robocza zgody (v1-draft-m9): zapisuję się na jednorazowe powiadomienia o otwarciu kolejnych dropów pycshop.',
+    consentPrefix:
+      'Zapisując się, wyrażasz zgodę na otrzymywanie powiadomień e-mail o starcie nowych dropów pycshop (double opt-in, wersja 2026-12-21-v1). Możesz wypisać się jednym kliknięciem. Szczegóły:',
+    consentPrivacyLink: 'Polityka prywatności',
+    consentSuffix: '.',
     submitCta: 'Zapisz się na listę',
     submitting: 'Zapisuję…',
     uniformSuccess:
@@ -252,29 +257,30 @@ export const pl = {
     ctaArchive: 'Przejrzyj archiwum',
   },
   legal: {
-    noticeEyebrow: 'Wersja robocza · przed startem sprzedaży',
-    draftNotice:
-      'Ten adres jest zarezerwowany w strukturze serwisu. Pełna treść prawna zostanie opublikowana przed uruchomieniem płatności (bramka G3 / M14).',
     pages: {
       regulamin: {
-        title: 'Regulamin — pycshop',
-        description: 'Zarezerwowana strona regulaminu sklepu pycshop.',
-        heading: 'Regulamin sklepu',
+        title: 'Regulamin sklepu — pycshop',
+        description:
+          'Regulamin sprzedaży limitowanych serii druków 3D w sklepie pycshop: płatności, dostawa, 14-dniowe odstąpienie, reklamacje i bezpieczeństwo GPSR.',
+        heading: 'Regulamin sklepu pycshop',
       },
       'polityka-prywatnosci': {
-        title: 'Polityka prywatności — pycshop',
-        description: 'Zarezerwowana strona polityki prywatności i RODO sklepu pycshop.',
-        heading: 'Polityka prywatności',
+        title: 'Polityka prywatności (RODO) — pycshop',
+        description:
+          'Informacja o przetwarzaniu danych osobowych w sklepie pycshop: cele, podstawy prawne, lista procesorów, okresy retencji i prawa użytkownika.',
+        heading: 'Polityka prywatności (RODO)',
       },
       cookies: {
-        title: 'Cookies — pycshop',
-        description: 'Zarezerwowana strona informacji o plikach cookies sklepu pycshop.',
-        heading: 'Informacje o cookies',
+        title: 'Informacje o plikach cookies — pycshop',
+        description:
+          'Sklep pycshop w wersji v1 korzysta wyłącznie z niezbędnych mechanizmów przeglądarkowych — bez cookies analitycznych, reklamowych i śledzących.',
+        heading: 'Informacje o plikach cookies i pamięci przeglądarki',
       },
       'dostawa-i-zwroty': {
         title: 'Dostawa i zwroty — pycshop',
-        description: 'Zarezerwowana strona informacji o dostawie i zwrotach pycshop.',
-        heading: 'Dostawa i zwroty',
+        description:
+          'Cennik dostawy InPost (XS, A, B, C), darmowy Paczkomat od 200,00 zł, zasady 14-dniowego zwrotu, reklamacji i gotowy wzór formularza odstąpienia.',
+        heading: 'Dostawa, zwroty i reklamacje',
       },
     },
   },
@@ -415,7 +421,13 @@ export const pl = {
     cityLabel: 'Miejscowość',
     errorSummaryHeading: 'Popraw następujące pola przed płatnością:',
     payTestCta: 'Zapłać (test)',
-    payCta: 'Przejdź do płatności',
+    payCta: 'Zamawiam z obowiązkiem zapłaty',
+    termsLabelPrefix: 'Akceptuję',
+    termsLinkLabel: 'Regulamin',
+    termsAndWord: 'oraz zapoznałem(-am) się z dokumentem',
+    privacyLinkLabel: 'Polityka prywatności',
+    invoiceNote:
+      'Dowód zakupu: paragon / potwierdzenie zamówienia dla konsumenta. Potrzebujesz faktury VAT? Napisz po zakupie na adres e-mail podany w Regulaminie.',
     paying: 'Przetwarzam płatność…',
     redirectingToPayment: 'Przekierowuję do bezpiecznej płatności Stripe…',
     releaseCta: 'Zwolnij rezerwację',
@@ -438,6 +450,7 @@ export const pl = {
       street: 'Podaj ulicę i numer domu lub lokalu.',
       postalCode: 'Podaj kod pocztowy w formacie 00-000.',
       city: 'Podaj nazwę miejscowości.',
+      acceptedTerms: 'Zaakceptuj Regulamin i Politykę prywatności przed złożeniem zamówienia.',
     },
   },
   admin: {

@@ -6,6 +6,7 @@ import {
   type ProcessOutboxResult,
 } from '../lib/domain/email-outbox';
 import { checkInventoryInvariants, releaseExpiredHolds } from '../lib/domain/inventory';
+import { runDataRetentionCleanup, type DataRetentionResult } from '../lib/domain/legal';
 import { cleanupStalePendingSubscribers, enqueueScheduledDropAlerts } from '../lib/domain/waitlist';
 import { sendSecondaryOwnerAlert } from '../lib/http/alerts';
 import { checkHealth } from '../lib/http/health';
@@ -22,6 +23,7 @@ export interface ScheduledResult {
   alertsQueued: number;
   outbox: ProcessOutboxResult;
   pendingCleaned: number;
+  retention?: DataRetentionResult;
   reconcileOk?: boolean;
   reconcileViolations?: string[];
 }
@@ -46,6 +48,7 @@ export async function runScheduled(
     let expiredHolds = 0;
     let alertsQueued = 0;
     let pendingCleaned = 0;
+    let retention: DataRetentionResult | undefined;
     let reconcileOk: boolean | undefined;
     let reconcileViolations: string[] | undefined;
     let outbox: ProcessOutboxResult = { claimed: 0, sent: 0, retried: 0, deadLettered: 0 };
@@ -87,6 +90,7 @@ export async function runScheduled(
       if (utc.getUTCHours() === 3 && utc.getUTCMinutes() === 0) {
         const cleaned = await cleanupStalePendingSubscribers(env.DB, nowMs);
         pendingCleaned = cleaned.deletedCount;
+        retention = await runDataRetentionCleanup(env.DB, nowMs);
 
         const report = await checkInventoryInvariants(env.DB);
         reconcileOk = report.ok;
@@ -153,6 +157,7 @@ export async function runScheduled(
       alertsQueued,
       outbox,
       pendingCleaned,
+      ...(retention !== undefined ? { retention } : {}),
       ...(reconcileOk !== undefined ? { reconcileOk, reconcileViolations } : {}),
     };
 

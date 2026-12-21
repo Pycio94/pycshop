@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import initialMigrationSql from '../../migrations/0001_initial.sql?raw';
 import payloadHashMigrationSql from '../../migrations/0002_reservation_payload_hash.sql?raw';
 import parcelSizeXsMigrationSql from '../../migrations/0004_parcel_size_xs.sql?raw';
+import orderConsentMigrationSql from '../../migrations/0005_order_consent_version.sql?raw';
 import { FakePaymentProvider } from '../../src/lib/adapters/payments/fake';
 import { APPENDIX_C_RAW_CATALOG } from '../../src/lib/cms/fixtures';
 import { parseCmsCatalog } from '../../src/lib/cms/schemas';
@@ -34,6 +35,7 @@ describe('M8 checkout contract and shipping options on workerd + D1', () => {
       ...splitSql(initialMigrationSql),
       ...splitSql(payloadHashMigrationSql),
       ...splitSql(parcelSizeXsMigrationSql),
+      ...splitSql(orderConsentMigrationSql),
     ];
     await env.DB.batch(stmts.map((s) => env.DB.prepare(s)));
     await applyCatalogSyncToD1(env.DB, catalog, { nowMs: liveNow - 3_600_000 });
@@ -95,21 +97,42 @@ describe('M8 checkout contract and shipping options on workerd + D1', () => {
     expect(afterExpiry).toBeNull();
   });
 
-  it('rejects client-tampered prices/totals and invalid Polish phone or locker codes', () => {
+  it('rejects client-tampered prices/totals, missing acceptedTerms, and invalid Polish phone or locker codes', () => {
     const tampered = CheckoutInputSchema.safeParse({
       fullName: 'Jan Kowalski',
       email: 'jan@example.pl',
       phone: '501 234 567',
+      acceptedTerms: true,
       shippingMethod: 'inpost_locker',
       shippingData: { lockerCode: 'waw01a' },
       totalMinor: 1,
     });
     expect(tampered.success).toBe(false);
 
+    const noTerms = CheckoutInputSchema.safeParse({
+      fullName: 'Jan Kowalski',
+      email: 'jan@example.pl',
+      phone: '501 234 567',
+      shippingMethod: 'inpost_locker',
+      shippingData: { lockerCode: 'waw01a' },
+    });
+    expect(noTerms.success).toBe(false);
+
+    const falseTerms = CheckoutInputSchema.safeParse({
+      fullName: 'Jan Kowalski',
+      email: 'jan@example.pl',
+      phone: '501 234 567',
+      acceptedTerms: false,
+      shippingMethod: 'inpost_locker',
+      shippingData: { lockerCode: 'waw01a' },
+    });
+    expect(falseTerms.success).toBe(false);
+
     const validLocker = CheckoutInputSchema.safeParse({
       fullName: 'Jan Kowalski',
       email: 'JAN@EXAMPLE.PL',
       phone: '+48 501-234-567',
+      acceptedTerms: true,
       shippingMethod: 'inpost_locker',
       shippingData: { lockerCode: 'waw01a' },
     });
@@ -124,6 +147,7 @@ describe('M8 checkout contract and shipping options on workerd + D1', () => {
       fullName: 'Anna Nowak',
       email: 'anna@example.pl',
       phone: '501234567',
+      acceptedTerms: true,
       shippingMethod: 'courier',
       shippingData: {
         street: 'ul. Kwiatowa 12/3',
@@ -137,6 +161,7 @@ describe('M8 checkout contract and shipping options on workerd + D1', () => {
       fullName: 'Anna Nowak',
       email: 'anna@example.pl',
       phone: '501234567',
+      acceptedTerms: true,
       shippingMethod: 'courier',
       shippingData: {
         street: 'A',

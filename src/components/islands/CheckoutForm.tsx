@@ -101,6 +101,7 @@ export default function CheckoutForm() {
   const [street, setStreet] = useState('');
   const [postalCode, setPostalCode] = useState('');
   const [city, setCity] = useState('');
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const [mapOpen, setMapOpen] = useState(false);
   const [mapLoading, setMapLoading] = useState(false);
@@ -240,6 +241,10 @@ export default function CheckoutForm() {
       }
     }
 
+    if (!acceptedTerms) {
+      next.push({ field: 'acceptedTerms', message: pl.checkout.validation.acceptedTerms });
+    }
+
     return next;
   }
 
@@ -263,6 +268,7 @@ export default function CheckoutForm() {
             fullName: fullName.trim(),
             email: email.trim(),
             phone: phone.trim(),
+            acceptedTerms: true as const,
             shippingMethod: 'inpost_locker' as const,
             shippingData: {
               lockerCode: lockerCode.trim().toUpperCase(),
@@ -273,6 +279,7 @@ export default function CheckoutForm() {
             fullName: fullName.trim(),
             email: email.trim(),
             phone: phone.trim(),
+            acceptedTerms: true as const,
             shippingMethod: 'courier' as const,
             shippingData: {
               street: street.trim(),
@@ -999,6 +1006,68 @@ export default function CheckoutForm() {
             </div>
           )}
         </fieldset>
+
+        <div class="space-y-3 border-t border-[var(--border-subtle)] pt-5">
+          <p class="rounded-[var(--radius-sm)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-xs text-[var(--text-secondary)]">
+            {pl.checkout.invoiceNote}
+          </p>
+
+          <div class="space-y-1.5">
+            <label
+              for="checkout-acceptedTerms"
+              class="flex min-h-[44px] cursor-pointer items-start gap-3 rounded-[var(--radius-sm)] border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-xs leading-relaxed text-[var(--text-primary)]"
+            >
+              <input
+                id="checkout-acceptedTerms"
+                name="acceptedTerms"
+                type="checkbox"
+                required
+                checked={acceptedTerms}
+                onChange={(e) => {
+                  const checked = (e.currentTarget as HTMLInputElement).checked;
+                  setAcceptedTerms(checked);
+                  if (checked) {
+                    setErrors((prev) => prev.filter((err) => err.field !== 'acceptedTerms'));
+                  }
+                }}
+                aria-invalid={findFieldError('acceptedTerms') ? 'true' : undefined}
+                aria-describedby={
+                  findFieldError('acceptedTerms') ? 'checkout-acceptedTerms-err' : undefined
+                }
+                class="mt-0.5 h-5 w-5 shrink-0 accent-[var(--accent)]"
+              />
+              <span>
+                {pl.checkout.termsLabelPrefix}{' '}
+                <a
+                  href="/regulamin"
+                  target="_blank"
+                  rel="noopener"
+                  class="font-semibold underline underline-offset-2"
+                >
+                  {pl.checkout.termsLinkLabel}
+                </a>{' '}
+                {pl.checkout.termsAndWord}{' '}
+                <a
+                  href="/polityka-prywatnosci"
+                  target="_blank"
+                  rel="noopener"
+                  class="font-semibold underline underline-offset-2"
+                >
+                  {pl.checkout.privacyLinkLabel}
+                </a>
+                .
+              </span>
+            </label>
+            {findFieldError('acceptedTerms') && (
+              <p
+                id="checkout-acceptedTerms-err"
+                class="text-xs font-medium text-[var(--status-danger-text)]"
+              >
+                {findFieldError('acceptedTerms')}
+              </p>
+            )}
+          </div>
+        </div>
 
         <div class="flex flex-wrap items-center gap-3 border-t border-[var(--border-subtle)] pt-5">
           <button

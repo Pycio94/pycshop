@@ -36,7 +36,15 @@ const legalLinks = [
         ))}
       </ul>
       <div data-consent-slot class="text-xs text-[var(--text-muted)]">
-        <slot name="consent">{pl.footer.consentPlaceholder}</slot>
+        <slot name="consent">
+          {pl.footer.consentNotice}{' '}
+          <a
+            href="/cookies"
+            class="inline-flex min-h-[44px] items-center font-medium text-[var(--text-secondary)] underline underline-offset-4 hover:text-[var(--text-primary)]"
+          >
+            {pl.footer.cookies}
+          </a>
+        </slot>
       </div>
     </div>
   </div>

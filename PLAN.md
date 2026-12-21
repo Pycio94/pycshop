@@ -6,8 +6,8 @@
 | --- | --- |
 | Source of truth | [SPEC.md](file:///e:/Workspace/pycshop/SPEC.md) (Draft v0.1, 2026-12-16) |
 | Target workspace | `e:\Workspace\pycshop` |
-| Status | `M11` Done (Wave 3 complete; ready for Wave 4 Planning Gate `G1`) |
-| Current milestone | `G1, M12` — Payments planning & integration (launch blocker) |
+| Status | Wave 4 complete: `G1/M12`, `G2/M13`, and `G3/M14` Done (pending owner JDG details & legal sign-off before `M19`) |
+| Current milestone | `M15` — Security hardening |
 | Methodology | Spec-Driven Development (SDD): one milestone per cycle, spec-first conflict resolution |
 | Site language | Polish (`src/i18n/pl.ts`); code, identifiers, CMS field names, and docs in English |
 
@@ -468,14 +468,16 @@ flowchart TD
   - [x] `astro check` (`194` files, `0` errors/warnings/hints), `101/101` unit tests, `29/29` `workerd` D1 integration tests (incl. `XS` rate, `XS+A -> A` bump, free Paczkomat `>= 200 zł`, `lockerAddress`, `carrierCopyText`), `inventory.ts` branch coverage **`93.75%`** (`100%` stmts/funcs/lines), and **`40/40`** Playwright E2E tests (axe WCAG 2.1 AA at `360px`, zero overflow, focus restore, `/` never loads `geowidget.inpost.pl`). Home JS **`28.70 KB` gz** (`<= 70 KB`), CSS **`8.47 KB` gz** (`<= 25 KB`).
 
 #### `G3, M14`: Legal and compliance pack (Launch Blocker)
-- **Goal & Spec Refs:** Complete Polish e-commerce legal/tax compliance with qualified review/primary sources and implement all required pages, checkout disclosures, consent gates, and retention rules. (`SPEC.md` §§0.2, 5.7, 5.8, 7.3 M14, 8)
+- **Goal & Spec Refs:** Complete Polish e-commerce legal/tax compliance with qualified review/primary sources and implement all required pages, checkout disclosures, consent gates, and retention rules. (`SPEC.md` §§0.2, 3.2, 3.8, 5.7, 5.8, 6.4, 7.3 M14, 8)
 - **Dependencies:** `M4`, `M9`, `M11`.
-- **Key Files:** Legal `.astro` pages / Sanity `page` docs, `SiteFooter.astro`, `CheckoutForm.tsx`, `WaitlistForm.tsx`, `src/worker/scheduled.ts` (retention job).
+- **Key Files:** `migrations/0005_order_consent_version.sql`, `src/db/schema.ts`, `src/lib/domain/{legal,orders,waitlist}.ts`, `src/worker/scheduled.ts`, `src/pages/api/v1/checkout.ts`, `src/i18n/{legal-pl,pl}.ts`, `src/components/sections/{LegalStub,ProductChapter,SiteFooter}.astro`, `src/layouts/BaseLayout.astro`, `src/pages/produkty/[slug].astro`, `src/components/islands/{CheckoutForm,WaitlistForm}.tsx`.
 - **Ordered Steps:**
-  - [ ] **Gate `G3` Planning:** Finalize terms of sale, privacy notice, cookie/analytics consent decision (Cloudflare Web Analytics + Sentry browser SDK), withdrawal/warranty/disputes, Omnibus/price rules, waitlist consent wording, GPSR product safety (non-toy decorative + 10×2 mm small-magnet warnings + commercial-design licensing clearance), Polish JDG VAT/invoicing (`billing_data`), and data retention periods; update `SPEC.md`.
-  - [ ] Publish legal pages, wire footer links, add mandatory checkout wording (`"Zamówienie z obowiązkiem zapłaty"`) & required checkboxes, implement consent gate, and enable real retention cleanup in daily cron.
+  - [x] **Gate `G3` Planning:** Locked all 4 decisions in `SPEC.md` §5.8 (`LEGAL_CONSENT_VERSION = '2026-12-21-v1'`): strictly necessary cookies/storage only (zero analytics/marketing scripts in v1, no cookie popup), consumer receipts on `/kasa` with manual VAT invoice via email/inFakt, 14-day withdrawal + 2-year non-conformity warranty + model withdrawal form, GPSR (EU 2023/988) PLA + `10 × 2 mm` magnet warnings, processor list (incl. Resend US metadata / EU SCCs), and automated daily retention periods.
+  - [x] Published full Polish legal templates (`/regulamin`, `/polityka-prywatnosci`, `/cookies`, `/dostawa-i-zwroty`), updated `SiteFooter`/`BaseLayout` strictly-necessary notice linking to `/cookies`, added `migrations/0005_order_consent_version.sql`, enforced `acceptedTerms: z.literal(true)` + `"Zamawiam z obowiązkiem zapłaty"` CTA on `/kasa`, recorded `consent_version` on both orders & waitlist, updated GPSR safety blocks on `/produkty/[slug]` & `ProductChapter`, and enabled `runDataRetentionCleanup` in daily `03:00 UTC` cron.
+  - [ ] **Owner pre-launch step (before `M19`):** Replace all `[UZUPEŁNIJ: ...]` placeholders in `src/i18n/legal-pl.ts` (JDG legal name, NIP, optional REGON, registered & returns address, support email, external design license notes if any) and have an accountant/lawyer review the final documents before real sales.
 - **Verification & Acceptance Gate:**
-  - Legal & compliance checklist in `SPEC.md` §5.8 signed off; Playwright E2E verifies checkout rejects missing legal acknowledgments and `consent_version` is recorded on waitlist/orders.
+  - [x] `pnpm db:migrate:local` applied `0005_order_consent_version.sql`; `pnpm check:invariants` `I1`–`I4` OK.
+  - [x] `check-contrast` (`20/20` AA pairs, fonts `49,076` B `<= 61,440` B), `astro check` (`199` files, `0` errors/warnings/hints), `104/104` unit tests, `32/32` `workerd` D1 integration tests (incl. order PII anonymization `> 6y` preserving `I4` + unreferenced hold/outbox/waitlist/payment_events/audit_log cleanup + `03:00 UTC` cron), `inventory.ts` branch coverage **`93.75%`** (`100%` stmts/funcs/lines), **`43/43`** Playwright E2E tests (all 4 legal pages axe WCAG 2.1 AA clean at `360px` with keyboard-scrollable tables, GPSR + magnet warnings, `"Zamawiam z obowiązkiem zapłaty"`, unchecked terms blocking, `400 VALIDATION_FAILED` API guard, zero analytics scripts), Home JS **`29.31 KB` gz** (`<= 70 KB`), CSS **`8.69 KB` gz** (`<= 25 KB`), `LEGAL_LEAKED_TO_CLIENT=false`.
 
 ---
 

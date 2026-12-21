@@ -153,7 +153,16 @@ export default function WaitlistForm({ source = 'home' }: Props) {
 
       {getTurnstileSiteKey() && <div ref={turnstileContainerRef} />}
 
-      <p class="text-xs text-[var(--text-muted)]">{pl.waitlist.consentNote}</p>
+      <p class="text-xs leading-relaxed text-[var(--text-muted)]">
+        {pl.waitlist.consentPrefix}{' '}
+        <a
+          href="/polityka-prywatnosci"
+          class="font-medium text-[var(--text-secondary)] underline underline-offset-2"
+        >
+          {pl.waitlist.consentPrivacyLink}
+        </a>
+        {pl.waitlist.consentSuffix}
+      </p>
 
       <div aria-live="polite" class="min-h-[1.5rem]">
         {error && (

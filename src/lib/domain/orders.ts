@@ -14,6 +14,7 @@ import {
   getCurrentReservation,
   reacquireStockForLatePayment,
 } from './inventory';
+import { LEGAL_CONSENT_VERSION } from './legal';
 import {
   maskEmail,
   maskFullName,
@@ -31,6 +32,7 @@ export interface CreateOrderInput {
   shippingData:
     | { lockerCode: string; lockerAddress?: string }
     | { street: string; postalCode: string; city: string };
+  consentVersion?: string;
 }
 
 export interface OrderSummaryResult {
@@ -216,12 +218,13 @@ export async function createOrderFromHold(
     const accessToken = generateRandomToken(16);
     const accessTokenHash = await sha256Hex(accessToken);
     const retryTotalMinor = existing.subtotal_minor + shippingOption.priceMinor;
+    const consentVersion = params.input.consentVersion ?? LEGAL_CONSENT_VERSION;
 
     await db
       .prepare(
         `UPDATE orders
          SET email = ?, full_name = ?, phone = ?, shipping_method = ?, shipping_data = ?,
-             shipping_minor = ?, total_minor = ?, access_token_hash = ?
+             shipping_minor = ?, total_minor = ?, access_token_hash = ?, consent_version = ?
          WHERE id = ? AND status = 'pending_payment'`,
       )
       .bind(
@@ -233,6 +236,7 @@ export async function createOrderFromHold(
         shippingOption.priceMinor,
         retryTotalMinor,
         accessTokenHash,
+        consentVersion,
         existing.id,
       )
       .run();
@@ -299,6 +303,7 @@ export async function createOrderFromHold(
   const accessToken = generateRandomToken(16);
   const accessTokenHash = await sha256Hex(accessToken);
   const year = new Date(nowMs).getUTCFullYear();
+  const consentVersion = params.input.consentVersion ?? LEGAL_CONSENT_VERSION;
 
   await db.batch([
     db.prepare("UPDATE counters SET value = value + 1 WHERE name = 'order_number'"),
@@ -306,10 +311,10 @@ export async function createOrderFromHold(
       .prepare(
         `INSERT INTO orders
            (id, public_number, status, reservation_id, email, full_name, phone, shipping_method, shipping_data,
-            subtotal_minor, shipping_minor, total_minor, currency, access_token_hash, created_at)
+            subtotal_minor, shipping_minor, total_minor, currency, access_token_hash, created_at, consent_version)
          VALUES
            (?, 'PYC-' || ? || '-' || printf('%04d', (SELECT value FROM counters WHERE name = 'order_number')),
-            'pending_payment', ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PLN', ?, ?)`,
+            'pending_payment', ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PLN', ?, ?, ?)`,
       )
       .bind(
         orderId,
@@ -325,6 +330,7 @@ export async function createOrderFromHold(
         totalMinor,
         accessTokenHash,
         nowMs,
+        consentVersion,
       ),
     ...detailItems.map((item) =>
       db
@@ -349,7 +355,12 @@ export async function createOrderFromHold(
       action: 'order.created',
       entityId: orderId,
       before: null,
-      after: { status: 'pending_payment', reservationId: reservation.id, totalMinor },
+      after: {
+        status: 'pending_payment',
+        reservationId: reservation.id,
+        totalMinor,
+        consentVersion,
+      },
     }),
   ]);
 

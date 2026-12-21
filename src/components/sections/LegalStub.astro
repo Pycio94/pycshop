@@ -1,49 +1,189 @@
 ---
+import { legalDocuments, legalMeta, type LegalSlug } from '../../i18n/legal-pl';
 import { pl } from '../../i18n/pl';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { buildBreadcrumbJsonLd } from '../../lib/seo/structured-data';
 import Badge from '../ui/Badge.astro';
 import Button from '../ui/Button.astro';
 
-export type LegalSlug = keyof typeof pl.legal.pages;
+export type { LegalSlug };
 
 interface Props {
   slug: LegalSlug;
 }
 
 const { slug } = Astro.props;
-const page = pl.legal.pages[slug];
+const doc = legalDocuments[slug];
 const canonicalPath = `/${slug}`;
 const siteUrl = Astro.site?.toString() ?? 'https://pycshop-staging.krepiec15.workers.dev';
+
+const siblingLinks: Array<{ slug: LegalSlug; label: string }> = [
+  { slug: 'regulamin', label: pl.footer.terms },
+  { slug: 'polityka-prywatnosci', label: pl.footer.privacy },
+  { slug: 'cookies', label: pl.footer.cookies },
+  { slug: 'dostawa-i-zwroty', label: pl.footer.shipping },
+];
 
 const jsonLd = [
   buildBreadcrumbJsonLd(siteUrl, [
     { name: pl.breadcrumbs.home, path: '/' },
-    { name: page.heading, path: canonicalPath },
+    { name: doc.heading, path: canonicalPath },
   ]),
 ];
 ---
 
 <BaseLayout
-  title={page.title}
-  description={page.description}
+  title={doc.title}
+  description={doc.description}
   canonicalPath={canonicalPath}
   jsonLd={jsonLd}
 >
-  <article class="mx-auto max-w-[var(--container-max)] px-4 py-12 sm:px-6 sm:py-16">
-    <div class="surface-raised max-w-3xl space-y-5 rounded-[var(--radius-lg)] p-6 sm:p-10">
-      <Badge tone="warn">{pl.legal.noticeEyebrow}</Badge>
-      <h1 class="text-[var(--text-3xl)] leading-tight font-bold tracking-tight text-[var(--text-primary)]">
-        {page.heading}
-      </h1>
-      <p class="text-[var(--text-base)] leading-relaxed text-[var(--text-secondary)]">
-        {pl.legal.draftNotice}
-      </p>
-      <div class="pt-2">
+  <article class="mx-auto max-w-[var(--container-max)] px-4 py-10 sm:px-6 sm:py-14">
+    <div class="mx-auto max-w-4xl space-y-6">
+      <header class="surface-raised space-y-4 rounded-[var(--radius-lg)] p-6 sm:p-10">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <Badge tone="accent">{legalMeta.versionLabel}</Badge>
+        </div>
+        <h1 class="text-[var(--text-3xl)] leading-tight font-bold tracking-tight text-[var(--text-primary)]">
+          {doc.heading}
+        </h1>
+        <p class="max-w-[65ch] text-[var(--text-base)] leading-relaxed text-[var(--text-secondary)]">
+          {doc.lead}
+        </p>
+
+        <aside
+          role="note"
+          data-legal-placeholder-notice
+          class="rounded-[var(--radius-md)] border border-[var(--border-control)] bg-[var(--bg-canvas)] px-4 py-3 text-xs leading-relaxed text-[var(--text-secondary)]"
+        >
+          <p class="font-semibold text-[var(--text-primary)]">{legalMeta.sellerNoticeTitle}</p>
+          <p class="mt-1">{legalMeta.sellerNoticeBody}</p>
+        </aside>
+
+        <nav aria-label={legalMeta.tocHeading} class="border-t border-[var(--border-subtle)] pt-4">
+          <h2 class="text-xs font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+            {legalMeta.tocHeading}
+          </h2>
+          <ol class="m-0 mt-2 grid list-none gap-1 p-0 text-sm sm:grid-cols-2">
+            {doc.sections.map((section) => (
+              <li>
+                <a
+                  href={`#${section.id}`}
+                  class="inline-flex min-h-[44px] items-center text-[var(--text-secondary)] underline-offset-4 hover:text-[var(--text-primary)] hover:underline"
+                >
+                  {section.heading}
+                </a>
+              </li>
+            ))}
+          </ol>
+        </nav>
+      </header>
+
+      <div class="space-y-4">
+        {doc.sections.map((section) => (
+          <section
+            id={section.id}
+            class="surface-raised scroll-mt-24 space-y-3 rounded-[var(--radius-lg)] p-5 sm:p-8"
+          >
+            <h2 class="text-[var(--text-xl)] leading-snug font-bold text-[var(--text-primary)]">
+              {section.heading}
+            </h2>
+
+            {section.paragraphs?.map((paragraph) => (
+              <p class="max-w-[70ch] text-[var(--text-base)] leading-relaxed text-[var(--text-secondary)]">
+                {paragraph}
+              </p>
+            ))}
+
+            {section.items && section.items.length > 0 && (
+              <ul class="m-0 list-disc space-y-2 pl-5 text-[var(--text-base)] leading-relaxed text-[var(--text-secondary)]">
+                {section.items.map((item) => (
+                  <li>{item}</li>
+                ))}
+              </ul>
+            )}
+
+            {section.table && (
+              <div
+                role="region"
+                aria-label={section.table.caption}
+                tabindex="0"
+                class="overflow-x-auto rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+              >
+                <table class="w-full min-w-[30rem] border-collapse text-left text-sm">
+                  <caption class="border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-4 py-2.5 text-left text-xs font-semibold text-[var(--text-secondary)]">
+                    {section.table.caption}
+                  </caption>
+                  <thead>
+                    <tr class="border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70">
+                      {section.table.headers.map((header) => (
+                        <th
+                          scope="col"
+                          class="px-4 py-2.5 text-xs font-semibold tracking-wide text-[var(--text-primary)]"
+                        >
+                          {header}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {section.table.rows.map((row) => (
+                      <tr class="border-b border-[var(--border-subtle)] last:border-b-0">
+                        {row.map((cell, idx) =>
+                          idx === 0 ? (
+                            <th
+                              scope="row"
+                              class="px-4 py-3 align-top font-semibold text-[var(--text-primary)]"
+                            >
+                              {cell}
+                            </th>
+                          ) : (
+                            <td class="px-4 py-3 align-top text-[var(--text-secondary)]">{cell}</td>
+                          ),
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {section.copyBlock && (
+              <div class="space-y-2 rounded-[var(--radius-md)] border border-[var(--border-control)] bg-[var(--bg-canvas)] p-4">
+                <h3 class="text-xs font-semibold tracking-wide text-[var(--text-primary)] uppercase">
+                  {section.copyBlock.title}
+                </h3>
+                <pre class="m-0 overflow-x-auto whitespace-pre-wrap font-mono text-xs leading-relaxed text-[var(--text-primary)]">{section.copyBlock.body}</pre>
+              </div>
+            )}
+          </section>
+        ))}
+      </div>
+
+      <footer class="surface-raised flex flex-col gap-4 rounded-[var(--radius-lg)] p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+        <div class="space-y-2">
+          <p class="text-xs font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+            {legalMeta.relatedHeading}
+          </p>
+          <ul class="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-sm">
+            {siblingLinks
+              .filter((item) => item.slug !== slug)
+              .map((item) => (
+                <li>
+                  <a
+                    href={`/${item.slug}`}
+                    class="inline-flex min-h-[44px] items-center font-medium text-[var(--text-secondary)] underline-offset-4 hover:text-[var(--text-primary)] hover:underline"
+                  >
+                    {item.label}
+                  </a>
+                </li>
+              ))}
+          </ul>
+        </div>
         <Button href="/" variant="secondary">
           <span>{pl.errors.backHome}</span>
         </Button>
-      </div>
+      </footer>
     </div>
   </article>
 </BaseLayout>

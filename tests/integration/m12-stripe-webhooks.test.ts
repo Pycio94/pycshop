@@ -4,6 +4,7 @@ import initialMigrationSql from '../../migrations/0001_initial.sql?raw';
 import payloadHashMigrationSql from '../../migrations/0002_reservation_payload_hash.sql?raw';
 import waitlistTokensMigrationSql from '../../migrations/0003_waitlist_tokens.sql?raw';
 import parcelSizeXsMigrationSql from '../../migrations/0004_parcel_size_xs.sql?raw';
+import orderConsentMigrationSql from '../../migrations/0005_order_consent_version.sql?raw';
 import { STRIPE_API_BASE, StripePaymentProvider } from '../../src/lib/adapters/payments/stripe';
 import { APPENDIX_C_RAW_CATALOG } from '../../src/lib/cms/fixtures';
 import { parseCmsCatalog } from '../../src/lib/cms/schemas';
@@ -120,6 +121,7 @@ describe('M12 Stripe webhook & checkout lifecycle on real workerd + D1', () => {
       ...splitSql(payloadHashMigrationSql),
       ...splitSql(waitlistTokensMigrationSql),
       ...splitSql(parcelSizeXsMigrationSql),
+      ...splitSql(orderConsentMigrationSql),
     ];
     await env.DB.batch(stmts.map((s) => env.DB.prepare(s)));
     await applyCatalogSyncToD1(env.DB, catalog, { nowMs: liveNow - 3_600_000 });

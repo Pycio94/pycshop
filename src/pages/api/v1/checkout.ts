@@ -68,6 +68,9 @@ const CheckoutBaseFields = {
     .refine((value) => POLISH_PHONE_REGEX.test(value), {
       message: 'Podaj 9-cyfrowy numer telefonu (opcjonalnie z +48).',
     }),
+  acceptedTerms: z.literal(true, {
+    message: 'Zaakceptuj Regulamin i Politykę prywatności przed złożeniem zamówienia.',
+  }),
 };
 
 export const CheckoutInputSchema = z.discriminatedUnion('shippingMethod', [

@@ -181,11 +181,27 @@ const jsonLd = [
         </div>
       )}
 
-      {hasMagnetVariant && (
-        <p class="rounded-[var(--radius-sm)] bg-[var(--bg-sunken)] px-3.5 py-2.5 text-xs text-[var(--text-secondary)]">
-          {pl.product.safetyNote}
-        </p>
-      )}
+      <section
+        aria-labelledby="gpsr-safety-heading"
+        data-gpsr-safety
+        class="space-y-2 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-sunken)] px-3.5 py-3 text-xs leading-relaxed text-[var(--text-secondary)]"
+      >
+        <h2
+          id="gpsr-safety-heading"
+          class="text-xs font-semibold tracking-wide text-[var(--text-primary)] uppercase"
+        >
+          {pl.product.safetyHeading}
+        </h2>
+        <p>{pl.product.generalSafetyNote}</p>
+        {hasMagnetVariant && (
+          <p
+            data-gpsr-magnet-warning
+            class="rounded-[var(--radius-sm)] border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-2 font-medium text-[var(--text-primary)]"
+          >
+            {pl.product.magnetSafetyNote}
+          </p>
+        )}
+      </section>
 
       {product.videos.length > 0 && (
         <div class="space-y-3">

@@ -494,7 +494,7 @@ Column ownership is part of the design: the catalog sync writes only the sync-ow
 | `variants` | `id` (immutable Sanity surrogate `productId:variantKey`), `sku` (unique display code), `product_id`, `label`, `price_minor`, `edition_size`, `stock_adjustment`, `sold`, `reserved`, `max_per_order`, `parcel_size`, `weight_g`, `is_active` | Excerpt below. The core of inventory |
 | `reservations` | `id` (ULID), `session_hash`, `ip_hash`, `idempotency_key`, `status`, `created_at`, `expires_at`, `extended_at` | A "hold" on stock during checkout |
 | `reservation_items` | `reservation_id`, `variant_id`, `qty`, `unit_price_minor` | Price snapshot taken at hold time |
-| `orders` | `id` (ULID), `public_number`, `status`, `reservation_id` (unique FK to `reservations.id`), `email`, `full_name`, `phone`, `shipping_method`, `shipping_data` (JSON: locker code or address), `billing_data` (optional JSON: JDG VAT/NIP), `subtotal_minor`, `shipping_minor`, `total_minor`, `currency`, `access_token_hash`, `tracking_number`, timestamps (`created_at`, `paid_at`, `shipped_at`, `cancelled_at`), `notes` | `public_number` comes from the `counters` table, incremented inside the order batch |
+| `orders` | `id` (ULID), `public_number`, `status`, `reservation_id` (unique FK to `reservations.id`), `email`, `full_name`, `phone`, `shipping_method`, `shipping_data` (JSON: locker code or address), `billing_data` (optional JSON: JDG VAT/NIP), `subtotal_minor`, `shipping_minor`, `total_minor`, `currency`, `access_token_hash`, `tracking_number`, timestamps (`created_at`, `paid_at`, `shipped_at`, `cancelled_at`), `notes`, `consent_version` (accepted legal terms/privacy version, M14 / Gate G3) | `public_number` comes from the `counters` table, incremented inside the order batch |
 | `order_items` | `order_id`, `variant_id`, `sku`, `title_snapshot`, `label_snapshot`, `unit_price_minor`, `qty` | Snapshots keep old orders correct if the catalog changes |
 | `payments` | `id`, `order_id`, `provider`, `provider_ref` (unique), `status`, `amount_minor`, `currency`, timestamps | **DEFERRED placeholder.** Final shape set in the payments step |
 | `payment_events` | `provider`, `event_id` (primary key together), `type`, `received_at`, `processed_at`, `outcome` | **DEFERRED placeholder.** Idempotency record for webhooks |
@@ -723,7 +723,7 @@ One cron trigger runs every minute (Free tier allows up to 3 Cron Triggers per W
 | Process email outbox | Every minute | Send due emails, retry with backoff, dead-letter and alert |
 | Drop alert | Every minute, when `announce_at <= now` and `announced_at` is empty | Queue the opening alert to confirmed subscribers |
 | Reconcile | Daily, about 03:00 UTC | Run `check-invariants` (I3, I4). Alert on mismatch |
-| Cleanup | Daily | Remove stale pending subscribers and old unreferenced rows (rate limiting is non-D1) |
+| Cleanup | Daily (`03:00 UTC`) | Automated retention cleanup (`src/lib/domain/legal.ts`): anonymize terminal orders > 6 years (2190 days), delete unreferenced expired/released holds > 30 days, sent outbox > 30 days, dead-letter outbox > 90 days, pending waitlist > 7 days, unsubscribed waitlist > 30 days, payment events > 180 days, audit log > 730 days (rate limiting is non-D1) |
 
 **M0 spike (verified):** `@astrojs/cloudflare@15` uses `cloudflare.config.ts` (`cf/config`) instead of `wrangler.jsonc`, exposes `DB` via `import { env } from 'cloudflare:workers'` (not `Astro.locals.runtime`), and supports a custom `entrypoint` (`src/worker/entrypoint.ts`) wrapping `@astrojs/cloudflare/entrypoints/server` fetch alongside `scheduled()` in a single Worker (`586.54 KiB` uncompressed / `155.10 KiB` gzip upload; local D1 health query ~1 ms). No separate cron Worker is needed.
 
@@ -911,26 +911,39 @@ Rules: never commit secrets. Never give a secret a `PUBLIC_` prefix. Read secret
 - Store IP addresses only as salted hashes, for rate limiting and abuse analysis.
 - Logs never contain emails, names, phone numbers, or addresses. Use order ids instead.
 - Backups are encrypted before they are stored (section 6.5).
-- A retention job placeholder exists. Real retention periods come from the legal step.
-- Processors to list in the legal step: Cloudflare, Sanity, Resend, Sentry, GitHub, the payment provider, and the carrier.
+- **Automated retention job:** runs daily at `03:00 UTC` via `runDataRetentionCleanup()` in `src/lib/domain/legal.ts` (periods finalized in section 5.8).
+- Processors listed in `/polityka-prywatnosci`: Cloudflare, Sanity (EU Belgium), Stripe (EU), InPost (Poland), Resend (US metadata transfer with EU SCCs `[V8]`), Sentry (EU Germany), and GitHub.
 
-### 5.8 Legal and compliance (DEFERRED)
+### 5.8 Legal and compliance (Gate G3 finalized — technical templates)
 
-This specification makes **no legal claims**. The topics below are to be researched and planned in gate G3, with primary sources and, where needed, an accountant or lawyer:
+> [!IMPORTANT]
+> Legal copy shipped in `src/i18n/legal-pl.ts` is a **technical compliance template** (not formal legal advice). Before enabling live production sales in `M19`, the owner must replace every `[UZUPEŁNIJ: ...]` placeholder with exact JDG registration details and have the final documents reviewed by an accountant or lawyer.
 
-- Terms of sale, privacy notice, cookie and analytics consent, and the delivery and returns page.
-- Mandatory pre-contract information and checkout wording, including the "order with obligation to pay" button.
-- Right of withdrawal and its exceptions, warranty and complaints, and dispute-resolution information.
-- Price display rules (final prices, VAT, discounts).
-- Newsletter and waitlist consent wording and proof of consent.
-- Product safety information for consumer goods (GPSR, including decorative non-toy warnings and small-magnet cautions for 10×2 mm magnet variants) and commercial-licensing clearance for any non-original designs.
-- Accessibility obligations (technical target already set in section 2.10).
-- Invoicing, VAT status handling, and fiscal rules for online sales.
-- Data retention periods and processor agreements.
+**Locked Gate G3 decisions (`LEGAL_CONSENT_VERSION = '2026-12-21-v1'`):**
 
-**Hooks already in the architecture:** reserved legal page URLs; footer links slot; a consent gate slot in the base layout for any non-essential script; `consent_version` on waitlist rows; order and item snapshots; the audit log; the retention job placeholder; and `noindex` handling for transactional pages.
+- **Legal pages (real Polish content at reserved URLs):** `/regulamin`, `/polityka-prywatnosci`, `/cookies`, `/dostawa-i-zwroty` rendered from `src/i18n/legal-pl.ts` via `src/components/sections/LegalStub.astro`.
+- **Cookies & analytics:** **Strictly necessary storage only in v1** (`__Host-sid` HttpOnly session cookie + `cart:v1` localStorage; Turnstile on checkout/waitlist; InPost Geowidget on `/kasa` only when the map dialog opens). **Zero analytics or marketing scripts in v1** — Cloudflare Web Analytics and the Sentry browser SDK remain disabled in v1, so no cookie-consent popup is required. `SiteFooter` (`data-consent-slot`) displays a strictly-necessary notice linking to `/cookies`.
+- **Checkout wording & proof of consent:** Submit CTA reads **`"Zamawiam z obowiązkiem zapłaty"`** (`Ustawa o prawach konsumenta` art. 17 ust. 3). A mandatory unchecked-by-default checkbox acknowledging `/regulamin` and `/polityka-prywatnosci` is enforced both client-side and server-side (`acceptedTerms: z.literal(true)` in `CheckoutInputSchema`). `orders.consent_version` (`migrations/0005_order_consent_version.sql`) and `audit_log` record `LEGAL_CONSENT_VERSION` on every order.
+- **Invoicing & receipts:** Consumer receipts (`paragon / dowód zakupu`) only on `/kasa` (no NIP fields on `/kasa`; `orders.billing_data` stays in D1 for optional future use). Buyers who need a VAT invoice email support after purchase (manual inFakt JDG workflow explained in `/regulamin` and noted on `/kasa`).
+- **Pricing, withdrawal & warranty:** Final gross PLN prices (Omnibus 30-day lowest-price rule documented for promotions). Standard **14-day Polish consumer right of withdrawal** with a copyable Polish model withdrawal form (`Wzór formularza odstąpienia od umowy`) on `/dostawa-i-zwroty` and referenced from `/regulamin`, plus **2-year statutory non-conformity warranty** (`niezgodność towaru z umową`) and ADR/ODR information.
+- **Waitlist consent (RODO / PKE):** Double opt-in wording on `WaitlistForm.tsx` linking to `/polityka-prywatnosci`, explaining one-click unsubscribe, and recording `LEGAL_CONSENT_VERSION` in `waitlist_subscribers.consent_version`.
+- **Product safety (GPSR — EU 2023/988) & licensing:** Every `/produkty/[slug]` page displays a decorative non-toy + heat (`> 55°C`) PLA care/safety notice. Magnet variants display an enhanced `10 × 2 mm` small neodymium magnet swallowing-hazard warning. Commercial-licensing status for non-original designs is noted in `/regulamin`.
+- **Processors (disclosed in `/polityka-prywatnosci`):** Cloudflare (Workers, EU D1, Turnstile), Stripe (payments, EU), InPost (delivery & Geowidget, Poland), Resend (email — explicitly noting US metadata processing under EU SCCs `[V8]`), Sentry (server errors, EU Germany — no PII), Sanity (static catalog CMS, EU Belgium — no buyer data), and GitHub (code & CI — no buyer data).
 
-**Launch blocker:** yes. No real sales before G3 is complete.
+**Automated data retention schedule (daily `03:00 UTC` cron, `RETENTION_DAYS` in `src/lib/domain/legal.ts`):**
+
+| Data / Table | Retention | Action after expiry |
+| --- | --- | --- |
+| `orders` (terminal: `delivered`, `cancelled`, `expired`, `refunded`) | `2190` days (6 years / 5 full Polish tax years) | Anonymize buyer PII in place (`email`, `full_name`, `phone`, `shipping_data`, `billing_data`, `notes`); preserve `status` & `order_items` so `I4` stays valid |
+| `reservations` + `reservation_items` (unreferenced `expired` / `released`) | `30` days | Delete child items then hold row only where no order references `reservations.id` |
+| `email_outbox` (`sent`) | `30` days | Delete |
+| `email_outbox` (`dead_letter`) | `90` days | Delete |
+| `waitlist_subscribers` (`pending`) | `7` days | Delete (`cleanupStalePendingSubscribers`) |
+| `waitlist_subscribers` (`unsubscribed`) | `30` days | Delete |
+| `payment_events` | `180` days | Delete |
+| `audit_log` | `730` days (2 years) | Delete |
+
+**Launch blocker:** technical implementation done in `G3 / M14`; owner must complete `[UZUPEŁNIJ: ...]` placeholders and accountant/lawyer sign-off before real sales in `M19`.
 
 ---
 
@@ -992,7 +1005,7 @@ Test data uses deterministic fixtures and a fake clock for anything time-depende
 - **Logs:** Workers Logs with structured JSON (`event`, `requestId`, `route`, `status`, `ms`). No personal data.
 - **Uptime:** a free monitor checks `/api/health` and `/` every few minutes and alerts by email and phone push `[V15]`.
 - **Business alerts** (email to the owner): `refund_required`, reconcile mismatch, outbox dead-letter, unusual hold-expiry rate, and free-tier usage above 70 percent from a weekly check.
-- **Real-user performance:** Cloudflare Web Analytics for LCP, CLS, and INP `[V15]`. Enabling it in production depends on the DEFERRED consent decision.
+- **Real-user performance:** Cloudflare Web Analytics is **disabled in v1** (Gate G3 decision: strictly necessary storage only, zero analytics scripts, no cookie banner). Revisit only if future business needs justify a consent flow.
 - **During a drop:** keep `/admin`, the Sentry live feed, and the uptime page open.
 
 ### 6.5 Backups and recovery
@@ -1077,9 +1090,9 @@ Standard commands (defined in M0): `pnpm dev`, `pnpm check` (lint, typecheck, te
 | M9 | Waitlist and email foundation | M1, M5 | M | Done (DNS pending domain) |
 | M10 | Admin (operations) area | M5, M7 | L | Done (Access app setup pending dashboard) |
 | M11 | Order lifecycle with the fake payment provider | M7, M8, M9, M10 | L | Done |
-| G1, M12 | Payments: planning, then implementation | M11 | L | Blocked until planned |
-| G2, M13 | Shipping: planning, then implementation | M11 | M | Blocked until planned |
-| G3, M14 | Legal and compliance pack | M4, M9, M11 | L | Blocked until planned |
+| G1, M12 | Payments: planning, then implementation | M11 | L | Done (live-verified on staging) |
+| G2, M13 | Shipping: planning, then implementation | M11 | M | Done (live-verified on staging) |
+| G3, M14 | Legal and compliance pack | M4, M9, M11 | L | Done (templates pending owner JDG details & legal sign-off before M19) |
 | M15 | Security hardening | M12, M13, M14 | M | Not started |
 | M16 | Backups, alerts, and runbook | M5, M11 | M | Not started |
 | M17 | Performance and accessibility pass on real devices | M4, M8, M10 | M | Not started |
@@ -1181,9 +1194,9 @@ Numbered editions ("No. 7 of 20") assigned at fulfilment; randomized lottery win
 | --- | --- | --- | --- |
 | Payments | Provider, methods, fees, checkout experience, webhooks, refunds, receipts | **Resolved in G1 / M12:** Stripe Poland Hosted Checkout (`checkout.stripe.com`), `card`/`blik`/`p24`, one-time hold extension, API confirmation, refunds, manual JDG invoicing (inFakt) | Done in code (live keys needed for M19) |
 | Shipping automation | Carrier API labels, tracking events, courier option, final price table | **v1 manual flow resolved in G2 / M13:** `XS` Mini / `A` / `B` / `C` size & weight gating, free Paczkomat `>= 200 zł`, lazy Geowidget v5 modal on `/kasa`, carrier-ready copy block + tracking link | Manual flow done; API automation post-v1 |
-| Legal and compliance | Documents, checkout wording, withdrawal handling, consent, cookies and analytics, invoicing, VAT and fiscal handling, retention, processors, product safety | Reserved URLs, consent gate slot, `consent_version`, order snapshots, audit log, retention job placeholder | Yes (G3, M14) |
-| Analytics | Whether to enable Cloudflare Web Analytics in production, and under which consent model | Planned in D15, disabled in production until decided | With G3 |
-| Invoices | Invoice generation and delivery, buyer tax identification fields | Order snapshots, email outbox | With G3 |
+| Legal and compliance | Documents, checkout wording, withdrawal handling, consent, cookies and analytics, invoicing, VAT and fiscal handling, retention, processors, product safety | **Resolved technically in G3 / M14:** Polish legal pages (`2026-12-21-v1`), `"Zamawiam z obowiązkiem zapłaty"`, mandatory `acceptedTerms` + `orders.consent_version`, GPSR warnings, strictly-necessary cookies only, automated retention cron | Owner `[UZUPEŁNIJ]` details + legal/accountant sign-off before M19 |
+| Analytics | Whether to enable Cloudflare Web Analytics in production, and under which consent model | **Resolved in G3:** disabled in v1 (zero analytics scripts, no cookie banner) | No |
+| Invoices | Invoice generation and delivery, buyer tax identification fields | **Resolved in G3:** consumer receipts on `/kasa`; manual VAT invoice via email/inFakt (`orders.billing_data` kept for future use) | No |
 | Internationalization | Other languages and currencies | Single UI dictionary, currency column | No (post-launch) |
 
 ---
