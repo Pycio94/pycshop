@@ -110,7 +110,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          table_count_raw="$(pnpm exec cf d1 query "$PROD_D1_DATABASE_ID" -m production --sql "SELECT COUNT(*) AS cnt FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'" 2>/dev/null || echo '[]')"
+          table_count_raw="$(pnpm exec cf d1 query "$PROD_D1_DATABASE_ID" -m production --sql "SELECT COUNT(*) AS cnt FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'" 2>/dev/null || echo '[]')"
           table_count="$(node -e 'try { const p = JSON.parse(process.argv[1]); const r = Array.isArray(p) ? p[0]?.results?.[0] : p?.results?.[0]; console.log(Number(r?.cnt ?? 0)); } catch { console.log(0); }' "$table_count_raw")"
           echo "Existing production table count: ${table_count}"
 

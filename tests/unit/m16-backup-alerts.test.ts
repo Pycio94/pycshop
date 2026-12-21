@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it, vi } from 'vitest';
-import { exportLocalSqliteToSql } from '../../scripts/export-d1';
+import { exportLocalSqliteToSql, exportRemoteD1ToSql } from '../../scripts/export-d1';
 import { sendSecondaryOwnerAlert } from '../../src/lib/http/alerts';
 import {
   decryptBackupBytes,
@@ -105,5 +105,60 @@ describe('M16 backup encryption, SQLite export, and secondary owner alerts', () 
       fetchImpl: failingFetch,
     });
     expect(failed.webhookSent).toBe(false);
+  });
+
+  it('polls remote D1 export API and reads nested result.result.signed_url', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            success: true,
+            result: {
+              status: 'active',
+              at_bookmark: 'bm-001',
+              messages: ['Creating export'],
+            },
+          }),
+          { status: 200 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            success: true,
+            result: {
+              status: 'complete',
+              at_bookmark: 'bm-001',
+              messages: ['Export complete'],
+              result: {
+                filename: 'dump.sql',
+                signed_url: 'https://r2.example.test/dump.sql',
+              },
+            },
+          }),
+          { status: 200 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response('CREATE TABLE orders (id TEXT PRIMARY KEY);', { status: 200 }),
+      );
+
+    const out = await exportRemoteD1ToSql({
+      accountId: 'acc-1',
+      databaseId: 'db-1',
+      apiToken: 'tok-1',
+      pollIntervalMs: 1,
+      fetchImpl: fetchMock,
+    });
+
+    expect(out.bookmark).toBe('bm-001');
+    expect(out.sql).toContain('CREATE TABLE orders');
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({
+      output_format: 'polling',
+      current_bookmark: 'bm-001',
+    });
+    expect(String(fetchMock.mock.calls[2]?.[0])).toBe('https://r2.example.test/dump.sql');
   });
 });

@@ -134,6 +134,11 @@ interface D1ExportPollResponse {
     signed_url?: string;
     at_bookmark?: string;
     error?: string;
+    messages?: string[];
+    result?: {
+      signed_url?: string;
+      filename?: string;
+    };
   };
 }
 
@@ -146,9 +151,11 @@ export async function exportRemoteD1ToSql(params: {
   apiToken: string;
   timeoutMs?: number;
   pollIntervalMs?: number;
+  fetchImpl?: typeof fetch;
 }): Promise<{ sql: string; bookmark?: string }> {
   const timeoutMs = params.timeoutMs ?? 120_000;
   const pollIntervalMs = params.pollIntervalMs ?? 2_000;
+  const fetchFn = params.fetchImpl ?? fetch;
   const endpoint = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(params.accountId)}/d1/database/${encodeURIComponent(params.databaseId)}/export`;
   const startedAt = Date.now();
   let bookmark: string | undefined;
@@ -158,7 +165,7 @@ export async function exportRemoteD1ToSql(params: {
       ? { output_format: 'polling', current_bookmark: bookmark }
       : { output_format: 'polling' };
 
-    const res = await fetch(endpoint, {
+    const res = await fetchFn(endpoint, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${params.apiToken}`,
@@ -185,8 +192,12 @@ export async function exportRemoteD1ToSql(params: {
       bookmark = result.at_bookmark;
     }
 
-    if (result?.status === 'complete' && result.signed_url) {
-      const sqlRes = await fetch(result.signed_url);
+    if (result?.status === 'complete') {
+      const signedUrl = result.result?.signed_url ?? result.signed_url;
+      if (!signedUrl) {
+        throw new Error('D1 export completed without a signed_url.');
+      }
+      const sqlRes = await fetchFn(signedUrl);
       if (!sqlRes.ok) {
         throw new Error(`Failed to download D1 export SQL (HTTP ${sqlRes.status})`);
       }
