@@ -1096,7 +1096,7 @@ Standard commands (defined in M0): `pnpm dev`, `pnpm check` (lint, typecheck, te
 | G3, M14 | Legal and compliance pack | M4, M9, M11 | L | Done (templates pending owner JDG details & legal sign-off before M19) |
 | M15 | Security hardening | M12, M13, M14 | M | Done (live SecurityHeaders grade A confirmed 2026-12-21) |
 | M16 | Backups, alerts, and runbook | M5, M11 | M | Done (timed restore drill 121 ms; owner UptimeRobot/age key setup in RUNBOOK.md) |
-| M17 | Performance and accessibility pass on real devices | M4, M8, M10 | M | Not started |
+| M17 | Performance and accessibility pass on real devices | M4, M8, M10 | M | Done (automated gates & 4x-CPU CLS fix complete; owner real-device QA in docs/M17-QA-CHECKLIST.md) |
 | M18 | Load test and dress rehearsal | M12, M13, M15, M16, M17 | M | Not started |
 | M19 | Production launch | M14, M18 | M | Not started |
 

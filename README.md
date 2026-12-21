@@ -17,6 +17,8 @@ pnpm dev                 # Local Astro + workerd dev server
 pnpm build               # Static prerender + Worker bundle
 pnpm preview             # Local preview against built Worker & assets
 pnpm check               # ESLint, Prettier check, astro check, unit + Workers tests
+pnpm check:contrast      # Verify WCAG 2.1 AA token contrast pairs & font budget
+pnpm check:budgets       # Enforce SPEC.md §§2.4 & 2.6 bundle & transfer budgets (after build)
 pnpm test:unit           # Node unit tests (Vitest)
 pnpm test:integration    # Real workerd + local D1 tests (@cloudflare/vitest-plugin)
 pnpm test:e2e            # Playwright E2E tests against built preview server

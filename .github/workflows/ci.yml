@@ -39,11 +39,17 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: Check performance & bundle budgets
+        run: pnpm check:budgets
+
       - name: Install Playwright Chromium
         run: pnpm exec playwright install --with-deps chromium
 
       - name: Run Playwright E2E smoke tests
         run: pnpm test:e2e
+
+      - name: Run Lighthouse CI (blocking budgets)
+        run: npx --yes @lhci/cli@0.15.1 autorun --config=.lighthouserc.json
 
       - name: Dependency audit
         run: pnpm audit --audit-level=high

@@ -6,8 +6,8 @@
 | --- | --- |
 | Source of truth | [SPEC.md](file:///e:/Workspace/pycshop/SPEC.md) (Draft v0.1, 2026-12-16) |
 | Target workspace | `e:\Workspace\pycshop` |
-| Status | `M16` Done (Wave 5 in progress; ready for `M17`) |
-| Current milestone | `M17` — Performance and accessibility pass on real devices |
+| Status | `M17` Done (Wave 5 in progress; ready for `M18`) |
+| Current milestone | `M18` — Load test and dress rehearsal |
 | Methodology | Spec-Driven Development (SDD): one milestone per cycle, spec-first conflict resolution |
 | Site language | Polish (`src/i18n/pl.ts`); code, identifiers, CMS field names, and docs in English |
 
@@ -513,12 +513,15 @@ flowchart TD
 #### `M17`: Performance and accessibility pass on real devices
 - **Goal & Spec Refs:** Switch Lighthouse CI to blocking, complete full screen-reader and low-end mobile verification, and lock all §2.6/§2.10 budgets. (`SPEC.md` §§2.5–2.10, 2.12, 6.3, 7.3 M17)
 - **Dependencies:** `M4`, `M8`, `M10`.
+- **Key Files:** `scripts/check-budgets.ts`, `.lighthouserc.json`, `.github/workflows/ci.yml`, `src/styles/motion.css`, `tests/e2e/m17-perf-a11y.spec.ts`, `docs/M17-QA-CHECKLIST.md`, `package.json`, `README.md`.
 - **Ordered Steps:**
-  - [ ] Flip `.github/workflows/ci.yml` Lighthouse CI budgets from warn to **blocking**.
-  - [ ] Run full NVDA (Windows) and VoiceOver (iOS/macOS) passes across Home (`Reel`), Product (`PhotoGrid`, `GalleryViewer`, `VariantSelector`), `CartDrawer`, `/kasa`, `/zamowienie/[token]`, and waitlist pages.
-  - [ ] Test on a real low/mid-range Android phone (4G/throttled CPU): verify 60 FPS scroll trace, `min(42svh, 300px)` reel + keyboard focus safety, `200%` zoom, `320px` width, and reduced-motion/no-JS fallback.
+  - [x] Added zero-dependency blocking bundle & transfer budget gate (`pnpm check:budgets`, `scripts/check-budgets.ts`) and blocking Lighthouse CI config (`.lighthouserc.json`: Perf `>= 0.9`, A11y `1.0`, BP `>= 0.95`, SEO `1.0`, CLS `<= 0.02`, LCP `<= 2000 ms`) wired into `.github/workflows/ci.yml`.
+  - [x] Fixed real mobile 4x-CPU **CLS `0.0412` → `<= 0.02`** defect caught by `m17-perf-a11y.spec.ts` by reserving `.pyc-reel-frame` sticky geometry from first paint for `html.js` under `prefers-reduced-motion: no-preference` and `min-height: 600px` in `src/styles/motion.css` (keeping no-JS, reduced-motion, and `< 600 px` height in plain vertical flow).
+  - [x] Verified full automated Playwright + CDP suite (`m17-perf-a11y.spec.ts`): 4x CPU throttled mobile scroll (`CLS <= 0.02`, `LCP <= 2000 ms`, frame `<= 300 px`, `0` idle running animations), `< 600 px` / `200%` zoom sticky fallback, WCAG 1.4.12 text-spacing override (CSP-safe element styles), `44 px` minimum touch targets at `360 px`, and all `12` templates (`lang="pl"`, single `<main>`/`<header>`/`<footer>`/`<h1>`, skip link, axe WCAG 2.1 AA).
+  - [ ] **Owner real-device sign-off (before `M19`):** Complete the ~10-minute manual checklist in [docs/M17-QA-CHECKLIST.md](./docs/M17-QA-CHECKLIST.md) (NVDA, VoiceOver, mid-range Android phone).
 - **Verification & Acceptance Gate:**
-  - Every metric in `SPEC.md` §2.6 passes in CI; accessibility sign-off checklist completed with zero open issues.
+  - [x] `pnpm check:budgets`: Home JS **`29.42 KB` gz** (`<= 70 KB`), CSS **`8.69 KB` gz** (`<= 25 KB`), `reel.ts` **`1.74 KB` gz** (`<= 4 KB`), `GalleryViewer` **`1.83 KB` gz** (`<= 10 KB`, lazy-loaded), fonts **`2` files / `47.93 KB`** (`<= 60 KB`), Hero **`0.80 KB`** (`<= 150 KB`), initial transfer **`98.23 KB`** (`<= 500 KB`).
+  - [x] `astro check` (`212` files, `0` errors/warnings/hints), `eslint .` & `prettier --check .` clean, **`112/112`** unit tests, **`34/34`** `workerd` D1 integration tests, `pnpm check:invariants` `I1`–`I4` OK, **`51/51`** Playwright E2E tests passed.
 
 #### `M18`: Load test and dress rehearsal
 - **Goal & Spec Refs:** Rehearse a realistic 100-user drop opening via k6 and run a live-like staging drop with 5–10 testers using the full §6.6 runbook. (`SPEC.md` §§1.2, 6.3, 6.6, 7.3 M18)

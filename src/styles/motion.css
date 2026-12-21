@@ -98,8 +98,15 @@ html.reveal-fallback [data-reveal] {
 }
 
 @media (prefers-reduced-motion: no-preference) and (min-height: 600px) {
-  html.js .pyc-reel[data-reel-mode='sticky'] {
+  /* Reserve final sticky stage geometry from first paint when JS is active so mobile/desktop CLS = 0. */
+  html.js .pyc-reel {
     align-items: start;
+  }
+
+  html.js .pyc-reel-frame {
+    max-height: min(42svh, 300px);
+    aspect-ratio: var(--reel-aspect);
+    margin-inline: auto;
   }
 
   html.js .pyc-reel[data-reel-mode='sticky'] .pyc-reel-stage {
@@ -108,12 +115,6 @@ html.reveal-fallback [data-reveal] {
     z-index: 20;
     padding-bottom: var(--space-2);
     background-color: var(--bg-canvas);
-  }
-
-  html.js .pyc-reel[data-reel-mode='sticky'] .pyc-reel-frame {
-    max-height: min(42svh, 300px);
-    aspect-ratio: var(--reel-aspect);
-    margin-inline: auto;
   }
 
   html.js .pyc-reel[data-reel-mode='sticky'] .pyc-reel-inline-figure {
@@ -133,23 +134,26 @@ html.reveal-fallback [data-reveal] {
   }
 
   @media (min-width: 1024px) {
-    html.js .pyc-reel[data-reel-mode='sticky'] {
+    html.js .pyc-reel {
       grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr);
       gap: var(--space-7);
     }
 
-    html.js .pyc-reel[data-reel-mode='sticky'] .pyc-reel-stage {
+    html.js .pyc-reel .pyc-reel-stage {
       order: 2;
+    }
+
+    html.js .pyc-reel[data-reel-mode='sticky'] .pyc-reel-stage {
       top: calc(var(--header-h) + 1.5rem);
       padding-bottom: 0;
       background-color: transparent;
     }
 
-    html.js .pyc-reel[data-reel-mode='sticky'] .pyc-reel-flow {
+    html.js .pyc-reel .pyc-reel-flow {
       order: 1;
     }
 
-    html.js .pyc-reel[data-reel-mode='sticky'] .pyc-reel-frame {
+    html.js .pyc-reel-frame {
       max-height: calc(100svh - var(--header-h) - 5.5rem);
     }
 
