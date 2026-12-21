@@ -22,6 +22,7 @@
     "test:unit": "vitest run",
     "test:integration": "vitest run --config vitest.workers.config.ts",
     "test:e2e": "playwright test",
+    "test:load": "node --experimental-strip-types scripts/load-test-drop.ts",
     "db:migrate:local": "cf d1 migrations apply f28b8211-bd91-400e-bb4e-d2a76c58beda --local",
     "db:seed": "node --experimental-strip-types scripts/seed-dev.ts",
     "sync:catalog": "node --experimental-strip-types scripts/sync-catalog.ts",

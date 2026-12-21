@@ -13,6 +13,7 @@ export default tseslint.config(
       'studio/**',
       'playwright-report/**',
       'test-results/**',
+      'tests/load/**',
     ],
   },
   js.configs.recommended,

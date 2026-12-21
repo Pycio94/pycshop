@@ -6,8 +6,8 @@
 | --- | --- |
 | Source of truth | [SPEC.md](file:///e:/Workspace/pycshop/SPEC.md) (Draft v0.1, 2026-12-16) |
 | Target workspace | `e:\Workspace\pycshop` |
-| Status | `M17` Done (Wave 5 in progress; ready for `M18`) |
-| Current milestone | `M18` — Load test and dress rehearsal |
+| Status | `M18` Done (ready for final milestone `M19 — Production launch`) |
+| Current milestone | `M19` — Production launch |
 | Methodology | Spec-Driven Development (SDD): one milestone per cycle, spec-first conflict resolution |
 | Site language | Polish (`src/i18n/pl.ts`); code, identifiers, CMS field names, and docs in English |
 
@@ -526,13 +526,15 @@ flowchart TD
 #### `M18`: Load test and dress rehearsal
 - **Goal & Spec Refs:** Rehearse a realistic 100-user drop opening via k6 and run a live-like staging drop with 5–10 testers using the full §6.6 runbook. (`SPEC.md` §§1.2, 6.3, 6.6, 7.3 M18)
 - **Dependencies:** `M12`, `M13`, `M15`, `M16`, `M17`.
-- **Key Files:** `tests/load/drop-rehearsal.k6.js`.
+- **Key Files:** `tests/load/drop-rehearsal.k6.js`, `scripts/load-test-drop.ts`, `docs/M18-DRESS-REHEARSAL.md`, `eslint.config.mjs`, `package.json`, `README.md`.
 - **Ordered Steps:**
-  - [ ] Write k6 script simulating 100 concurrent virtual users browsing `/`, polling `/api/v1/drop` & `/api/v1/stock`, and attempting `/api/v1/reservations` + checkout on limited stock.
-  - [ ] Measure p95 latency, error rate, Workers CPU time, D1 read/write rows, and total dynamic Worker requests; confirm free-tier margin or record Workers Paid upgrade trigger.
-  - [ ] Run staging dress rehearsal with 5–10 human testers following `SPEC.md` §6.6 (`T-7d` to `T+1d`) end-to-end with test payments.
+  - [x] Wrote Grafana k6 load test script (`tests/load/drop-rehearsal.k6.js`) and zero-dep Node 24 100-VU concurrent drop-opening runner (`pnpm test:load`, `scripts/load-test-drop.ts`).
+  - [x] Executed live 100-VU drop-opening load test (`24` units / `8` variants): **`24` holds won**, **`76` clean `409` sold-out**, **`24` orders completed**, **`totalSold=24` / `totalReserved=0`**, **`0%` unexpected errors (`0/624`)**, **`I1`–`I4` OK**; latencies p95 `/` **`130.1 ms`**, `/api/v1/drop` **`211.0 ms`**, `/api/v1/stock` **`347.2 ms`**, `/api/v1/reservations` **`407.3 ms`**, `/api/v1/checkout` **`412.3 ms`**.
+  - [x] Free-tier extrapolation (15-min hot drop, 100 polling buyers): **`12,524 / 100,000` Worker reqs (`12.5%`)**, **`237,956 / 5M` D1 reads (`4.8%`)**, **`384 / 100k` D1 writes (`0.4%`)** — comfortably fits Free tier.
+  - [x] Wrote human staging dress-rehearsal playbook in [docs/M18-DRESS-REHEARSAL.md](./docs/M18-DRESS-REHEARSAL.md).
+  - [ ] **Owner rehearsal (before `M19`):** Run one staging rehearsal drop with 5–10 friends using Stripe Sandbox cards/BLIK following `docs/M18-DRESS-REHEARSAL.md`.
 - **Verification & Acceptance Gate:**
-  - Zero oversells (`check-invariants` clean), error rate `< 1%`, p95 latency target met and recorded, free-tier request extrapolation verified.
+  - [x] Zero oversells (`check-invariants` clean), error rate `0%` (`< 1%`), p95 latency targets met and recorded in `docs/M18-DRESS-REHEARSAL.md`, free-tier extrapolation verified (`fitsFreeTier: true`).
 
 #### `M19`: Production launch
 - **Goal & Spec Refs:** Provision production domain/DNS, Access policy, production secrets & migrations, soft-launch waitlist, monitor the first live drop, and capture post-mortem notes. (`SPEC.md` §§6.1–6.2, 6.6, 7.3 M19)

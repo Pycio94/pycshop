@@ -22,6 +22,7 @@ pnpm check:budgets       # Enforce SPEC.md §§2.4 & 2.6 bundle & transfer budge
 pnpm test:unit           # Node unit tests (Vitest)
 pnpm test:integration    # Real workerd + local D1 tests (@cloudflare/vitest-plugin)
 pnpm test:e2e            # Playwright E2E tests against built preview server
+pnpm test:load           # 100-VU concurrent drop-opening load test + I1–I4 & quota check
 pnpm cf:typegen          # Generate .astro and .cloudflare types (astro sync)
 pnpm db:migrate:local    # Apply D1 SQL migrations locally (starting in M5)
 pnpm db:seed             # Seed local dev database (starting in M5)
