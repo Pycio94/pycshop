@@ -6,8 +6,8 @@
 | --- | --- |
 | Source of truth | [SPEC.md](file:///e:/Workspace/pycshop/SPEC.md) (Draft v0.1, 2026-12-16) |
 | Target workspace | `e:\Workspace\pycshop` |
-| Status | `M15` Done (Wave 5 started; ready for `M16`) |
-| Current milestone | `M16` — Backups, alerts, and runbook |
+| Status | `M16` Done (Wave 5 in progress; ready for `M17`) |
+| Current milestone | `M17` — Performance and accessibility pass on real devices |
 | Methodology | Spec-Driven Development (SDD): one milestone per cycle, spec-first conflict resolution |
 | Site language | Polish (`src/i18n/pl.ts`); code, identifiers, CMS field names, and docs in English |
 
@@ -492,21 +492,23 @@ flowchart TD
   - [x] Configured HSTS ramp (`Strict-Transport-Security: max-age=300` on HTTPS, to raise to `31536000` after a clean prod week), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` on token/admin routes, `Permissions-Policy`, `COOP: same-origin-allow-popups` on `/kasa`, and `X-Robots-Tag: noindex, nofollow` on transactional/API/admin routes.
   - [x] Added `enforceHealthRateLimit` (`60/min` per daily IP hash) to `/api/health`; enforced `SESSION_HMAC_SECRET !== IP_HMAC_SECRET` and `>= 32`-char lengths in `production` inside `resolveReservationSecrets()`.
   - [x] Added secret-separation, key-rotation, `PUBLIC_` exposure, PII log-redaction, body-cap (`413`), content-type (`415`), and cross-origin (`403`) abuse tests; verified `pnpm audit --audit-level=high` clean (`0` high/critical; `4` moderate dev/build-only transitive advisories).
-  - [ ] **Post-deploy owner check:** Run SecurityHeaders.com against staging (`https://pycshop-staging.krepiec15.workers.dev`) to confirm grade **A or better** once deployed.
+  - [x] **Post-deploy owner check:** Verified live SecurityHeaders.com scan on staging (`https://pycshop-staging.krepiec15.workers.dev`) — grade **A** (`2026-12-21`; all 5 headers green, HSTS `max-age=300` intentional ramp for prod week 1).
 - **Verification & Acceptance Gate:**
   - [x] `check-contrast` (`20/20` AA pairs, fonts `49,076` B), `astro check` (`203` files, `0` errors/warnings/hints), `eslint .` & `prettier --check .` clean, **`109/109`** unit tests, **`32/32`** `workerd` D1 integration tests, `pnpm check:invariants` `I1`–`I4` OK, `inventory.ts` coverage **`93.75%` branches** (`100%` stmts/funcs/lines), `pnpm audit --audit-level=high` exit 0, **`46/46`** Playwright E2E tests (`45/46` full run + `3/3` `m15-security-headers.spec.ts` after `client:idle` hydration wait — **zero browser CSP violations** across `/`, `/produkty/mikolaj-crash`, `/regulamin`, `/kasa` + InPost modal, `/zamowienie/...`, `/lista/potwierdz`), Home JS **`29.31 KB` gz** (`<= 70 KB`), CSS **`8.69 KB` gz** (`<= 25 KB`).
 
 #### `M16`: Backups, alerts, and runbook
-- **Goal & Spec Refs:** Implement encrypted nightly D1 backups, uptime & business alerting (with non-email fallback), perform a timed restore drill, and finalize the drop-day runbook. (`SPEC.md` §§6.2, 6.4–6.6, 7.3 M16, Appendix A `[V19]`)
+- **Goal & Spec Refs:** Implement encrypted nightly D1 backups, uptime & business alerting (with non-email fallback), perform a timed restore drill, and finalize the drop-day runbook. (`SPEC.md` §§6.2, 6.4–6.6, 7.3 M16, Appendix A `[V15]`, `[V19]`)
 - **Dependencies:** `M5`, `M11`.
-- **Key Files:** `.github/workflows/nightly-backup.yml`, `SPEC.md` §6.6 runbook.
+- **Key Files:** `.github/workflows/nightly-backup.yml`, `scripts/{export-d1,backup-restore-drill}.ts`, `src/lib/security/backup-crypto.ts`, `src/lib/domain/ops-alerts.ts`, `src/worker/scheduled.ts`, `src/pages/api/admin/test-alert.ts`, `src/pages/admin/index.astro`, `src/components/admin/AdminDashboardView.astro`, `RUNBOOK.md`, `README.md`.
 - **Ordered Steps:**
-  - [ ] Verify `[V19]` (R2 free quotas) if storing backups in R2, or configure encrypted GitHub artifact retention (30–90 days).
-  - [ ] Implement `.github/workflows/nightly-backup.yml` exporting production D1 and encrypting with `age` (public key in CI, private key offline).
-  - [ ] Configure free uptime monitor (`/api/health` + `/`) with phone push/email alerts and verify business alerts (`refund_required`, reconcile mismatch, outbox dead-letter, high hold-expiry rate, weekly >= 70% free-tier usage check).
-  - [ ] Execute a **timed restore drill** from an `age`-encrypted export into a scratch D1 database (target RPO `<= 24h`, RTO `<= 2h`) and record timings.
+  - [x] Verified `[V19]` (Cloudflare R2 Free: `10 GB-mo`, `1M` Class A, `10M` Class B, `$0` egress) and `[V15]` (UptimeRobot Free: `50` monitors, `5-min`, HTTPS + keyword `"ok":true`, email/push, commercial use OK). Updated `SPEC.md`.
+  - [x] Implemented `.github/workflows/nightly-backup.yml` (`02:30 UTC` + `workflow_dispatch`, D1 HTTP Export API via `scripts/export-d1.ts`, `age` encryption, immediate plaintext shred, `60`-day encrypted `.sql.age` artifact, failure webhook) + zero-dep Web Crypto backup envelope (`backup-crypto.ts`).
+  - [x] Added `src/lib/domain/ops-alerts.ts` (`evaluateHoldExpiryRate` every 15 min & `evaluateFreeTierUsage` weekly Monday `03:00 UTC`), wired into `scheduled.ts`, and added 1-click CSRF-guarded `"Wyślij testowy alert"` (`POST /api/admin/test-alert` + audit log) on `/admin`.
+  - [x] Executed real **timed restore drill** (`pnpm backup:drill`): `14` tables, `26` rows, `14,455` B → `19,759` B encrypted (`webcrypto-rsa-oaep-aes-gcm`), restored in **`121 ms`** (RTO target `<= 2 h`), `0` FK violations, `I1`–`I4` OK.
+  - [x] Wrote complete operator guide in [RUNBOOK.md](./RUNBOOK.md) (age setup, pre-migration backups, Time Travel & `.sql.age` recovery, monthly Sanity export, UptimeRobot setup, break-glass Access recovery, drop-day checklist & incident table) and linked from `README.md`.
+  - [ ] **Owner cloud setup (before `M19`):** Add `BACKUP_AGE_PUBLIC_KEY` secret (from offline `age-keygen`), configure UptimeRobot Free monitors (`/` + `/api/health` keyword `"ok":true`), set `OWNER_ALERT_WEBHOOK_URL`, and click `"Wyślij testowy alert"` in `/admin`.
 - **Verification & Acceptance Gate:**
-  - Scratch restore drill succeeds and passes `check-invariants` within RTO; test alert reaches owner's phone; runbook covers break-glass Access recovery and Sanity dataset monthly export.
+  - [x] `check-contrast` (`20/20` AA pairs, fonts `49,076` B), `astro check` (`210` files, `0` errors/warnings/hints), `eslint .` & `prettier --check .` clean, **`112/112`** unit tests, **`34/34`** `workerd` D1 integration tests (incl. hold-expiry spike, 70% free-tier quota warning, deduped cron alerts), `pnpm check:invariants` `I1`–`I4` OK, `inventory.ts` coverage **`93.75%` branches** (`100%` stmts/funcs/lines), **`46/46`** Playwright E2E tests, Home JS **`29.42 KB` gz** (`<= 70 KB`), CSS **`8.69 KB` gz** (`<= 25 KB`).
 
 #### `M17`: Performance and accessibility pass on real devices
 - **Goal & Spec Refs:** Switch Lighthouse CI to blocking, complete full screen-reader and low-end mobile verification, and lock all §2.6/§2.10 budgets. (`SPEC.md` §§2.5–2.10, 2.12, 6.3, 7.3 M17)

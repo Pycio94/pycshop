@@ -24,7 +24,11 @@ pnpm cf:typegen          # Generate .astro and .cloudflare types (astro sync)
 pnpm db:migrate:local    # Apply D1 SQL migrations locally (starting in M5)
 pnpm db:seed             # Seed local dev database (starting in M5)
 pnpm sync:catalog        # Sync Sanity catalog into D1 (starting in M5)
+pnpm db:export           # Export local or remote D1 database to SQL
+pnpm backup:drill        # Timed local backup -> encrypt -> decrypt -> scratch restore drill
 ```
+
+Operations, encrypted backups, disaster recovery, and drop-day procedures: [`RUNBOOK.md`](./RUNBOOK.md).
 
 ## Local Secrets
 

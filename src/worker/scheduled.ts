@@ -7,6 +7,7 @@ import {
 } from '../lib/domain/email-outbox';
 import { checkInventoryInvariants, releaseExpiredHolds } from '../lib/domain/inventory';
 import { runDataRetentionCleanup, type DataRetentionResult } from '../lib/domain/legal';
+import { evaluateFreeTierUsage, evaluateHoldExpiryRate } from '../lib/domain/ops-alerts';
 import { cleanupStalePendingSubscribers, enqueueScheduledDropAlerts } from '../lib/domain/waitlist';
 import { sendSecondaryOwnerAlert } from '../lib/http/alerts';
 import { checkHealth } from '../lib/http/health';
@@ -24,6 +25,8 @@ export interface ScheduledResult {
   outbox: ProcessOutboxResult;
   pendingCleaned: number;
   retention?: DataRetentionResult;
+  holdExpiryAlert?: boolean;
+  usageAlert?: boolean;
   reconcileOk?: boolean;
   reconcileViolations?: string[];
 }
@@ -49,6 +52,8 @@ export async function runScheduled(
     let alertsQueued = 0;
     let pendingCleaned = 0;
     let retention: DataRetentionResult | undefined;
+    let holdExpiryAlert: boolean | undefined;
+    let usageAlert: boolean | undefined;
     let reconcileOk: boolean | undefined;
     let reconcileViolations: string[] | undefined;
     let outbox: ProcessOutboxResult = { claimed: 0, sent: 0, retried: 0, deadLettered: 0 };
@@ -87,10 +92,80 @@ export async function runScheduled(
       alertsQueued = alertResult.alertsQueued;
 
       const utc = new Date(nowMs);
+      if (utc.getUTCMinutes() % 15 === 0) {
+        const expiryReport = await evaluateHoldExpiryRate(env.DB, nowMs);
+        holdExpiryAlert = expiryReport.triggered;
+        if (expiryReport.triggered) {
+          const pct = Math.round(expiryReport.ratio * 100);
+          const hourBucket = utc.toISOString().slice(0, 13);
+          await sendSecondaryOwnerAlert({
+            title: 'High hold-expiry rate',
+            message: `Wygasło ${expiryReport.expired}/${expiryReport.total} rezerwacji (${pct}%) w ostatniej godzinie.`,
+            details: { ...expiryReport, hourBucket },
+            environment,
+            sentryDsn: serverEnv.SENTRY_DSN,
+            webhookUrl: emailCfg.ownerAlertWebhookUrl,
+            waitUntil,
+          });
+          if (emailCfg.ownerAlertEmail) {
+            await enqueueEmail(env.DB, {
+              kind: 'owner_alert',
+              toEmail: emailCfg.ownerAlertEmail,
+              payload: {
+                title: `Wysoki odsetek wygasłych rezerwacji (${pct}%)`,
+                message: `W ciągu ostatniej godziny wygasło ${expiryReport.expired} z ${expiryReport.total} rezerwacji.`,
+                details: { ...expiryReport },
+              },
+              dedupeKey: `hold_expiry_spike:${hourBucket}`,
+              nowMs,
+            });
+          }
+        }
+      }
+
       if (utc.getUTCHours() === 3 && utc.getUTCMinutes() === 0) {
         const cleaned = await cleanupStalePendingSubscribers(env.DB, nowMs);
         pendingCleaned = cleaned.deletedCount;
         retention = await runDataRetentionCleanup(env.DB, nowMs);
+
+        if (utc.getUTCDay() === 1) {
+          const usage = await evaluateFreeTierUsage(env.DB, nowMs);
+          usageAlert = usage.triggered;
+          if (usage.triggered) {
+            const utcDate = utc.toISOString().slice(0, 10);
+            await sendSecondaryOwnerAlert({
+              title: 'Free-tier quota warning (>= 70%)',
+              message: usage.warnings.join(' '),
+              details: {
+                dailySent: usage.dailySent,
+                monthlySent: usage.monthlySent,
+                confirmedWaitlist: usage.confirmedWaitlist,
+                date: utcDate,
+              },
+              environment,
+              sentryDsn: serverEnv.SENTRY_DSN,
+              webhookUrl: emailCfg.ownerAlertWebhookUrl,
+              waitUntil,
+            });
+            if (emailCfg.ownerAlertEmail) {
+              await enqueueEmail(env.DB, {
+                kind: 'owner_alert',
+                toEmail: emailCfg.ownerAlertEmail,
+                payload: {
+                  title: 'Ostrzeżenie o limitach darmowych planów (>= 70%)',
+                  message: usage.warnings.join(' '),
+                  details: {
+                    dailySent: usage.dailySent,
+                    monthlySent: usage.monthlySent,
+                    confirmedWaitlist: usage.confirmedWaitlist,
+                  },
+                },
+                dedupeKey: `free_tier_usage:${utcDate}`,
+                nowMs,
+              });
+            }
+          }
+        }
 
         const report = await checkInventoryInvariants(env.DB);
         reconcileOk = report.ok;
@@ -158,6 +233,8 @@ export async function runScheduled(
       outbox,
       pendingCleaned,
       ...(retention !== undefined ? { retention } : {}),
+      ...(holdExpiryAlert !== undefined ? { holdExpiryAlert } : {}),
+      ...(usageAlert !== undefined ? { usageAlert } : {}),
       ...(reconcileOk !== undefined ? { reconcileOk, reconcileViolations } : {}),
     };
 

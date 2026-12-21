@@ -488,6 +488,10 @@ export const pl = {
       outboxHeading: 'Kolejka e-mail',
       outboxPending: 'Oczekujące',
       outboxDeadLetter: 'Błędy (dead-letter)',
+      alertsHeading: 'Alerty operacyjne',
+      testAlertHint:
+        'Wysyła bezpieczny test na skonfigurowany kanał Sentry, webhook telefonu oraz kolejkę e-mail właściciela.',
+      testAlertCta: 'Wyślij testowy alert',
     },
     orders: {
       heading: 'Zamówienia',
@@ -559,6 +563,7 @@ export const pl = {
       status_delivered: 'Zamówienie oznaczono jako dostarczone.',
       status_cancelled: 'Zamówienie zostało anulowane i zapisane w audycie.',
       status_refunded: 'Zamówienie oznaczono jako zwrócone.',
+      test_alert_sent: 'Wysłano testowy alert operacyjny i zapisano wpis audytu.',
     },
     fulfilment: {
       heading: 'Realizacja zamówienia',

@@ -25,6 +25,8 @@
     "db:seed": "node --experimental-strip-types scripts/seed-dev.ts",
     "sync:catalog": "node --experimental-strip-types scripts/sync-catalog.ts",
     "emails:export": "node --experimental-strip-types scripts/export-dev-emails.ts",
+    "db:export": "node --experimental-strip-types scripts/export-d1.ts",
+    "backup:drill": "node --experimental-strip-types scripts/backup-restore-drill.ts",
     "check:invariants": "node --experimental-strip-types scripts/check-invariants.ts",
     "cf:typegen": "astro sync"
   },

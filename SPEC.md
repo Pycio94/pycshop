@@ -1011,10 +1011,11 @@ Test data uses deterministic fixtures and a fake clock for anything time-depende
 ### 6.5 Backups and recovery
 
 - D1 Time Travel gives 7 days of point-in-time recovery on the free plan (up to 10 restores per 10 minutes).
-- Nightly export of production D1, encrypted with `age` (public key in CI, private key kept offline by the owner), stored as a workflow artifact for 30 to 90 days or in R2 `[V19]`. Every production migration is preceded by an export.
-- A restore drill into a scratch database is done once before launch (M16) and timed.
+- Nightly export of D1 (`.github/workflows/nightly-backup.yml` at `02:30 UTC` via `scripts/export-d1.ts`), encrypted with `age` (public key in CI secret `BACKUP_AGE_PUBLIC_KEY`, private key kept offline by the owner), stored as an encrypted GitHub Actions artifact for `60` days (optional R2 offload per `[V19]`). Plaintext SQL is deleted immediately after encryption. Every production migration is preceded by a manual export (`workflow_dispatch`).
+- A timed restore drill (`pnpm backup:drill`, `scripts/backup-restore-drill.ts`) verifies end-to-end export → encryption (`age` or Web Crypto `RSA-OAEP-256` + `AES-256-GCM`) → decryption → scratch SQLite restore → `PRAGMA foreign_key_check` → `I1`–`I4` invariants + row-count parity.
 - Targets: recovery point 24 hours (about 1 hour with Time Travel), recovery time 2 hours.
 - Sanity content: export the dataset monthly. Code: GitHub is the backup, plus a local clone.
+- Full operator procedures live in [RUNBOOK.md](file:///e:/Workspace/pycshop/RUNBOOK.md).
 
 ### 6.6 Drop-day runbook
 
@@ -1093,8 +1094,8 @@ Standard commands (defined in M0): `pnpm dev`, `pnpm check` (lint, typecheck, te
 | G1, M12 | Payments: planning, then implementation | M11 | L | Done (live-verified on staging) |
 | G2, M13 | Shipping: planning, then implementation | M11 | M | Done (live-verified on staging) |
 | G3, M14 | Legal and compliance pack | M4, M9, M11 | L | Done (templates pending owner JDG details & legal sign-off before M19) |
-| M15 | Security hardening | M12, M13, M14 | M | Done (external staging header scan recommended post-deploy) |
-| M16 | Backups, alerts, and runbook | M5, M11 | M | Not started |
+| M15 | Security hardening | M12, M13, M14 | M | Done (live SecurityHeaders grade A confirmed 2026-12-21) |
+| M16 | Backups, alerts, and runbook | M5, M11 | M | Done (timed restore drill 121 ms; owner UptimeRobot/age key setup in RUNBOOK.md) |
 | M17 | Performance and accessibility pass on real devices | M4, M8, M10 | M | Not started |
 | M18 | Load test and dress rehearsal | M12, M13, M15, M16, M17 | M | Not started |
 | M19 | Production launch | M14, M18 | M | Not started |
@@ -1282,11 +1283,11 @@ Verify each item against official documentation in M0 (or when its area is first
 | V12 | **Verified (M0):** Pinned versions: Node `24.20`, pnpm `12.29` (`minimumReleaseAge: 1440`), Astro `7.5`, `@astrojs/cloudflare` `15.0`, Tailwind `4.3` (`@tailwindcss/vite`), TypeScript `5.9`, Vitest `5.1` (`@cloudflare/vitest-plugin` `1.12`), Playwright `1.66` | D4, D17, 5.1, 6.2 |
 | V13 | `motion` package size for the functions used; GSAP license terms for commercial use | D5 |
 | V14 | Reasons for rejected options: Vercel Hobby non-commercial terms; Next.js on Workers bundle limits; Supabase free-plan pausing; Payload hosting needs | 1.1 |
-| V15 | **Verified (M5):** Sentry Free Developer plan supports EU data residency (`*.ingest.de.sentry.io`, 5k errors/mo hard cap drops excess with no overage billing). Using a zero-dependency PII-scrubbed Sentry v7 Envelope `fetch()` client (`src/lib/http/sentry.ts`) instead of `@sentry/cloudflare` to avoid bundle/`nodejs_compat` overhead within the 10 ms Free CPU cap. Still verify Cloudflare Web Analytics & free uptime monitor limits in M16/M17 | D15, 6.4 |
+| V15 | **Verified (M5/M16):** Sentry Free Developer plan supports EU data residency (`*.ingest.de.sentry.io`, 5k errors/mo hard cap drops excess with no overage billing). Using a zero-dependency PII-scrubbed Sentry v7 Envelope `fetch()` client (`src/lib/http/sentry.ts`) instead of `@sentry/cloudflare`. UptimeRobot Free verified: up to `50` monitors, `5-min` check interval, HTTP/HTTPS + keyword checks (`"ok":true`), email + mobile push alerts, `90-day` history, commercial use permitted. Cloudflare Web Analytics disabled in v1 per Gate G3 | D15, 6.4 |
 | V16 | **Verified (M0):** GitHub Actions Free private repo: 2,000 Linux min/month (Windows 2x, macOS 10x); native Push Protection is not free on private repos (rely on CI `gitleaks`) | D16, 5.6 |
 | V17 | **Verified & resolved (M0/M15):** Astro 7.5 `security.csp` emits `<meta>` only (cannot enforce `frame-ancestors` or satisfy HTTP header scanners). Implemented enforced HTTP header CSP with SHA-256 hashes via `src/lib/security/csp.ts`, build-time `_headers` injection (`src/lib/security/astro-csp-headers.ts`), and SSR middleware (`src/middleware.ts`); typed server env via `src/lib/security/env.ts` + `cloudflare:workers` | 2.6, 5.5 |
 | V18 | **Verified (M2):** Sanity image CDN supports `auto=format` (AVIF/WebP; initial AVIF may serve WebP while encoding), auto-extracted LQIP & dominant color metadata, `crop` & `hotspot` via `@sanity/image-url`, and `Range` requests on `sanity.fileAsset` videos | D10, 2.7 |
-| V19 | R2 free quotas (storage, operations, egress) | D10, 6.5 |
+| V19 | **Verified (M16):** Cloudflare R2 Free: `10 GB-month` Standard storage, `1M` Class A ops/mo, `10M` Class B ops/mo, `$0` egress. v1 uses encrypted `.sql.age` GitHub Actions artifacts (`60`-day retention) with R2 as optional offload | D10, 6.5 |
 | V20 | **Verified (M13):** InPost Geowidget v5 (`https://geowidget.inpost.pl/inpost-geowidget.{js,css}`, `<inpost-geowidget>`, `onpointselect`, free domain-scoped public token from `manager.paczkomaty.pl`, CSP scoped to `/kasa` only). 2026 sizes: Mini `XS` (`4×23×40 cm`, max `3 kg`, retail `11,49 zł` Paczkomat / `14,49 zł` Kurier via InPost Mobile app), `A` (`8×38×64 cm`, `16,49/19,49`), `B` (`19×38×64 cm`, `18,49/20,49`), `C` (`41×38×64 cm`, `20,49/25,49`, max `25 kg`). Phone number required for Paczkomat pickup notifications | D21, 3.2, 4.2 |
 
 ## Appendix B. Open questions for the owner

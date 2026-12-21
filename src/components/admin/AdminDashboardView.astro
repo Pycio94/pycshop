@@ -5,9 +5,10 @@ import Badge from '../ui/Badge.astro';
 
 interface Props {
   data: AdminDashboardData;
+  csrfToken?: string;
 }
 
-const { data } = Astro.props;
+const { data, csrfToken } = Astro.props;
 ---
 
 <section class="space-y-6">
@@ -154,5 +155,25 @@ const { data } = Astro.props;
         </div>
       </dl>
     </article>
+
+    {csrfToken && (
+      <article class="surface-raised space-y-3 rounded-[var(--radius-md)] p-5">
+        <h2 class="text-xs font-semibold tracking-wide text-[var(--text-muted)] uppercase">
+          {pl.admin.dashboard.alertsHeading}
+        </h2>
+        <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
+          {pl.admin.dashboard.testAlertHint}
+        </p>
+        <form method="POST" action="/api/admin/test-alert">
+          <input type="hidden" name="csrfToken" value={csrfToken} />
+          <button
+            type="submit"
+            class="btn-press inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-full border border-[var(--border-control)] bg-[var(--bg-surface)] px-4 py-2 text-sm font-semibold text-[var(--text-primary)]"
+          >
+            {pl.admin.dashboard.testAlertCta}
+          </button>
+        </form>
+      </article>
+    )}
   </div>
 </section>

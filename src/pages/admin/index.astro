@@ -5,6 +5,7 @@ import AdminShell from '../../components/admin/AdminShell.astro';
 import { pl } from '../../i18n/pl';
 import { getAdminDashboardData } from '../../lib/domain/admin';
 import { applyAdminHeaders, requireAdminPage } from '../../lib/security/admin-auth';
+import { createAdminCsrfToken } from '../../lib/security/admin-csrf';
 
 export const prerender = false;
 
@@ -13,6 +14,7 @@ if (!auth.ok) return auth.response;
 
 applyAdminHeaders(Astro.response.headers);
 const data = await getAdminDashboardData(env.DB);
+const csrfToken = await createAdminCsrfToken(auth.admin.csrfSecret, auth.admin.email);
 ---
 
 <AdminShell
@@ -23,5 +25,5 @@ const data = await getAdminDashboardData(env.DB);
   flashOk={Astro.url.searchParams.get('ok')}
   flashErr={Astro.url.searchParams.get('err')}
 >
-  <AdminDashboardView data={data} />
+  <AdminDashboardView data={data} csrfToken={csrfToken} />
 </AdminShell>
