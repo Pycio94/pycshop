@@ -1,6 +1,11 @@
 -- M13: Widen variants.parcel_size CHECK constraint to include 'XS' (InPost Mini Paczka)
--- Preserves all existing rows and FK references from order_items / reservation_items.
+-- Stages and restores FK child rows so DROP TABLE variants never trips SQLite/D1 deferred FK errors.
 PRAGMA defer_foreign_keys = ON;
+
+CREATE TABLE _tmp_reservation_items AS SELECT * FROM reservation_items;
+CREATE TABLE _tmp_order_items AS SELECT * FROM order_items;
+DELETE FROM reservation_items;
+DELETE FROM order_items;
 
 CREATE TABLE variants_new (
   id               TEXT PRIMARY KEY,
@@ -32,3 +37,8 @@ FROM variants;
 DROP TABLE variants;
 ALTER TABLE variants_new RENAME TO variants;
 CREATE INDEX IF NOT EXISTS variants_product_idx ON variants (product_id);
+
+INSERT INTO reservation_items SELECT * FROM _tmp_reservation_items;
+INSERT INTO order_items SELECT * FROM _tmp_order_items;
+DROP TABLE _tmp_reservation_items;
+DROP TABLE _tmp_order_items;

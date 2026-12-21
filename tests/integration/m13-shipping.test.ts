@@ -133,4 +133,30 @@ describe('M13 shipping (XS Mini, free Paczkomat >= 200 zł, lockerAddress, admin
 
     expect(await checkInventoryInvariants(env.DB)).toEqual({ ok: true, violations: [] });
   });
+
+  it('re-running 0004_parcel_size_xs.sql preserves existing reservation_items and order_items with zero FK violations', async () => {
+    const beforeOrders = await env.DB.prepare('SELECT COUNT(*) AS cnt FROM order_items').first<{
+      cnt: number;
+    }>();
+    const beforeRes = await env.DB.prepare('SELECT COUNT(*) AS cnt FROM reservation_items').first<{
+      cnt: number;
+    }>();
+    expect(beforeOrders?.cnt).toBeGreaterThan(0);
+    expect(beforeRes?.cnt).toBeGreaterThan(0);
+
+    const migrationStmts = splitSql(parcelSizeXsMigrationSql);
+    await env.DB.batch(migrationStmts.map((s) => env.DB.prepare(s)));
+
+    const afterOrders = await env.DB.prepare('SELECT COUNT(*) AS cnt FROM order_items').first<{
+      cnt: number;
+    }>();
+    const afterRes = await env.DB.prepare('SELECT COUNT(*) AS cnt FROM reservation_items').first<{
+      cnt: number;
+    }>();
+    expect(afterOrders?.cnt).toBe(beforeOrders?.cnt);
+    expect(afterRes?.cnt).toBe(beforeRes?.cnt);
+
+    const fkCheck = await env.DB.prepare('PRAGMA foreign_key_check').all();
+    expect(fkCheck.results).toEqual([]);
+  });
 });
