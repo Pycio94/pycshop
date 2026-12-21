@@ -44,7 +44,7 @@ This checklist covers every owner action required to promote **`pyclab`** (`http
   - Copy **`ACCESS_TEAM_DOMAIN`** (`https://<team>.cloudflareaccess.com`) and **`ACCESS_AUD`**.
 - [ ] Create **Cloudflare Turnstile** widget (Managed mode):
   - Hostname: `pyclab.pl`.
-  - Save site key (public) and secret key (`TURNSTILE_SECRET_KEY`).
+  - Save **Site Key** into GitHub `production` variable **`PUBLIC_TURNSTILE_SITE_KEY`** and **Secret Key** into Worker secret **`TURNSTILE_SECRET_KEY`**.
 - [ ] Cloudflare edge security:
   - Managed WAF rules ON (Free tier default).
   - Test Bot Fight Mode carefully (turn off if it interferes with Stripe webhooks or API calls).
@@ -102,6 +102,7 @@ _Recommended:_ Enable **Required reviewers** (yourself) on the `production` envi
 | Variable | `SANITY_PROJECT_ID`          | `wbbjqt44`                                                     |
 | Variable | `SANITY_DATASET`             | `production`                                                   |
 | Variable | `PUBLIC_INPOST_GEOWIDGET_ID` | Production Geowidget token for `pyclab.pl`                     |
+| Variable | `PUBLIC_TURNSTILE_SITE_KEY`  | Production Turnstile **Site Key** (public) for `pyclab.pl`     |
 | Secret   | `CLOUDFLARE_API_TOKEN`       | Account token: Workers Scripts Edit + D1 Edit                  |
 | Secret   | `CLOUDFLARE_ACCOUNT_ID`      | Cloudflare account ID                                          |
 | Secret   | `BACKUP_AGE_PUBLIC_KEY`      | Public key (`age1...`) from offline `age-keygen`               |

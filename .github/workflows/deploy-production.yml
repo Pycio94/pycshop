@@ -38,6 +38,7 @@ jobs:
     steps:
       - name: Validate required production configuration
         env:
+          PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.PUBLIC_TURNSTILE_SITE_KEY }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           BACKUP_AGE_PUBLIC_KEY: ${{ secrets.BACKUP_AGE_PUBLIC_KEY }}
@@ -46,7 +47,7 @@ jobs:
           OVERRIDE_REASON: ${{ inputs.reason || '' }}
         run: |
           missing=0
-          for name in PROD_D1_DATABASE_ID CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID BACKUP_AGE_PUBLIC_KEY; do
+          for name in PROD_D1_DATABASE_ID PUBLIC_TURNSTILE_SITE_KEY CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID BACKUP_AGE_PUBLIC_KEY; do
             if [ -z "${!name}" ]; then
               echo "::error::Missing required production variable/secret: ${name}"
               missing=1
@@ -156,6 +157,7 @@ jobs:
           SANITY_PROJECT_ID: ${{ vars.SANITY_PROJECT_ID }}
           SANITY_DATASET: ${{ vars.SANITY_DATASET }}
           PUBLIC_INPOST_GEOWIDGET_ID: ${{ vars.PUBLIC_INPOST_GEOWIDGET_ID }}
+          PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.PUBLIC_TURNSTILE_SITE_KEY }}
           CSP_UPGRADE_INSECURE: '1'
 
       - name: Verify production bundle & transfer budgets
