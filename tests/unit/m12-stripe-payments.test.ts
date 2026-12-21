@@ -497,10 +497,13 @@ describe('M12 resolvePaymentConfig & CSP policy', () => {
     ).toMatchObject({ providerName: 'stripe', mode: 'test' });
   });
 
-  it('builds canonical CSP without unsafe-inline or js.stripe.com', () => {
-    const header = formatCspHeader(buildCspDirectives());
+  it('builds canonical CSP without script/style-elem unsafe-inline or js.stripe.com', () => {
+    const directives = buildCspDirectives();
+    const header = formatCspHeader(directives);
     expect(header).toContain("script-src 'self' https://challenges.cloudflare.com");
-    expect(header).not.toContain('unsafe-inline');
+    expect(directives['script-src']).not.toContain("'unsafe-inline'");
+    expect(directives['script-src']).not.toContain("'unsafe-eval'");
+    expect(directives['style-src-elem']).not.toContain("'unsafe-inline'");
     expect(header).not.toContain('js.stripe.com');
     expect(header).toContain("form-action 'self' https://checkout.stripe.com");
     expect(header).toContain("frame-ancestors 'none'");

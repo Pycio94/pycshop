@@ -146,3 +146,30 @@ export async function enforceOrderStatusRateLimit(input: {
     });
   }
 }
+
+/**
+ * Enforces SPEC.md §3.6 public health-check limit: 60 requests per minute per IP hash.
+ */
+export async function enforceHealthRateLimit(input: {
+  ipHash: string;
+  nowMs?: number;
+  ipBinding?: WorkersRateLimitBinding;
+}): Promise<void> {
+  const nowMs = input.nowMs ?? Date.now();
+  const windowMs = 60_000;
+
+  if (input.ipBinding) {
+    const res = await input.ipBinding.limit({ key: `health:ip:${input.ipHash}` });
+    if (!res.success) {
+      throw new ApiError('RATE_LIMITED', 'Zbyt wiele żądań. Odczekaj chwilę.', 429);
+    }
+    return;
+  }
+
+  const res = checkMemoryRateLimit(`health:ip:${input.ipHash}`, 60, windowMs, nowMs);
+  if (!res.success) {
+    throw new ApiError('RATE_LIMITED', 'Zbyt wiele żądań. Odczekaj chwilę.', 429, {
+      retryAfterSec: res.retryAfterSec,
+    });
+  }
+}

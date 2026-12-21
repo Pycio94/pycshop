@@ -4,6 +4,7 @@ import preact from '@astrojs/preact';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'astro/config';
 import { cmsSnapshotPlugin } from './src/lib/cms/vite-snapshot-plugin.ts';
+import { cspHeadersIntegration } from './src/lib/security/astro-csp-headers.ts';
 
 export default defineConfig({
   site: process.env.SITE_URL || 'https://pycshop-staging.krepiec15.workers.dev',
@@ -15,7 +16,7 @@ export default defineConfig({
       headersAndRedirectsDevModeSupport: true,
     },
   }),
-  integrations: [preact()],
+  integrations: [preact(), cspHeadersIntegration()],
   vite: {
     plugins: [tailwindcss(), cmsSnapshotPlugin()],
   },

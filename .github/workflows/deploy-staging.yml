@@ -41,6 +41,7 @@ jobs:
           SANITY_DATASET: ${{ vars.SANITY_DATASET }}
           SANITY_READ_TOKEN: ${{ secrets.SANITY_READ_TOKEN }}
           PUBLIC_INPOST_GEOWIDGET_ID: ${{ vars.PUBLIC_INPOST_GEOWIDGET_ID }}
+          CSP_UPGRADE_INSECURE: '1'
 
       - name: Apply staging D1 migrations
         run: pnpm exec cf d1 migrations apply f28b8211-bd91-400e-bb4e-d2a76c58beda -m staging

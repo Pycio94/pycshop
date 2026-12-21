@@ -4,6 +4,7 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
   Cross-Origin-Opener-Policy: same-origin
+  Strict-Transport-Security: max-age=300
   Cache-Control: public, max-age=0, must-revalidate
 
 /_astro/*

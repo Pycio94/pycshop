@@ -212,6 +212,16 @@ export function resolveReservationSecrets(serverEnv: ServerEnv): ReservationSecr
         'Missing required production secrets (SESSION_HMAC_SECRET, IP_HMAC_SECRET, TURNSTILE_SECRET_KEY).',
       );
     }
+    if (serverEnv.SESSION_HMAC_SECRET.length < 32 || serverEnv.IP_HMAC_SECRET.length < 32) {
+      throw new Error(
+        'Production HMAC secrets (SESSION_HMAC_SECRET, IP_HMAC_SECRET) must be at least 32 characters.',
+      );
+    }
+    if (serverEnv.SESSION_HMAC_SECRET === serverEnv.IP_HMAC_SECRET) {
+      throw new Error(
+        'Production SESSION_HMAC_SECRET and IP_HMAC_SECRET must be distinct values for key separation.',
+      );
+    }
     return {
       sessionHmacSecret: serverEnv.SESSION_HMAC_SECRET,
       ipHmacSecret: serverEnv.IP_HMAC_SECRET,

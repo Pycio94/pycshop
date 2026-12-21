@@ -6,8 +6,8 @@
 | --- | --- |
 | Source of truth | [SPEC.md](file:///e:/Workspace/pycshop/SPEC.md) (Draft v0.1, 2026-12-16) |
 | Target workspace | `e:\Workspace\pycshop` |
-| Status | Wave 4 complete: `G1/M12`, `G2/M13`, and `G3/M14` Done (pending owner JDG details & legal sign-off before `M19`) |
-| Current milestone | `M15` — Security hardening |
+| Status | `M15` Done (Wave 5 started; ready for `M16`) |
+| Current milestone | `M16` — Backups, alerts, and runbook |
 | Methodology | Spec-Driven Development (SDD): one milestone per cycle, spec-first conflict resolution |
 | Site language | Polish (`src/i18n/pl.ts`); code, identifiers, CMS field names, and docs in English |
 
@@ -486,14 +486,15 @@ flowchart TD
 #### `M15`: Security hardening
 - **Goal & Spec Refs:** Enforce strict CSP, tune rate limits from staging data, run full threat-model walkthrough, and verify secret isolation/rotation. (`SPEC.md` §§5.1–5.6, 6.3, 7.3 M15, Appendix A `[V17]`)
 - **Dependencies:** `M12`, `M13`, `M14`.
-- **Key Files:** `public/_headers`, `src/lib/security/csp.ts`, `tests/integration/security*.test.ts`.
+- **Key Files:** `public/_headers`, `src/lib/security/{csp,astro-csp-headers,env}.ts`, `src/middleware.ts`, `src/lib/adapters/rate-limit.ts`, `src/pages/api/health.ts`, `astro.config.mjs`, `.github/workflows/deploy-staging.yml`, `tests/unit/m15-security-hardening.test.ts`, `tests/e2e/m15-security-headers.spec.ts`.
 - **Ordered Steps:**
-  - [ ] Run `Content-Security-Policy-Report-Only` with violation reporting to Sentry on staging for ~1 week; resolve all violations, then enforce `Content-Security-Policy` (zero `unsafe-inline` for scripts `[V17]`).
-  - [ ] Verify HSTS ramp plan, `X-Content-Type-Options`, `Referrer-Policy` (`no-referrer` on token URLs), `Permissions-Policy`, `COOP`, `X-Frame-Options` / `frame-ancestors 'none'`, and cookie flags.
-  - [ ] Tune WAF + Worker rate limits from staging logs; verify `SESSION_HMAC_SECRET` / `IP_HMAC_SECRET` / token-hash separation and perform a staging secret-rotation test.
-  - [ ] Walk through every threat row in `SPEC.md` §5.1 with abuse tests and run `pnpm audit` + gitleaks.
+  - [x] Replaced `<meta>`-only CSP consideration (`[V17]`) with **enforced HTTP header CSP** across both static assets (`astro-csp-headers.ts` SHA-256 hashing into `_headers`, `CSP_UPGRADE_INSECURE=1` in staging CI) and SSR HTML/APIs (`src/middleware.ts` Web Crypto SHA-256 hashing; `API_CSP_HEADER` = `default-src 'none'; frame-ancestors 'none'`). Zero `'unsafe-inline'` or `'unsafe-eval'` in `script-src`; `<style>` tags hash-locked under `style-src-elem`; `style-src-attr 'unsafe-inline'` for LQIP attributes; Geowidget v5 scoped strictly to `/kasa`.
+  - [x] Configured HSTS ramp (`Strict-Transport-Security: max-age=300` on HTTPS, to raise to `31536000` after a clean prod week), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` on token/admin routes, `Permissions-Policy`, `COOP: same-origin-allow-popups` on `/kasa`, and `X-Robots-Tag: noindex, nofollow` on transactional/API/admin routes.
+  - [x] Added `enforceHealthRateLimit` (`60/min` per daily IP hash) to `/api/health`; enforced `SESSION_HMAC_SECRET !== IP_HMAC_SECRET` and `>= 32`-char lengths in `production` inside `resolveReservationSecrets()`.
+  - [x] Added secret-separation, key-rotation, `PUBLIC_` exposure, PII log-redaction, body-cap (`413`), content-type (`415`), and cross-origin (`403`) abuse tests; verified `pnpm audit --audit-level=high` clean (`0` high/critical; `4` moderate dev/build-only transitive advisories).
+  - [ ] **Post-deploy owner check:** Run SecurityHeaders.com against staging (`https://pycshop-staging.krepiec15.workers.dev`) to confirm grade **A or better** once deployed.
 - **Verification & Acceptance Gate:**
-  - Security header snapshot & Access rejection tests are blocking and green; no `unsafe-inline` in `script-src`; external header scan (e.g. SecurityHeaders) scores **A or better** on staging.
+  - [x] `check-contrast` (`20/20` AA pairs, fonts `49,076` B), `astro check` (`203` files, `0` errors/warnings/hints), `eslint .` & `prettier --check .` clean, **`109/109`** unit tests, **`32/32`** `workerd` D1 integration tests, `pnpm check:invariants` `I1`–`I4` OK, `inventory.ts` coverage **`93.75%` branches** (`100%` stmts/funcs/lines), `pnpm audit --audit-level=high` exit 0, **`46/46`** Playwright E2E tests (`45/46` full run + `3/3` `m15-security-headers.spec.ts` after `client:idle` hydration wait — **zero browser CSP violations** across `/`, `/produkty/mikolaj-crash`, `/regulamin`, `/kasa` + InPost modal, `/zamowienie/...`, `/lista/potwierdz`), Home JS **`29.31 KB` gz** (`<= 70 KB`), CSS **`8.69 KB` gz** (`<= 25 KB`).
 
 #### `M16`: Backups, alerts, and runbook
 - **Goal & Spec Refs:** Implement encrypted nightly D1 backups, uptime & business alerting (with non-email fallback), perform a timed restore drill, and finalize the drop-day runbook. (`SPEC.md` §§6.2, 6.4–6.6, 7.3 M16, Appendix A `[V19]`)
