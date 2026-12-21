@@ -535,23 +535,38 @@ export default function CheckoutForm() {
     widget.setAttribute('token', geowidgetToken);
     widget.setAttribute('language', 'pl');
     widget.setAttribute('config', 'parcelCollect');
+    widget.setAttribute('onpoint', 'onpointselect');
     widget.style.display = 'block';
     widget.style.width = '100%';
     widget.style.height = '100%';
     widget.style.minHeight = '100%';
 
-    const handlePointSelect = (evt: Event) => {
-      const detail = (evt as CustomEvent).detail;
-      const normalized = normalizeInPostPoint(detail);
+    let handled = false;
+    const processSelection = (rawPoint: unknown) => {
+      if (handled) return;
+      const normalized = normalizeInPostPoint(rawPoint);
       if (normalized) {
+        handled = true;
         selectLockerPoint(normalized);
       }
     };
-    widget.addEventListener('onpointselect', handlePointSelect);
+
+    const handlePointSelect = (evt: Event) => {
+      const payload =
+        (evt as CustomEvent).detail ?? (evt as unknown as { details?: unknown }).details;
+      processSelection(payload);
+    };
+
+    const win = window as Window & { onpointselect?: (point: unknown) => void };
+    win.onpointselect = processSelection;
+    document.addEventListener('onpointselect', handlePointSelect);
     host.appendChild(widget);
 
     return () => {
-      widget.removeEventListener('onpointselect', handlePointSelect);
+      document.removeEventListener('onpointselect', handlePointSelect);
+      if (win.onpointselect === processSelection) {
+        delete win.onpointselect;
+      }
     };
   }, [mapOpen, mapReady, geowidgetToken]);
 
