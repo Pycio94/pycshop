@@ -33,9 +33,6 @@ export const legalMeta = {
   version: LEGAL_CONSENT_VERSION,
   versionLabel: `Wersja dokumentu: ${LEGAL_CONSENT_VERSION}`,
   tocHeading: 'Spis treści',
-  sellerNoticeTitle: 'Szablon prawny do uzupełnienia przed startem sprzedaży (M19)',
-  sellerNoticeBody:
-    'Poniższy dokument stanowi kompletny szablon techniczny zgodny z polskimi wymogami e-commerce (wersja 2026-12-21-v1). Przed uruchomieniem prawdziwej sprzedaży uzupełnij pola oznaczone jako [UZUPEŁNIJ: ...] danymi swojej JDG i skonsultuj treść z prawnikiem lub księgowym.',
   relatedHeading: 'Pozostałe dokumenty',
 } as const;
 
@@ -53,7 +50,7 @@ export const legalDocuments: Record<LegalSlug, LegalDocument> = {
         heading: '1. Postanowienia ogólne i dane Sprzedawcy',
         paragraphs: [
           'Sklep internetowy pyclab prowadzi sprzedaż detaliczną autorskich oraz licencjonowanych dekoracji drukowanych w technologii 3D (PLA) wyłącznie na terytorium Rzeczypospolitej Polskiej.',
-          'Sprzedawca / Administrator: [UZUPEŁNIJ: pełna nazwa JDG, imię i nazwisko], adres rejestracyjny: [UZUPEŁNIJ: ulica, kod pocztowy, miejscowość], NIP: [UZUPEŁNIJ: NIP], REGON: [UZUPEŁNIJ: REGON — opcjonalnie], adres e-mail do kontaktu i reklamacji: [UZUPEŁNIJ: kontakt@pyclab.pl].',
+          'Sprzedawca / Administrator: Laro-Ti Usługi Informatyczne Piotr Pytka, adres rejestracyjny: ul. Lawendowa 3A, 21-040 Świdnik, NIP: 7123179856, REGON: 381263750, adres e-mail do kontaktu i reklamacji: kontakt@pyclab.pl.',
           'Sprzedawca jest czynnym podatnikiem podatku VAT (JDG). Komunikacja ze Sprzedawcą odbywa się drogą elektroniczną bez dodatkowych opłat.',
         ],
       },
@@ -77,7 +74,7 @@ export const legalDocuments: Record<LegalSlug, LegalDocument> = {
         paragraphs: [
           'Wszystkie ceny prezentowane w sklepie są cenami brutto w złotych polskich (PLN) i zawierają obowiązujący podatek VAT. Do ceny produktów doliczany jest koszt wybranej metody dostawy widoczny przed złożeniem zamówienia.',
           'W przypadku obniżenia ceny danego produktu Sprzedawca uwidacznia obok ceny promocyjnej także najniższą cenę tego produktu, jaka obowiązywała w okresie 30 dni przed wprowadzeniem obniżki (zasada Omnibus).',
-          'Dla zamówień konsumenckich wystawiany jest paragon / dowód zakupu. Jeżeli potrzebujesz faktury VAT, napisz po złożeniu zamówienia na adres [UZUPEŁNIJ: kontakt@pyclab.pl], podając numer zamówienia (np. PYC-2026-0001) oraz dane firmy i NIP — faktura zostanie wystawiona ręcznie w systemie księgowym.',
+          'Dla zamówień konsumenckich wystawiany jest paragon / dowód zakupu. Jeżeli potrzebujesz faktury VAT, napisz po złożeniu zamówienia na adres: kontakt@pyclab.pl, podając numer zamówienia (np. PYC-2026-0001) oraz dane firmy i NIP — faktura zostanie wystawiona ręcznie w systemie księgowym.',
         ],
       },
       {
@@ -102,7 +99,7 @@ export const legalDocuments: Record<LegalSlug, LegalDocument> = {
         heading: '6. Prawo odstąpienia od umowy (14 dni)',
         paragraphs: [
           'Konsument oraz przedsiębiorca na prawach konsumenta może odstąpić od umowy zawartej na odległość bez podawania przyczyny w terminie 14 dni kalendarzowych od dnia objęcia rzeczy w posiadanie (ustawa z dnia 30 maja 2014 r. o prawach konsumenta).',
-          'Aby skorzystać z prawa odstąpienia, należy poinformować Sprzedawcę w drodze jednoznacznego oświadczenia (np. e-mailem na [UZUPEŁNIJ: kontakt@pyclab.pl]), korzystając z gotowego wzoru formularza dostępnego na stronie /dostawa-i-zwroty.',
+          'Aby skorzystać z prawa odstąpienia, należy poinformować Sprzedawcę w drodze jednoznacznego oświadczenia (np. e-mailem na: kontakt@pyclab.pl), korzystając z gotowego wzoru formularza dostępnego na stronie /dostawa-i-zwroty.',
           'Sprzedawca zwraca wszystkie otrzymane płatności (w tym koszt najtańszego zwykłego sposobu dostawy oferowanego w sklepie) nie później niż w terminie 14 dni od dnia otrzymania oświadczenia, z możliwością wstrzymania się do czasu otrzymania zwracanej rzeczy lub dowodu jej odesłania. Bezpośrednie koszty zwrotu rzeczy ponosi kupujący.',
         ],
       },
@@ -111,7 +108,7 @@ export const legalDocuments: Record<LegalSlug, LegalDocument> = {
         heading: '7. Reklamacje (niezgodność towaru z umową) i spory',
         paragraphs: [
           'Sprzedawca odpowiada wobec konsumenta za brak zgodności towaru z umową istniejący w chwili jego dostarczenia i ujawniony w ciągu 2 lat od tej chwili (rozdział 5a ustawy o prawach konsumenta).',
-          'Reklamacje można zgłaszać e-mailem na adres [UZUPEŁNIJ: kontakt@pyclab.pl], podając numer zamówienia, opis wady oraz opcjonalnie zdjęcia ułatwiające weryfikację. Sprzedawca odpowiada na reklamację w terminie 14 dni kalendarzowych.',
+          'Reklamacje można zgłaszać e-mailem na adres: kontakt@pyclab.pl, podając numer zamówienia, opis wady oraz opcjonalnie zdjęcia ułatwiające weryfikację. Sprzedawca odpowiada na reklamację w terminie 14 dni kalendarzowych.',
           'Konsument może skorzystać z pozasądowych sposobów rozpatrywania reklamacji i dochodzenia roszczeń, m.in. pomocy powiatowego (miejskiego) rzecznika konsumentów, Wojewódzkiego Inspektoratu Inspekcji Handlowej (WIIH) lub stałych polubownych sądów konsumenckich.',
         ],
       },
@@ -122,7 +119,7 @@ export const legalDocuments: Record<LegalSlug, LegalDocument> = {
           'Zgodnie z rozporządzeniem UE 2023/988 (GPSR) wszystkie wydruki 3D oferowane w sklepie są przedmiotami dekoracyjnymi — nie są zabawkami i nie są przeznaczone dla dzieci poniżej 3. roku życia.',
           'Elementy drukowane z bioplastiku PLA mogą ulec trwałemu odkształceniu w temperaturze powyżej 55°C (nie należy umieszczać ich na rozgrzanych grzejnikach, w samochodzie w pełnym słońcu ani myć w zmywarce).',
           'Warianty wyposażone w magnes neodymowy (10 × 2 mm) zawierają małe, silne magnesy — w przypadku połknięcia stanowią poważne zagrożenie dla zdrowia. Należy przechowywać je poza zasięgiem małych dzieci i zwierząt.',
-          'Autorskie i licencjonowane projekty sprzedawane w sklepie posiadają odpowiednie prawa lub licencje komercyjne uprawniające do sprzedaży fizycznych wydruków 3D [UZUPEŁNIJ: szczegóły licencji/twórców, jeśli dotyczy modeli zewnętrznych].',
+          'Autorskie i licencjonowane projekty sprzedawane w sklepie posiadają odpowiednie prawa lub licencje komercyjne uprawniające do sprzedaży fizycznych wydruków 3D.',
         ],
       },
       {
@@ -147,8 +144,8 @@ export const legalDocuments: Record<LegalSlug, LegalDocument> = {
         id: 'administrator',
         heading: '1. Administrator danych osobowych',
         paragraphs: [
-          'Administratorem danych osobowych w rozumieniu RODO jest [UZUPEŁNIJ: pełna nazwa JDG, imię i nazwisko], [UZUPEŁNIJ: adres rejestracyjny], NIP: [UZUPEŁNIJ: NIP].',
-          'W sprawach ochrony danych osobowych oraz realizacji swoich praw możesz skontaktować się pod adresem e-mail: [UZUPEŁNIJ: kontakt@pyclab.pl].',
+          'Administratorem danych osobowych w rozumieniu RODO jest: Laro-Ti Usługi Informatyczne Piotr Pytka, ul. Lawendowa 3A, 21-040 Świdnik, NIP: 7123179856.',
+          'W sprawach ochrony danych osobowych oraz realizacji swoich praw możesz skontaktować się pod adresem e-mail: kontakt@pyclab.pl.',
         ],
       },
       {
@@ -347,8 +344,8 @@ export const legalDocuments: Record<LegalSlug, LegalDocument> = {
         id: 'zwroty-14-dni',
         heading: '3. Zwrot — odstąpienie od umowy w ciągu 14 dni',
         items: [
-          'Wyślij oświadczenie o odstąpieniu od umowy (np. korzystając z poniższego wzoru) na adres e-mail: [UZUPEŁNIJ: kontakt@pyclab.pl] w ciągu 14 dni od otrzymania przesyłki.',
-          'Odeślij bezpiecznie zapakowany produkt w ciągu 14 dni od złożenia oświadczenia na adres: [UZUPEŁNIJ: nazwa JDG, ulica i numer, kod pocztowy, miejscowość — lub kod zwrotu Paczkomat po uzgodnieniu].',
+          'Wyślij oświadczenie o odstąpieniu od umowy (np. korzystając z poniższego wzoru) na adres e-mail: kontakt@pyclab.pl w ciągu 14 dni od otrzymania przesyłki.',
+          'Odeślij bezpiecznie zapakowany produkt w ciągu 14 dni od złożenia oświadczenia na adres: Laro-Ti Usługi Informatyczne Piotr Pytka, ul. Lawendowa 3A, 21-040 Świdnik — lub kod zwrotu Paczkomat po uzgodnieniu.',
           'Koszt odesłania przesyłki ponosi kupujący. Środki zwrócimy niezwłocznie (nie później niż w ciągu 14 dni) tą samą metodą płatności, której użyto podczas zakupu.',
         ],
       },
@@ -356,7 +353,7 @@ export const legalDocuments: Record<LegalSlug, LegalDocument> = {
         id: 'reklamacje',
         heading: '4. Reklamacje (2-letnia odpowiedzialność ustawowa)',
         paragraphs: [
-          'Jeżeli produkt dotarł uszkodzony lub ma wadę (niezgodność towaru z umową), napisz na adres [UZUPEŁNIJ: kontakt@pyclab.pl], podając numer zamówienia, krótki opis problemu i zdjęcia.',
+          'Jeżeli produkt dotarł uszkodzony lub ma wadę (niezgodność towaru z umową), napisz na adres kontakt@pyclab.pl, podając numer zamówienia, krótki opis problemu i zdjęcia.',
           'Na reklamację odpowiadamy w terminie 14 dni kalendarzowych. Odpowiedzialność ustawowa za zgodność towaru z umową trwa 2 lata od dnia dostarczenia.',
         ],
       },
@@ -368,7 +365,7 @@ export const legalDocuments: Record<LegalSlug, LegalDocument> = {
         ],
         copyBlock: {
           title: 'Wzór formularza odstąpienia od umowy (skopiuj i wyślij e-mailem)',
-          body: `Adresat: [UZUPEŁNIJ: pełna nazwa JDG, adres, e-mail: kontakt@pyclab.pl]
+          body: `Adresat: Laro-Ti Usługi Informatyczne Piotr Pytka, ul. Lawendowa 3A, 21-040 Świdnik, e-mail: kontakt@pyclab.pl
 
 Ja/My(*) niniejszym informuję/informujemy(*) o moim/naszym odstąpieniu od umowy sprzedaży następujących rzeczy(*):
 - Numer zamówienia: _______________________

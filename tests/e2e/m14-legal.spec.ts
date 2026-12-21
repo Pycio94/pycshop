@@ -24,9 +24,9 @@ test('all 4 Polish legal pages render full content, zero stub copy, zero 360px o
   for (const route of LEGAL_ROUTES) {
     await page.goto(route);
     await expect(page.locator('h1')).toBeVisible();
-    await expect(page.locator('[data-legal-placeholder-notice]')).toBeVisible();
     const bodyText = await page.locator('article').innerText();
     expect(bodyText).not.toContain('bramka G3');
+    expect(bodyText).not.toContain('[UZUPEŁNIJ');
     expect(bodyText).toContain('2026-12-21-v1');
 
     const overflow = await page.evaluate(

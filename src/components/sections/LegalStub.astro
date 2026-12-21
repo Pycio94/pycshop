@@ -51,15 +51,6 @@ const jsonLd = [
           {doc.lead}
         </p>
 
-        <aside
-          role="note"
-          data-legal-placeholder-notice
-          class="rounded-[var(--radius-md)] border border-[var(--border-control)] bg-[var(--bg-canvas)] px-4 py-3 text-xs leading-relaxed text-[var(--text-secondary)]"
-        >
-          <p class="font-semibold text-[var(--text-primary)]">{legalMeta.sellerNoticeTitle}</p>
-          <p class="mt-1">{legalMeta.sellerNoticeBody}</p>
-        </aside>
-
         <nav aria-label={legalMeta.tocHeading} class="border-t border-[var(--border-subtle)] pt-4">
           <h2 class="text-xs font-semibold tracking-wider text-[var(--text-muted)] uppercase">
             {legalMeta.tocHeading}
