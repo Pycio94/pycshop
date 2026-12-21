@@ -32,6 +32,7 @@ pnpm backup:drill        # Timed local backup -> encrypt -> decrypt -> scratch r
 ```
 
 Operations, encrypted backups, disaster recovery, and drop-day procedures: [`RUNBOOK.md`](./RUNBOOK.md).
+Creating, previewing, publishing, and archiving drops in Sanity Studio: [`docs/DROP-MANAGEMENT-GUIDE.md`](./docs/DROP-MANAGEMENT-GUIDE.md).
 
 ## Local Secrets
 
