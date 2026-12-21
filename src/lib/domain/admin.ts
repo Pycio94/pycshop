@@ -1,6 +1,8 @@
+import { formatCarrierCopyText, parseShippingData } from '../adapters/shipping/inpost';
 import { ApiError } from '../http/error-format';
 import { getDropState, selectCurrentDrop, type DropState } from './drop-state';
 import { generateUlid } from './inventory';
+import { resolveEffectiveParcelSize, type ParcelSize } from './shipping';
 import { enqueueScheduledDropAlerts } from './waitlist';
 
 export const RESEND_FREE_DAILY_CAP = 100;
@@ -450,10 +452,12 @@ export async function getAdminOrderDetail(db: D1Database, orderId: string) {
   const [itemsRes, auditRes, peersRes] = await db.batch([
     db
       .prepare(
-        `SELECT variant_id, sku, title_snapshot, label_snapshot, unit_price_minor, qty
-         FROM order_items
-         WHERE order_id = ?
-         ORDER BY sku ASC`,
+        `SELECT oi.variant_id, oi.sku, oi.title_snapshot, oi.label_snapshot, oi.unit_price_minor, oi.qty,
+                v.parcel_size, v.weight_g
+         FROM order_items oi
+         LEFT JOIN variants v ON v.id = oi.variant_id
+         WHERE oi.order_id = ?
+         ORDER BY oi.sku ASC`,
       )
       .bind(orderId),
     db
@@ -476,6 +480,41 @@ export async function getAdminOrderDetail(db: D1Database, orderId: string) {
     }>
   ).map((p) => ({ email: p.email, phone: p.phone, shippingData: p.shipping_data }));
 
+  const items = (itemsRes.results ?? []) as Array<{
+    variant_id: string;
+    sku: string;
+    title_snapshot: string;
+    label_snapshot: string;
+    unit_price_minor: number;
+    qty: number;
+    parcel_size: ParcelSize | null;
+    weight_g: number | null;
+  }>;
+
+  const effectiveParcelSize = resolveEffectiveParcelSize(
+    items.map((item) => ({
+      parcelSize: item.parcel_size ?? 'A',
+      weightG: item.weight_g,
+      qty: item.qty,
+    })),
+  );
+  const totalWeightG = items.reduce(
+    (sum, item) => sum + Math.max(0, Number(item.weight_g ?? 0)) * item.qty,
+    0,
+  );
+  const parsedShipping = parseShippingData(row.shipping_method, row.shipping_data);
+  const carrierCopyText = formatCarrierCopyText({
+    publicNumber: row.public_number,
+    fullName: row.full_name,
+    email: row.email,
+    phone: row.phone,
+    shippingMethod: row.shipping_method,
+    shippingData: row.shipping_data,
+    effectiveParcelSize,
+    totalWeightG,
+    items,
+  });
+
   return {
     id: row.id,
     publicNumber: row.public_number,
@@ -486,6 +525,10 @@ export async function getAdminOrderDetail(db: D1Database, orderId: string) {
     phone: row.phone,
     shippingMethod: row.shipping_method,
     shippingData: row.shipping_data,
+    parsedShipping,
+    effectiveParcelSize,
+    totalWeightG,
+    carrierCopyText,
     billingData: row.billing_data,
     subtotalMinor: row.subtotal_minor,
     shippingMinor: row.shipping_minor,
@@ -501,14 +544,7 @@ export async function getAdminOrderDetail(db: D1Database, orderId: string) {
       { email: row.email, phone: row.phone, shippingData: row.shipping_data },
       peers,
     ),
-    items: (itemsRes.results ?? []) as Array<{
-      variant_id: string;
-      sku: string;
-      title_snapshot: string;
-      label_snapshot: string;
-      unit_price_minor: number;
-      qty: number;
-    }>,
+    items,
     audit: mapAuditRows(auditRes.results ?? []),
   };
 }

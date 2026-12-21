@@ -81,7 +81,7 @@ export const variants = sqliteTable(
     check('variants_sold_ck', sql`${table.sold} >= 0`),
     check('variants_reserved_ck', sql`${table.reserved} >= 0`),
     check('variants_max_per_order_ck', sql`${table.maxPerOrder} >= 1`),
-    check('variants_parcel_size_ck', sql`${table.parcelSize} IN ('A', 'B', 'C')`),
+    check('variants_parcel_size_ck', sql`${table.parcelSize} IN ('XS', 'A', 'B', 'C')`),
     check('variants_weight_g_ck', sql`${table.weightG} IS NULL OR ${table.weightG} > 0`),
     check('variants_is_active_ck', sql`${table.isActive} IN (0, 1)`),
     check('variants_effective_total_ck', sql`${table.editionSize} + ${table.stockAdjustment} >= 0`),

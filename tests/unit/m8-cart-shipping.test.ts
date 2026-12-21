@@ -20,6 +20,8 @@ describe('shipping domain calculator', () => {
       method: 'inpost_locker',
       parcelSize: 'A',
       priceMinor: 1699,
+      originalPriceMinor: 1699,
+      freeShippingApplied: false,
       currency: 'PLN',
     });
     expect(getShippingOption('inpost_locker', 'B').priceMinor).toBe(1899);

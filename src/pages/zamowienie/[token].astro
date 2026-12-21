@@ -7,6 +7,7 @@ import {
   enforceOrderStatusRateLimit,
   type WorkersRateLimitBinding,
 } from '../../lib/adapters/rate-limit';
+import { buildInPostTrackingUrl } from '../../lib/adapters/shipping/inpost';
 import { formatPln } from '../../lib/domain/money';
 import { getPublicOrderByToken } from '../../lib/domain/orders';
 import { getClientIp } from '../../lib/http/session';
@@ -106,8 +107,19 @@ if (order?.status === 'paid' || order?.status === 'delivered' || order?.status =
             </div>
           )}
           {order.trackingNumber && (
-            <p class="rounded-[var(--radius-sm)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-sm font-semibold text-[var(--text-primary)]">
-              {pl.orderStatus.trackingLabel}: <span class="font-mono">{order.trackingNumber}</span>
+            <p class="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-sm)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-sm font-semibold text-[var(--text-primary)]">
+              <span>
+                {pl.orderStatus.trackingLabel}:{' '}
+                <span class="font-mono">{order.trackingNumber}</span>
+              </span>
+              <a
+                href={buildInPostTrackingUrl(order.trackingNumber)}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-xs font-semibold text-[var(--accent)] underline underline-offset-2"
+              >
+                {pl.orderStatus.trackParcelCta}
+              </a>
             </p>
           )}
         </header>

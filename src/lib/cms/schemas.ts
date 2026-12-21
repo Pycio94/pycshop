@@ -102,7 +102,7 @@ export const VariantInputSchema = z.object({
     ),
   editionSize: z.number().int().min(0),
   maxPerOrder: z.number().int().min(1).default(1),
-  parcelSize: z.enum(['A', 'B', 'C']).default('A'),
+  parcelSize: z.enum(['XS', 'A', 'B', 'C']).default('A'),
   weightG: z.number().int().positive(),
   linkedPhotoKey: optionalFromNullish(z.string().min(1)),
   isActive: z.boolean().default(true),

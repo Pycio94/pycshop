@@ -2,6 +2,7 @@ import { env } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it } from 'vitest';
 import initialMigrationSql from '../../migrations/0001_initial.sql?raw';
 import payloadHashMigrationSql from '../../migrations/0002_reservation_payload_hash.sql?raw';
+import parcelSizeXsMigrationSql from '../../migrations/0004_parcel_size_xs.sql?raw';
 import { FakePaymentProvider } from '../../src/lib/adapters/payments/fake';
 import { APPENDIX_C_RAW_CATALOG } from '../../src/lib/cms/fixtures';
 import { parseCmsCatalog } from '../../src/lib/cms/schemas';
@@ -29,7 +30,11 @@ describe('M8 checkout contract and shipping options on workerd + D1', () => {
   const liveNow = Date.parse('2026-12-20T18:00:00Z');
 
   beforeAll(async () => {
-    const stmts = [...splitSql(initialMigrationSql), ...splitSql(payloadHashMigrationSql)];
+    const stmts = [
+      ...splitSql(initialMigrationSql),
+      ...splitSql(payloadHashMigrationSql),
+      ...splitSql(parcelSizeXsMigrationSql),
+    ];
     await env.DB.batch(stmts.map((s) => env.DB.prepare(s)));
     await applyCatalogSyncToD1(env.DB, catalog, { nowMs: liveNow - 3_600_000 });
   });
@@ -48,8 +53,22 @@ describe('M8 checkout contract and shipping options on workerd + D1', () => {
 
     expect(reserved.reservation.maxParcelSize).toBe('B');
     expect(reserved.reservation.shippingOptions).toEqual([
-      { method: 'inpost_locker', parcelSize: 'B', priceMinor: 1899, currency: 'PLN' },
-      { method: 'courier', parcelSize: 'B', priceMinor: 2299, currency: 'PLN' },
+      {
+        method: 'inpost_locker',
+        parcelSize: 'B',
+        priceMinor: 1899,
+        originalPriceMinor: 1899,
+        freeShippingApplied: false,
+        currency: 'PLN',
+      },
+      {
+        method: 'courier',
+        parcelSize: 'B',
+        priceMinor: 2299,
+        originalPriceMinor: 2299,
+        freeShippingApplied: false,
+        currency: 'PLN',
+      },
     ]);
 
     const current = await getCurrentReservation(env.DB, 'm8-sid-1', liveNow + 1000);

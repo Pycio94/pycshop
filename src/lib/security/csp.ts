@@ -5,6 +5,8 @@ export interface CspOptions {
   reportUri?: string;
   /** Whether to include `upgrade-insecure-requests` (default `true`). */
   upgradeInsecureRequests?: boolean;
+  /** Include InPost Geowidget v5 hosts (scoped strictly to `/kasa`, never public pages). */
+  includeInPostGeowidget?: boolean;
 }
 
 export type CspDirectives = Record<string, string[]>;
@@ -13,22 +15,42 @@ export type CspDirectives = Record<string, string[]>;
  * Canonical Content Security Policy directives (SPEC.md §5.5).
  * Because payments use Stripe Hosted Checkout redirect (`checkout.stripe.com`),
  * no `js.stripe.com` script or Stripe iframe is required on `/kasa`.
+ * InPost Geowidget v5 hosts are enabled strictly when `includeInPostGeowidget` is `true` (`/kasa`).
  */
 export function buildCspDirectives(options: CspOptions = {}): CspDirectives {
   const scriptSrc = [
     "'self'",
     'https://challenges.cloudflare.com',
+    ...(options.includeInPostGeowidget ? ['https://geowidget.inpost.pl'] : []),
     ...(options.scriptHashes ?? []),
+  ];
+  const styleSrc = options.includeInPostGeowidget
+    ? ["'self'", "'unsafe-inline'", 'https://geowidget.inpost.pl']
+    : ["'self'"];
+  const imgSrc = [
+    "'self'",
+    'data:',
+    'https://cdn.sanity.io',
+    ...(options.includeInPostGeowidget
+      ? ['https://*.inpost.pl', 'https://*.openstreetmap.org']
+      : []),
+  ];
+  const connectSrc = [
+    "'self'",
+    'https://*.ingest.de.sentry.io',
+    ...(options.includeInPostGeowidget
+      ? ['https://geowidget.inpost.pl', 'https://*.inpost.pl']
+      : []),
   ];
 
   const directives: CspDirectives = {
     'default-src': ["'self'"],
     'script-src': scriptSrc,
-    'style-src': ["'self'"],
-    'img-src': ["'self'", 'data:', 'https://cdn.sanity.io'],
+    'style-src': styleSrc,
+    'img-src': imgSrc,
     'media-src': ["'self'", 'https://cdn.sanity.io'],
     'font-src': ["'self'"],
-    'connect-src': ["'self'", 'https://*.ingest.de.sentry.io'],
+    'connect-src': connectSrc,
     'frame-src': ['https://challenges.cloudflare.com'],
     'form-action': ["'self'", 'https://checkout.stripe.com'],
     'base-uri': ["'self'"],

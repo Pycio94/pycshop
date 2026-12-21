@@ -3,8 +3,9 @@ import { ApiError } from '../http/error-format';
 import { sha256Hex } from '../security/hmac';
 import { getDropState, selectCurrentDrop } from './drop-state';
 import {
+  FREE_LOCKER_SHIPPING_THRESHOLD_MINOR,
   getShippingOptions,
-  resolveMaxParcelSize,
+  resolveEffectiveParcelSize,
   type ParcelSize,
   type ShippingOption,
 } from './shipping';
@@ -66,7 +67,8 @@ interface VariantRow {
   sold: number;
   reserved: number;
   max_per_order: number;
-  parcel_size: 'A' | 'B' | 'C';
+  parcel_size: ParcelSize;
+  weight_g: number | null;
   is_active: number;
 }
 
@@ -84,6 +86,7 @@ interface ReservationItemRow {
   qty: number;
   unit_price_minor: number;
   parcel_size: ParcelSize;
+  weight_g: number | null;
 }
 
 export interface ReservationItemSnapshot {
@@ -102,6 +105,8 @@ export interface ReservationView {
   items: ReservationItemSnapshot[];
   subtotalMinor: number;
   maxParcelSize: ParcelSize;
+  totalWeightG: number;
+  freeLockerShippingThresholdMinor: number;
   shippingOptions: ShippingOption[];
   currency: 'PLN';
 }
@@ -163,8 +168,18 @@ function buildReservationView(
     lineTotalMinor: item.qty * item.unit_price_minor,
   }));
   const subtotalMinor = itemViews.reduce((sum, item) => sum + item.lineTotalMinor, 0);
-  const maxParcelSize = resolveMaxParcelSize(items.map((item) => item.parcel_size));
-  const shippingOptions = getShippingOptions(maxParcelSize);
+  const maxParcelSize = resolveEffectiveParcelSize(
+    items.map((item) => ({
+      parcelSize: item.parcel_size,
+      weightG: item.weight_g,
+      qty: item.qty,
+    })),
+  );
+  const totalWeightG = items.reduce(
+    (sum, item) => sum + Math.max(0, Number(item.weight_g ?? 0)) * item.qty,
+    0,
+  );
+  const shippingOptions = getShippingOptions(maxParcelSize, subtotalMinor);
 
   return {
     id: row.id,
@@ -175,6 +190,8 @@ function buildReservationView(
     items: itemViews,
     subtotalMinor,
     maxParcelSize,
+    totalWeightG,
+    freeLockerShippingThresholdMinor: FREE_LOCKER_SHIPPING_THRESHOLD_MINOR,
     shippingOptions,
     currency: 'PLN',
   };
@@ -187,7 +204,7 @@ async function loadReservationWithItems(
 ): Promise<ReservationView> {
   const itemsRes = await db
     .prepare(
-      `SELECT ri.variant_id, ri.qty, ri.unit_price_minor, v.parcel_size
+      `SELECT ri.variant_id, ri.qty, ri.unit_price_minor, v.parcel_size, v.weight_g
        FROM reservation_items ri
        JOIN variants v ON v.id = ri.variant_id
        WHERE ri.reservation_id = ?
@@ -341,7 +358,7 @@ async function readAvailabilitySummary(
   const placeholders = variantIds.map(() => '?').join(', ');
   const res = await db
     .prepare(
-      `SELECT id, sku, product_id, '' AS drop_id, label, price_minor, edition_size, stock_adjustment, sold, reserved, max_per_order, parcel_size, is_active
+      `SELECT id, sku, product_id, '' AS drop_id, label, price_minor, edition_size, stock_adjustment, sold, reserved, max_per_order, parcel_size, weight_g, is_active
        FROM variants
        WHERE id IN (${placeholders})`,
     )
@@ -447,7 +464,7 @@ export async function reserveStock(
     ),
     db
       .prepare(
-        `SELECT v.id, v.sku, v.product_id, p.drop_id, v.label, v.price_minor, v.edition_size, v.stock_adjustment, v.sold, v.reserved, v.max_per_order, v.parcel_size, v.is_active
+        `SELECT v.id, v.sku, v.product_id, p.drop_id, v.label, v.price_minor, v.edition_size, v.stock_adjustment, v.sold, v.reserved, v.max_per_order, v.parcel_size, v.weight_g, v.is_active
          FROM variants v
          JOIN products p ON p.id = v.product_id
          WHERE v.id IN (${placeholders})`,
@@ -650,6 +667,7 @@ export async function reserveStock(
       qty,
       unit_price_minor: variant.price_minor,
       parcel_size: variant.parcel_size,
+      weight_g: variant.weight_g,
     })),
     nowMs,
   );

@@ -128,10 +128,10 @@ export const productType = defineType({
             }),
             defineField({
               name: 'parcelSize',
-              title: 'InPost parcel size',
+              title: 'InPost parcel size (XS Mini / A / B / C)',
               type: 'string',
               initialValue: 'A',
-              options: { list: ['A', 'B', 'C'] },
+              options: { list: ['XS', 'A', 'B', 'C'] },
               validation: (Rule) => Rule.required(),
             }),
             defineField({

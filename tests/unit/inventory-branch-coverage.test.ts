@@ -23,7 +23,11 @@ function createSqliteD1Shim() {
   const sqlite = new DatabaseSync(':memory:');
   sqlite.exec('PRAGMA foreign_keys = ON;');
 
-  for (const file of ['0001_initial.sql', '0002_reservation_payload_hash.sql']) {
+  for (const file of [
+    '0001_initial.sql',
+    '0002_reservation_payload_hash.sql',
+    '0004_parcel_size_xs.sql',
+  ]) {
     const raw = fs.readFileSync(path.resolve('migrations', file), 'utf8');
     const stmts = raw
       .split('\n')

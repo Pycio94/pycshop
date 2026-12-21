@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import initialMigrationSql from '../../migrations/0001_initial.sql?raw';
 import payloadHashMigrationSql from '../../migrations/0002_reservation_payload_hash.sql?raw';
 import waitlistTokensMigrationSql from '../../migrations/0003_waitlist_tokens.sql?raw';
+import parcelSizeXsMigrationSql from '../../migrations/0004_parcel_size_xs.sql?raw';
 import {
   clearCapturedLocalEmails,
   getCapturedLocalEmails,
@@ -45,6 +46,7 @@ describe('M9 waitlist & email_outbox on real workerd + D1', () => {
       ...splitSql(initialMigrationSql),
       ...splitSql(payloadHashMigrationSql),
       ...splitSql(waitlistTokensMigrationSql),
+      ...splitSql(parcelSizeXsMigrationSql),
     ];
     await env.DB.batch(stmts.map((s) => env.DB.prepare(s)));
   });

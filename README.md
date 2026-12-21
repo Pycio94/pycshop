@@ -69,3 +69,10 @@ Copy `.dev.vars.example` to `.dev.vars` (never commit `.dev.vars`).
      - `checkout.session.expired`
      - `charge.refunded`
   3. Set `STRIPE_SECRET_KEY` (`sk_test_...`) and `STRIPE_WEBHOOK_SECRET` (`whsec_...`) as staging Worker secrets.
+
+## InPost Geowidget Setup (G2 / M13)
+
+- Without `PUBLIC_INPOST_GEOWIDGET_ID`, `/kasa` still works with manual Paczkomat code entry and quick-pick fallback presets.
+- To enable the live **InPost Geowidget v5** map picker on `/kasa`:
+  1. Generate a free domain-scoped public Geowidget token in InPost **Manager Paczek → My Account → API → Geowidget**.
+  2. Set `PUBLIC_INPOST_GEOWIDGET_ID` as a build-time variable in GitHub Actions (and locally in `.dev.vars` if testing).

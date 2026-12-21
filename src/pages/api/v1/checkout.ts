@@ -31,6 +31,12 @@ const LockerShippingDataSchema = z
       .refine((value) => LOCKER_CODE_REGEX.test(value), {
         message: 'Podaj poprawny kod Paczkomatu (np. WAW01A).',
       }),
+    lockerAddress: z
+      .string()
+      .trim()
+      .max(200)
+      .optional()
+      .transform((value) => (value ? value : undefined)),
   })
   .strict();
 

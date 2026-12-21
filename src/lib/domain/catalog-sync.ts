@@ -28,7 +28,7 @@ export interface ExistingVariantRow {
   price_minor: number;
   edition_size: number;
   max_per_order: number;
-  parcel_size: 'A' | 'B' | 'C';
+  parcel_size: 'XS' | 'A' | 'B' | 'C';
   weight_g: number | null;
   is_active: number;
 }
@@ -62,7 +62,7 @@ export interface VariantSyncWrite {
   price_minor: number;
   edition_size: number;
   max_per_order: number;
-  parcel_size: 'A' | 'B' | 'C';
+  parcel_size: 'XS' | 'A' | 'B' | 'C';
   weight_g: number | null;
   is_active: 0 | 1;
 }

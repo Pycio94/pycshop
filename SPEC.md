@@ -118,7 +118,7 @@ Each row has a short reason and at most one alternative.
 | D18 | Testing | **Vitest** (`5.1`, with `@cloudflare/vitest-plugin` for real `workerd` and D1 tests), **Playwright** (`1.66`) with axe-core, **Lighthouse CI**, **k6** for the drop rehearsal | Tests run on the same runtime as production | None needed |
 | D19 | API style | Plain HTTP endpoints under `/api/v1/*` with Zod validation (not Astro Actions) | Explicit status codes, headers, caching, and idempotency. Easy to test and load-test | Astro Actions (nice for forms, hides HTTP details) |
 | D20 | Payments | **Stripe Poland** (Hosted Checkout redirect, `checkout.stripe.com`, PLN) behind `PaymentProvider` (section 4.1) | `0 PLN/mo` fixed & `0 PLN` setup; BLIK, cards, Apple/Google Pay, and Przelewy24; PCI `SAQ A`; pure `fetch` + Web Crypto HMAC-SHA-256 on Workers | Przelewy24 direct (`1.29% + 0.30 PLN`, `59 PLN` refundable activation, slower onboarding) |
-| D21 | Shipping | **Partly deferred.** v1 plan: InPost parcel locker (Paczkomat) first, labels created by hand in the carrier panel, API automation later `[V20]` | Smallest thing that works for about 20 parcels per drop | Courier only |
+| D21 | Shipping | **InPost Paczkomat 24/7 + Kurier** (manual fulfilment in v1; Geowidget v5 lazy modal on `/kasa`; `XS` Mini / `A` / `B` / `C` gating; free Paczkomat `>= 200 zł`) | Smallest reliable flow for Poland-only drops; label API automation stays post-v1 | Courier only; carrier API automation |
 | D22 | Stock reservation | Reserve stock when the buyer **starts checkout**, not at add-to-cart, with a short hold (default 10 minutes) | Idle carts and bots cannot lock stock | Reserve only at payment confirmation (no holds; refund when oversold) |
 | D23 | Inventory integrity | Enforced **in the database**: `CHECK` constraints, atomic batches, counters `sold` and `reserved` per variant | A bug in app code still cannot oversell (section 3.4) | Application-level locking (fragile; rejected) |
 | D24 | Catalog sync | CI-driven one-way sync from Sanity to D1 for commercial fields, with a "freeze once live" guard | One pipeline, readable diff in CI logs, no public sync endpoint to secure | Sanity webhook to a Worker endpoint to D1 (faster, adds an inbound endpoint) |
@@ -757,17 +757,20 @@ One cron trigger runs every minute (Free tier allows up to 3 Cron Triggers per W
 
 **Launch blocker:** resolved in Gate `G1` / `M12` (live launch still requires owner Stripe live account verification + live secrets in `production`).
 
-### 4.2 Shipping
+### 4.2 Shipping (Gate G2 decided — `[V20]` verified)
 
-v1 scope (Poland only), to be finalized in gate G2:
+v1 scope (Poland only):
 
-- **Methods:** InPost parcel locker (Paczkomat) as the main option, with the buyer choosing a locker on a map widget `[V20]`. Optional courier to an address.
-- **Data captured on the order:** name, email, phone (needed for locker notifications `[V20]`), and `shipping_data` (locker code or address).
-- **Parcel size:** each variant has a `parcel_size` (A, B, or C `[V20]`) and `weight_g`. v1 assumes **one parcel per order**. The shipping price is a flat price for the largest size in the order. If items do not fit one parcel, the owner splits by hand.
-- **Price table:** a small server-side table (`src/lib/domain/shipping.ts`). Shipping is always computed on the server from the largest `parcel_size` in the hold/order. Baseline flat PLN rates pending Gate G2:
-  - `inpost_locker` (InPost Paczkomat 24/7): A `16.99 zł` (`1699`), B `18.99 zł` (`1899`), C `20.99 zł` (`2099`)
-  - `courier` (Kurier pod adres): A `19.99 zł` (`1999`), B `22.99 zł` (`2299`), C `25.99 zł` (`2599`)
-- **Fulfilment in v1:** the owner creates labels by hand in the carrier's web panel using details from the `/admin` order view, then enters the tracking number. The shipped email goes out automatically.
+- **Methods:** InPost Paczkomat 24/7 (`inpost_locker`) with lazy **InPost Geowidget v5** map picker on `/kasa` (`geowidget.inpost.pl`, public token `PUBLIC_INPOST_GEOWIDGET_ID` + accessible manual locker-code fallback), and Kurier pod adres (`courier`).
+- **Data captured on the order:** name, email, Polish 9-digit phone (required by InPost for SMS/app pickup notifications), and `shipping_data` (locker code + optional locker address, or courier street / postal code / city).
+- **Parcel sizes & automatic gating (`[V20]` verified for 2026 InPost limits):**
+  - **`XS` (InPost Mini Paczka):** max `4 × 23 × 40 cm`, max `3 kg` (`3000 g`) — `11,99 zł` (`1199`) Paczkomat, `14,99 zł` (`1499`) Kurier. Eligible **only** when every item in the cart is `XS` **and** total cart weight `<= 3000 g`; otherwise bumped automatically to at least `A`. *(Note: retail Mini Paczka labels are created via InPost Mobile app without printing.)*
+  - **`A`:** max `8 × 38 × 64 cm`, max `25 kg` — `16,99 zł` (`1699`) Paczkomat, `19,99 zł` (`1999`) Kurier.
+  - **`B`:** max `19 × 38 × 64 cm`, max `25 kg` — `18,99 zł` (`1899`) Paczkomat, `22,99 zł` (`2299`) Kurier.
+  - **`C`:** max `41 × 38 × 64 cm`, max `25 kg` — `20,99 zł` (`2099`) Paczkomat, `25,99 zł` (`2599`) Kurier.
+- **Free shipping threshold:** **InPost Paczkomat 24/7 is free (`0,00 zł`)** when `subtotalMinor >= 20000` (`200,00 zł`), computed strictly on the server in `src/lib/domain/shipping.ts`. Kurier remains paid at its parcel-size rate.
+- **Single parcel per order:** The server computes effective parcel size (`C > B > A > XS`, plus `XS -> A` weight cap) across all items in the reservation/order.
+- **Fulfilment in v1:** `/admin/orders/[id]` displays formatted recipient + destination, effective parcel size, total weight, and a carrier-ready copy/print block for creating labels in InPost Manager Paczek / InPost Mobile. Entering the tracking number sends the `order_shipped` email and exposes the InPost tracking link on `/admin` and `/zamowienie/[token]`.
 - **Later (DEFERRED):** label creation and tracking through the carrier API, plus delivery events.
 
 ### 4.3 Email and notifications
@@ -883,7 +886,7 @@ frame-ancestors 'none';
 upgrade-insecure-requests
 ```
 
-Notes: Canonical CSP builder lives in `src/lib/security/csp.ts`. Astro supports built-in experimental CSP hashing (available since Astro 5.9); test it in M15 alongside `public/_headers` (noting `frame-ancestors` must stay in HTTP headers). The aim is no `unsafe-inline` for scripts. Because v1 uses **Stripe Hosted Checkout redirect** (`checkout.stripe.com`), **no `js.stripe.com` script or Stripe iframe is needed on `/kasa`** — only `form-action 'self' https://checkout.stripe.com` and `Cross-Origin-Opener-Policy: same-origin-allow-popups` on `/kasa`. Later additions: Cloudflare Web Analytics hosts (if used, subject to the DEFERRED consent decision), and the carrier map widget (M13). Send violation reports to a free endpoint (Sentry) to catch mistakes.
+Notes: Canonical CSP builder lives in `src/lib/security/csp.ts`. Astro supports built-in experimental CSP hashing (available since Astro 5.9); test it in M15 alongside `public/_headers` (noting `frame-ancestors` must stay in HTTP headers). The aim is no `unsafe-inline` for scripts. Because v1 uses **Stripe Hosted Checkout redirect** (`checkout.stripe.com`), **no `js.stripe.com` script or Stripe iframe is needed on `/kasa`** — only `form-action 'self' https://checkout.stripe.com` and `Cross-Origin-Opener-Policy: same-origin-allow-popups` on `/kasa`. **InPost Geowidget v5** (`buildCspDirectives({ includeInPostGeowidget: true })`) is scoped strictly to `/kasa` (`geowidget.inpost.pl`, `*.inpost.pl`, `*.openstreetmap.org`). Later additions: Cloudflare Web Analytics hosts (if used, subject to the DEFERRED consent decision). Send violation reports to a free endpoint (Sentry) to catch mistakes.
 
 ### 5.6 Secrets and keys
 
@@ -1177,7 +1180,7 @@ Numbered editions ("No. 7 of 20") assigned at fulfilment; randomized lottery win
 | Area | What is deferred | Hook already in this spec | Needed before launch |
 | --- | --- | --- | --- |
 | Payments | Provider, methods, fees, checkout experience, webhooks, refunds, receipts | **Resolved in G1 / M12:** Stripe Poland Hosted Checkout (`checkout.stripe.com`), `card`/`blik`/`p24`, one-time hold extension, API confirmation, refunds, manual JDG invoicing (inFakt) | Done in code (live keys needed for M19) |
-| Shipping automation | Carrier API labels, tracking events, courier option, final price table | `parcel_size`, `weight_g`, `shipping_data`, manual fulfilment flow | Locker widget and manual flow: yes (G2, M13). API automation: no |
+| Shipping automation | Carrier API labels, tracking events, courier option, final price table | **v1 manual flow resolved in G2 / M13:** `XS` Mini / `A` / `B` / `C` size & weight gating, free Paczkomat `>= 200 zł`, lazy Geowidget v5 modal on `/kasa`, carrier-ready copy block + tracking link | Manual flow done; API automation post-v1 |
 | Legal and compliance | Documents, checkout wording, withdrawal handling, consent, cookies and analytics, invoicing, VAT and fiscal handling, retention, processors, product safety | Reserved URLs, consent gate slot, `consent_version`, order snapshots, audit log, retention job placeholder | Yes (G3, M14) |
 | Analytics | Whether to enable Cloudflare Web Analytics in production, and under which consent model | Planned in D15, disabled in production until decided | With G3 |
 | Invoices | Invoice generation and delivery, buyer tax identification fields | Order snapshots, email outbox | With G3 |
@@ -1271,7 +1274,7 @@ Verify each item against official documentation in M0 (or when its area is first
 | V17 | **Verified (M0):** Astro has built-in experimental CSP since 5.9 (test in M15); `public/_headers` supported in Workers Static Assets; typed server env via `src/lib/security/env.ts` + `cloudflare:workers` | 2.6, 5.5 |
 | V18 | **Verified (M2):** Sanity image CDN supports `auto=format` (AVIF/WebP; initial AVIF may serve WebP while encoding), auto-extracted LQIP & dominant color metadata, `crop` & `hotspot` via `@sanity/image-url`, and `Range` requests on `sanity.fileAsset` videos | D10, 2.7 |
 | V19 | R2 free quotas (storage, operations, egress) | D10, 6.5 |
-| V20 | InPost: map widget (token, terms), parcel size names and limits, API access requirements, phone number requirement | D21, 3.2, 4.2 |
+| V20 | **Verified (M13):** InPost Geowidget v5 (`https://geowidget.inpost.pl/inpost-geowidget.{js,css}`, `<inpost-geowidget>`, `onpointselect`, free domain-scoped public token from `manager.paczkomaty.pl`, CSP scoped to `/kasa` only). 2026 sizes: Mini `XS` (`4×23×40 cm`, max `3 kg`, retail `11,49 zł` Paczkomat / `14,49 zł` Kurier via InPost Mobile app), `A` (`8×38×64 cm`, `16,49/19,49`), `B` (`19×38×64 cm`, `18,49/20,49`), `C` (`41×38×64 cm`, `20,49/25,49`, max `25 kg`). Phone number required for Paczkomat pickup notifications | D21, 3.2, 4.2 |
 
 ## Appendix B. Open questions for the owner
 

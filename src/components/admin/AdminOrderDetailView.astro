@@ -1,7 +1,12 @@
 ---
 import { pl } from '../../i18n/pl';
+import {
+  buildInPostTrackingUrl,
+  type ParsedShippingData,
+} from '../../lib/adapters/shipping/inpost';
 import type { AdminAuditRow } from '../../lib/domain/admin';
 import { formatPln } from '../../lib/domain/money';
+import { PARCEL_SPECS, type ParcelSize } from '../../lib/domain/shipping';
 import Badge from '../ui/Badge.astro';
 
 interface Props {
@@ -14,6 +19,10 @@ interface Props {
     phone: string;
     shippingMethod: string;
     shippingData: string;
+    parsedShipping?: ParsedShippingData;
+    effectiveParcelSize?: ParcelSize;
+    totalWeightG?: number;
+    carrierCopyText?: string;
     subtotalMinor: number;
     shippingMinor: number;
     totalMinor: number;
@@ -33,6 +42,7 @@ interface Props {
 
 const { order, csrfToken } = Astro.props;
 const flagLabels = pl.admin.orders.flags as Record<string, string>;
+const parcelSpec = PARCEL_SPECS[order.effectiveParcelSize ?? 'A'];
 ---
 
 <section class="space-y-6">
@@ -68,14 +78,69 @@ const flagLabels = pl.admin.orders.flags as Record<string, string>;
       <p class="tabular-nums text-[var(--text-secondary)]">{order.phone}</p>
     </article>
 
-    <article class="surface-raised space-y-2 rounded-[var(--radius-md)] p-5 text-sm">
+    <article class="surface-raised space-y-2.5 rounded-[var(--radius-md)] p-5 text-sm">
       <h2 class="font-bold text-[var(--text-primary)]">{pl.admin.orders.shippingHeading}</h2>
-      <p class="font-medium">{order.shippingMethod}</p>
-      <p class="break-words text-xs text-[var(--text-secondary)]">{order.shippingData}</p>
+      {order.parsedShipping?.kind === 'inpost_locker' ? (
+        <div class="space-y-1">
+          <p class="font-medium">InPost Paczkomat 24/7</p>
+          <p class="font-mono text-sm font-bold text-[var(--text-primary)]">
+            {order.parsedShipping.lockerCode}
+          </p>
+          {order.parsedShipping.lockerAddress && (
+            <p class="text-xs text-[var(--text-secondary)]">{order.parsedShipping.lockerAddress}</p>
+          )}
+        </div>
+      ) : order.parsedShipping?.kind === 'courier' ? (
+        <div class="space-y-1">
+          <p class="font-medium">Kurier pod adres</p>
+          <p class="text-xs text-[var(--text-secondary)]">
+            {order.parsedShipping.street}, {order.parsedShipping.postalCode}{' '}
+            {order.parsedShipping.city}
+          </p>
+        </div>
+      ) : (
+        <p class="break-words text-xs text-[var(--text-secondary)]">{order.shippingData}</p>
+      )}
+      <p class="text-xs text-[var(--text-muted)]">
+        {pl.admin.orders.parcelSizeLabel}: <strong>{parcelSpec.label}</strong> (
+        {parcelSpec.dimensionsLabel})
+        {typeof order.totalWeightG === 'number' && order.totalWeightG > 0 && (
+          <>
+            {' '}
+            · {pl.admin.orders.weightLabel}: <strong>{order.totalWeightG} g</strong>
+          </>
+        )}
+      </p>
       {order.trackingNumber && (
-        <p class="text-xs font-semibold">
-          {pl.admin.orders.trackingLabel}: {order.trackingNumber}
+        <p class="flex flex-wrap items-center gap-2 text-xs font-semibold">
+          <span>
+            {pl.admin.orders.trackingLabel}: <span class="font-mono">{order.trackingNumber}</span>
+          </span>
+          <a
+            href={buildInPostTrackingUrl(order.trackingNumber)}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-[var(--accent)] underline underline-offset-2"
+          >
+            {pl.admin.orders.trackParcelCta}
+          </a>
         </p>
+      )}
+      {order.carrierCopyText && (
+        <div class="space-y-1 pt-2">
+          <label
+            for="carrier-copy-block"
+            class="block text-xs font-semibold text-[var(--text-secondary)]"
+          >
+            {pl.admin.orders.carrierCopyLabel}
+          </label>
+          <textarea
+            id="carrier-copy-block"
+            readonly
+            rows={7}
+            class="w-full rounded-[var(--radius-sm)] border border-[var(--border-control)] bg-[var(--bg-canvas)] p-2.5 font-mono text-xs text-[var(--text-primary)]"
+          >{order.carrierCopyText}</textarea>
+        </div>
       )}
     </article>
   </div>

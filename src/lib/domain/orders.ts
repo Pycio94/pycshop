@@ -28,7 +28,9 @@ export interface CreateOrderInput {
   email: string;
   phone: string;
   shippingMethod: ShippingMethod;
-  shippingData: { lockerCode: string } | { street: string; postalCode: string; city: string };
+  shippingData:
+    | { lockerCode: string; lockerAddress?: string }
+    | { street: string; postalCode: string; city: string };
 }
 
 export interface OrderSummaryResult {
@@ -133,7 +135,11 @@ export async function createOrderFromHold(
     );
   }
 
-  const shippingOption = getShippingOption(params.input.shippingMethod, reservation.maxParcelSize);
+  const shippingOption = getShippingOption(
+    params.input.shippingMethod,
+    reservation.maxParcelSize,
+    reservation.subtotalMinor,
+  );
   const totalMinor = reservation.subtotalMinor + shippingOption.priceMinor;
 
   const summary: OrderSummaryResult = {
@@ -169,7 +175,9 @@ export async function createOrderFromHold(
 
   const shippingLineLabel =
     params.input.shippingMethod === 'inpost_locker'
-      ? 'Dostawa: InPost Paczkomat 24/7'
+      ? shippingOption.freeShippingApplied
+        ? 'Dostawa: InPost Paczkomat 24/7 (Gratis)'
+        : 'Dostawa: InPost Paczkomat 24/7'
       : 'Dostawa: Kurier pod adres';
 
   const lineItems = [

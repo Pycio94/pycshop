@@ -7,8 +7,21 @@ import {
   getServerNowMs,
   updateServerClock,
 } from '../../lib/client/server-clock';
+import {
+  FALLBACK_LOCKER_PRESETS,
+  getInPostGeowidgetToken,
+  loadInPostGeowidgetAssets,
+  normalizeInPostPoint,
+  type SelectedLockerPoint,
+} from '../../lib/adapters/shipping/inpost';
 import { formatPln } from '../../lib/domain/money';
-import type { ParcelSize, ShippingMethod, ShippingOption } from '../../lib/domain/shipping';
+import {
+  FREE_LOCKER_SHIPPING_THRESHOLD_MINOR,
+  PARCEL_SPECS,
+  type ParcelSize,
+  type ShippingMethod,
+  type ShippingOption,
+} from '../../lib/domain/shipping';
 
 interface ReservationItem {
   variantId: string;
@@ -26,6 +39,8 @@ interface ActiveReservation {
   items: ReservationItem[];
   subtotalMinor: number;
   maxParcelSize: ParcelSize;
+  totalWeightG?: number;
+  freeLockerShippingThresholdMinor?: number;
   shippingOptions: ShippingOption[];
   currency: 'PLN';
 }
@@ -82,9 +97,19 @@ export default function CheckoutForm() {
   const [phone, setPhone] = useState('');
   const [shippingMethod, setShippingMethod] = useState<ShippingMethod>('inpost_locker');
   const [lockerCode, setLockerCode] = useState('');
+  const [lockerAddress, setLockerAddress] = useState('');
   const [street, setStreet] = useState('');
   const [postalCode, setPostalCode] = useState('');
   const [city, setCity] = useState('');
+
+  const [mapOpen, setMapOpen] = useState(false);
+  const [mapLoading, setMapLoading] = useState(false);
+  const [mapError, setMapError] = useState(false);
+  const [mapReady, setMapReady] = useState(false);
+  const mapDialogRef = useRef<HTMLDialogElement>(null);
+  const mapTriggerRef = useRef<HTMLButtonElement>(null);
+  const mapWidgetHostRef = useRef<HTMLDivElement>(null);
+  const geowidgetToken = getInPostGeowidgetToken();
 
   const [errors, setErrors] = useState<FieldError[]>([]);
   const [submitError, setSubmitError] = useState('');
@@ -239,7 +264,10 @@ export default function CheckoutForm() {
             email: email.trim(),
             phone: phone.trim(),
             shippingMethod: 'inpost_locker' as const,
-            shippingData: { lockerCode: lockerCode.trim().toUpperCase() },
+            shippingData: {
+              lockerCode: lockerCode.trim().toUpperCase(),
+              ...(lockerAddress.trim() ? { lockerAddress: lockerAddress.trim() } : {}),
+            },
           }
         : {
             fullName: fullName.trim(),
@@ -462,6 +490,70 @@ export default function CheckoutForm() {
     );
   }
 
+  function selectLockerPoint(point: SelectedLockerPoint) {
+    setLockerCode(point.lockerCode);
+    setLockerAddress(point.addressLine);
+    setErrors((prev) => prev.filter((e) => e.field !== 'lockerCode'));
+    setHoldAnnouncement(`${pl.checkout.mapPickerSelectedPrefix} ${point.lockerCode}`);
+    closeMapDialog();
+  }
+
+  function openMapDialog() {
+    setMapOpen(true);
+    setMapError(false);
+    const dialog = mapDialogRef.current;
+    if (dialog && !dialog.open) {
+      dialog.showModal();
+    }
+    if (geowidgetToken && !mapReady) {
+      setMapLoading(true);
+      void loadInPostGeowidgetAssets().then((ok) => {
+        setMapLoading(false);
+        if (ok) {
+          setMapReady(true);
+        } else {
+          setMapError(true);
+        }
+      });
+    }
+  }
+
+  function closeMapDialog() {
+    const dialog = mapDialogRef.current;
+    if (dialog?.open) {
+      dialog.close();
+    }
+    setMapOpen(false);
+    queueMicrotask(() => mapTriggerRef.current?.focus());
+  }
+
+  useEffect(() => {
+    if (!mapOpen || !mapReady || !geowidgetToken || !mapWidgetHostRef.current) return;
+    const host = mapWidgetHostRef.current;
+    host.replaceChildren();
+    const widget = document.createElement('inpost-geowidget');
+    widget.setAttribute('token', geowidgetToken);
+    widget.setAttribute('language', 'pl');
+    widget.setAttribute('config', 'parcelCollect');
+    widget.style.display = 'block';
+    widget.style.width = '100%';
+    widget.style.minHeight = '420px';
+
+    const handlePointSelect = (evt: Event) => {
+      const detail = (evt as CustomEvent).detail;
+      const normalized = normalizeInPostPoint(detail);
+      if (normalized) {
+        selectLockerPoint(normalized);
+      }
+    };
+    widget.addEventListener('onpointselect', handlePointSelect);
+    host.appendChild(widget);
+
+    return () => {
+      widget.removeEventListener('onpointselect', handlePointSelect);
+    };
+  }, [mapOpen, mapReady, geowidgetToken]);
+
   const parts = formatCountdownParts(remainingMs);
   const selectedShipping =
     reservation.shippingOptions.find((opt) => opt.method === shippingMethod) ??
@@ -469,6 +561,10 @@ export default function CheckoutForm() {
   const shippingMinor = selectedShipping?.priceMinor ?? 0;
   const totalMinor = reservation.subtotalMinor + shippingMinor;
   const timerUrgent = remainingMs <= 60_000;
+  const parcelSpec = PARCEL_SPECS[reservation.maxParcelSize] ?? PARCEL_SPECS.A;
+  const freeThresholdMinor =
+    reservation.freeLockerShippingThresholdMinor ?? FREE_LOCKER_SHIPPING_THRESHOLD_MINOR;
+  const missingForFreeMinor = Math.max(0, freeThresholdMinor - reservation.subtotalMinor);
 
   return (
     <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
@@ -710,15 +806,26 @@ export default function CheckoutForm() {
                     </span>
                   </span>
                   <span class="tabular-nums shrink-0 font-bold text-[var(--text-primary)]">
-                    {formatPln(option.priceMinor)}
+                    {option.freeShippingApplied
+                      ? pl.checkout.freeShippingLabel
+                      : formatPln(option.priceMinor)}
                   </span>
                 </label>
               );
             })}
           </div>
 
+          <p
+            data-free-shipping-banner
+            class="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-xs text-[var(--text-secondary)]"
+          >
+            {missingForFreeMinor === 0
+              ? pl.checkout.freeShippingReached
+              : `${pl.checkout.freeShippingMissingPrefix} ${formatPln(missingForFreeMinor)} (${pl.checkout.freeShippingHintPrefix} ${formatPln(freeThresholdMinor)}).`}
+          </p>
+
           {shippingMethod === 'inpost_locker' ? (
-            <div class="space-y-1.5 pt-2">
+            <div class="space-y-2 pt-2">
               <label
                 for="checkout-lockerCode"
                 class="block text-sm font-semibold text-[var(--text-primary)]"
@@ -728,22 +835,46 @@ export default function CheckoutForm() {
               <p id="checkout-lockerCode-hint" class="text-xs text-[var(--text-muted)]">
                 {pl.checkout.lockerCodeHint}
               </p>
-              <input
-                id="checkout-lockerCode"
-                name="lockerCode"
-                type="text"
-                autoCapitalize="characters"
-                required
-                value={lockerCode}
-                onInput={(e) => setLockerCode((e.currentTarget as HTMLInputElement).value)}
-                aria-invalid={findFieldError('lockerCode') ? 'true' : undefined}
-                aria-describedby={
-                  findFieldError('lockerCode')
-                    ? 'checkout-lockerCode-hint checkout-lockerCode-err'
-                    : 'checkout-lockerCode-hint'
-                }
-                class="min-h-[44px] w-full max-w-xs rounded-[var(--radius-sm)] border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 py-2 text-sm uppercase text-[var(--text-primary)]"
-              />
+              <div class="flex flex-wrap items-center gap-2.5">
+                <input
+                  id="checkout-lockerCode"
+                  name="lockerCode"
+                  type="text"
+                  autoCapitalize="characters"
+                  required
+                  value={lockerCode}
+                  onInput={(e) => {
+                    setLockerCode((e.currentTarget as HTMLInputElement).value);
+                    setLockerAddress('');
+                  }}
+                  aria-invalid={findFieldError('lockerCode') ? 'true' : undefined}
+                  aria-describedby={
+                    findFieldError('lockerCode')
+                      ? 'checkout-lockerCode-hint checkout-lockerCode-err'
+                      : 'checkout-lockerCode-hint'
+                  }
+                  class="min-h-[44px] w-full max-w-[14rem] rounded-[var(--radius-sm)] border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 py-2 text-sm uppercase text-[var(--text-primary)]"
+                />
+                <button
+                  ref={mapTriggerRef}
+                  type="button"
+                  data-inpost-open-btn
+                  onClick={openMapDialog}
+                  class="btn-press inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border border-[var(--border-control)] bg-[var(--bg-surface)] px-4 py-2 text-sm font-semibold text-[var(--text-primary)]"
+                >
+                  {pl.checkout.mapPickerOpenCta}
+                </button>
+              </div>
+              {lockerAddress && (
+                <p
+                  data-inpost-selected-address
+                  class="rounded-[var(--radius-sm)] bg-[var(--status-ok-bg)] px-3 py-1.5 text-xs font-medium text-[var(--status-ok-text)]"
+                >
+                  {pl.checkout.mapPickerSelectedPrefix}{' '}
+                  <span class="font-mono font-bold">{lockerCode.toUpperCase()}</span> —{' '}
+                  {lockerAddress}
+                </p>
+              )}
               {findFieldError('lockerCode') && (
                 <p
                   id="checkout-lockerCode-err"
@@ -919,13 +1050,15 @@ export default function CheckoutForm() {
           </div>
           <div class="flex justify-between gap-2">
             <dt class="text-[var(--text-secondary)]">
-              {pl.checkout.shippingLabel} ({pl.checkout.parcelPrefix} {reservation.maxParcelSize})
+              {pl.checkout.shippingLabel} ({pl.checkout.parcelPrefix} {parcelSpec.label})
             </dt>
             <dd
               class="tabular-nums font-medium text-[var(--text-primary)]"
               data-checkout-shipping-minor
             >
-              {formatPln(shippingMinor)}
+              {selectedShipping?.freeShippingApplied
+                ? pl.checkout.freeShippingLabel
+                : formatPln(shippingMinor)}
             </dd>
           </div>
           <div class="flex justify-between gap-2 border-t border-[var(--border-subtle)] pt-2 text-base font-bold">
@@ -936,6 +1069,69 @@ export default function CheckoutForm() {
           </div>
         </dl>
       </aside>
+
+      <dialog
+        ref={mapDialogRef}
+        data-inpost-dialog
+        aria-labelledby="inpost-dialog-title"
+        onCancel={(event) => {
+          event.preventDefault();
+          closeMapDialog();
+        }}
+        class="m-auto w-[min(94vw,42rem)] rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 text-[var(--text-primary)] shadow-[var(--shadow-raised)] backdrop:bg-[#16182e]/50 sm:p-6"
+      >
+        <div class="space-y-4">
+          <div class="flex items-center justify-between gap-3">
+            <h2 id="inpost-dialog-title" class="text-[var(--text-lg)] font-bold">
+              {pl.checkout.mapPickerDialogTitle}
+            </h2>
+            <button
+              type="button"
+              onClick={closeMapDialog}
+              class="btn-press inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border border-[var(--border-control)] bg-[var(--bg-surface)] px-4 py-1.5 text-sm font-semibold text-[var(--text-primary)]"
+            >
+              {pl.checkout.mapPickerCloseCta}
+            </button>
+          </div>
+
+          {geowidgetToken && !mapError ? (
+            <div class="min-h-[300px] space-y-2">
+              {mapLoading && (
+                <p class="text-sm text-[var(--text-secondary)]">{pl.checkout.mapPickerLoading}</p>
+              )}
+              <div ref={mapWidgetHostRef} class="w-full" />
+            </div>
+          ) : (
+            <div class="space-y-3">
+              <p class="rounded-[var(--radius-sm)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-xs text-[var(--text-secondary)]">
+                {mapError ? pl.checkout.mapPickerLoadError : pl.checkout.mapPickerFallbackNote}
+              </p>
+              <ul class="m-0 list-none space-y-2 p-0">
+                {FALLBACK_LOCKER_PRESETS.map((point) => (
+                  <li key={point.lockerCode}>
+                    <button
+                      type="button"
+                      data-inpost-preset={point.lockerCode}
+                      onClick={() => selectLockerPoint(point)}
+                      class="btn-press flex min-h-[44px] w-full cursor-pointer items-start justify-between gap-3 rounded-[var(--radius-sm)] border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-left text-sm hover:border-[var(--accent)]"
+                    >
+                      <span>
+                        <span class="font-mono font-bold text-[var(--text-primary)]">
+                          {point.lockerCode}
+                        </span>
+                        <span class="block text-xs text-[var(--text-secondary)]">
+                          {point.addressLine}
+                        </span>
+                      </span>
+                      <span class="text-xs font-medium text-[var(--text-muted)]">{point.city}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      </dialog>
     </div>
   );
 }
