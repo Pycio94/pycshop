@@ -41,10 +41,10 @@ export const legalMeta = {
 
 export const legalDocuments: Record<LegalSlug, LegalDocument> = {
   regulamin: {
-    title: 'Regulamin sklepu — pycshop',
+    title: 'Regulamin sklepu — pyclab',
     description:
-      'Regulamin sprzedaży limitowanych serii druków 3D w sklepie pycshop: płatności, dostawa, 14-dniowe odstąpienie, reklamacje i bezpieczeństwo GPSR.',
-    heading: 'Regulamin sklepu pycshop',
+      'Regulamin sprzedaży limitowanych serii druków 3D w sklepie pyclab: płatności, dostawa, 14-dniowe odstąpienie, reklamacje i bezpieczeństwo GPSR.',
+    heading: 'Regulamin sklepu pyclab',
     lead: 'Zasady składania zamówień w krótkich, limitowanych seriach (dropach), realizacji płatności, dostawy w Polsce, odstąpienia od umowy oraz składania reklamacji.',
     updatedAt: LEGAL_CONSENT_VERSION,
     sections: [
@@ -52,8 +52,8 @@ export const legalDocuments: Record<LegalSlug, LegalDocument> = {
         id: 'postanowienia-ogolne',
         heading: '1. Postanowienia ogólne i dane Sprzedawcy',
         paragraphs: [
-          'Sklep internetowy pycshop prowadzi sprzedaż detaliczną autorskich oraz licencjonowanych dekoracji drukowanych w technologii 3D (PLA) wyłącznie na terytorium Rzeczypospolitej Polskiej.',
-          'Sprzedawca / Administrator: [UZUPEŁNIJ: pełna nazwa JDG, imię i nazwisko], adres rejestracyjny: [UZUPEŁNIJ: ulica, kod pocztowy, miejscowość], NIP: [UZUPEŁNIJ: NIP], REGON: [UZUPEŁNIJ: REGON — opcjonalnie], adres e-mail do kontaktu i reklamacji: [UZUPEŁNIJ: kontakt@twojadomena.pl].',
+          'Sklep internetowy pyclab prowadzi sprzedaż detaliczną autorskich oraz licencjonowanych dekoracji drukowanych w technologii 3D (PLA) wyłącznie na terytorium Rzeczypospolitej Polskiej.',
+          'Sprzedawca / Administrator: [UZUPEŁNIJ: pełna nazwa JDG, imię i nazwisko], adres rejestracyjny: [UZUPEŁNIJ: ulica, kod pocztowy, miejscowość], NIP: [UZUPEŁNIJ: NIP], REGON: [UZUPEŁNIJ: REGON — opcjonalnie], adres e-mail do kontaktu i reklamacji: [UZUPEŁNIJ: kontakt@pyclab.pl].',
           'Sprzedawca jest czynnym podatnikiem podatku VAT (JDG). Komunikacja ze Sprzedawcą odbywa się drogą elektroniczną bez dodatkowych opłat.',
         ],
       },
@@ -77,7 +77,7 @@ export const legalDocuments: Record<LegalSlug, LegalDocument> = {
         paragraphs: [
           'Wszystkie ceny prezentowane w sklepie są cenami brutto w złotych polskich (PLN) i zawierają obowiązujący podatek VAT. Do ceny produktów doliczany jest koszt wybranej metody dostawy widoczny przed złożeniem zamówienia.',
           'W przypadku obniżenia ceny danego produktu Sprzedawca uwidacznia obok ceny promocyjnej także najniższą cenę tego produktu, jaka obowiązywała w okresie 30 dni przed wprowadzeniem obniżki (zasada Omnibus).',
-          'Dla zamówień konsumenckich wystawiany jest paragon / dowód zakupu. Jeżeli potrzebujesz faktury VAT, napisz po złożeniu zamówienia na adres [UZUPEŁNIJ: kontakt@twojadomena.pl], podając numer zamówienia (np. PYC-2026-0001) oraz dane firmy i NIP — faktura zostanie wystawiona ręcznie w systemie księgowym.',
+          'Dla zamówień konsumenckich wystawiany jest paragon / dowód zakupu. Jeżeli potrzebujesz faktury VAT, napisz po złożeniu zamówienia na adres [UZUPEŁNIJ: kontakt@pyclab.pl], podając numer zamówienia (np. PYC-2026-0001) oraz dane firmy i NIP — faktura zostanie wystawiona ręcznie w systemie księgowym.',
         ],
       },
       {
@@ -102,7 +102,7 @@ export const legalDocuments: Record<LegalSlug, LegalDocument> = {
         heading: '6. Prawo odstąpienia od umowy (14 dni)',
         paragraphs: [
           'Konsument oraz przedsiębiorca na prawach konsumenta może odstąpić od umowy zawartej na odległość bez podawania przyczyny w terminie 14 dni kalendarzowych od dnia objęcia rzeczy w posiadanie (ustawa z dnia 30 maja 2014 r. o prawach konsumenta).',
-          'Aby skorzystać z prawa odstąpienia, należy poinformować Sprzedawcę w drodze jednoznacznego oświadczenia (np. e-mailem na [UZUPEŁNIJ: kontakt@twojadomena.pl]), korzystając z gotowego wzoru formularza dostępnego na stronie /dostawa-i-zwroty.',
+          'Aby skorzystać z prawa odstąpienia, należy poinformować Sprzedawcę w drodze jednoznacznego oświadczenia (np. e-mailem na [UZUPEŁNIJ: kontakt@pyclab.pl]), korzystając z gotowego wzoru formularza dostępnego na stronie /dostawa-i-zwroty.',
           'Sprzedawca zwraca wszystkie otrzymane płatności (w tym koszt najtańszego zwykłego sposobu dostawy oferowanego w sklepie) nie później niż w terminie 14 dni od dnia otrzymania oświadczenia, z możliwością wstrzymania się do czasu otrzymania zwracanej rzeczy lub dowodu jej odesłania. Bezpośrednie koszty zwrotu rzeczy ponosi kupujący.',
         ],
       },
@@ -111,7 +111,7 @@ export const legalDocuments: Record<LegalSlug, LegalDocument> = {
         heading: '7. Reklamacje (niezgodność towaru z umową) i spory',
         paragraphs: [
           'Sprzedawca odpowiada wobec konsumenta za brak zgodności towaru z umową istniejący w chwili jego dostarczenia i ujawniony w ciągu 2 lat od tej chwili (rozdział 5a ustawy o prawach konsumenta).',
-          'Reklamacje można zgłaszać e-mailem na adres [UZUPEŁNIJ: kontakt@twojadomena.pl], podając numer zamówienia, opis wady oraz opcjonalnie zdjęcia ułatwiające weryfikację. Sprzedawca odpowiada na reklamację w terminie 14 dni kalendarzowych.',
+          'Reklamacje można zgłaszać e-mailem na adres [UZUPEŁNIJ: kontakt@pyclab.pl], podając numer zamówienia, opis wady oraz opcjonalnie zdjęcia ułatwiające weryfikację. Sprzedawca odpowiada na reklamację w terminie 14 dni kalendarzowych.',
           'Konsument może skorzystać z pozasądowych sposobów rozpatrywania reklamacji i dochodzenia roszczeń, m.in. pomocy powiatowego (miejskiego) rzecznika konsumentów, Wojewódzkiego Inspektoratu Inspekcji Handlowej (WIIH) lub stałych polubownych sądów konsumenckich.',
         ],
       },
@@ -136,9 +136,9 @@ export const legalDocuments: Record<LegalSlug, LegalDocument> = {
     ],
   },
   'polityka-prywatnosci': {
-    title: 'Polityka prywatności (RODO) — pycshop',
+    title: 'Polityka prywatności (RODO) — pyclab',
     description:
-      'Informacja o przetwarzaniu danych osobowych w sklepie pycshop: cele, podstawy prawne, lista procesorów, okresy retencji i prawa użytkownika.',
+      'Informacja o przetwarzaniu danych osobowych w sklepie pyclab: cele, podstawy prawne, lista procesorów, okresy retencji i prawa użytkownika.',
     heading: 'Polityka prywatności (RODO)',
     lead: 'Przetwarzamy wyłącznie minimum danych niezbędnych do obsługi Twojego zamówienia, zabezpieczenia limitowanych dropów oraz opcjonalnych powiadomień e-mail.',
     updatedAt: LEGAL_CONSENT_VERSION,
@@ -148,7 +148,7 @@ export const legalDocuments: Record<LegalSlug, LegalDocument> = {
         heading: '1. Administrator danych osobowych',
         paragraphs: [
           'Administratorem danych osobowych w rozumieniu RODO jest [UZUPEŁNIJ: pełna nazwa JDG, imię i nazwisko], [UZUPEŁNIJ: adres rejestracyjny], NIP: [UZUPEŁNIJ: NIP].',
-          'W sprawach ochrony danych osobowych oraz realizacji swoich praw możesz skontaktować się pod adresem e-mail: [UZUPEŁNIJ: kontakt@twojadomena.pl].',
+          'W sprawach ochrony danych osobowych oraz realizacji swoich praw możesz skontaktować się pod adresem e-mail: [UZUPEŁNIJ: kontakt@pyclab.pl].',
         ],
       },
       {
@@ -254,9 +254,9 @@ export const legalDocuments: Record<LegalSlug, LegalDocument> = {
     ],
   },
   cookies: {
-    title: 'Informacje o plikach cookies — pycshop',
+    title: 'Informacje o plikach cookies — pyclab',
     description:
-      'Sklep pycshop w wersji v1 korzysta wyłącznie z niezbędnych mechanizmów przeglądarkowych — bez cookies analitycznych, reklamowych i śledzących.',
+      'Sklep pyclab w wersji v1 korzysta wyłącznie z niezbędnych mechanizmów przeglądarkowych — bez cookies analitycznych, reklamowych i śledzących.',
     heading: 'Informacje o plikach cookies i pamięci przeglądarki',
     lead: 'W wersji v1 sklep działa bez narzędzi analitycznych i bez reklamowych skryptów śledzących. Wykorzystujemy wyłącznie mechanizmy ściśle niezbędne do działania koszyka, rezerwacji i bezpieczeństwa.',
     updatedAt: LEGAL_CONSENT_VERSION,
@@ -310,7 +310,7 @@ export const legalDocuments: Record<LegalSlug, LegalDocument> = {
     ],
   },
   'dostawa-i-zwroty': {
-    title: 'Dostawa i zwroty — pycshop',
+    title: 'Dostawa i zwroty — pyclab',
     description:
       'Cennik dostawy InPost (XS, A, B, C), darmowy Paczkomat od 200,00 zł, zasady 14-dniowego zwrotu, reklamacji i gotowy wzór formularza odstąpienia.',
     heading: 'Dostawa, zwroty i reklamacje',
@@ -324,7 +324,7 @@ export const legalDocuments: Record<LegalSlug, LegalDocument> = {
           'Gabaryt przesyłki jest wyliczany automatycznie przez serwer na podstawie największego produktu w koszyku oraz łącznej wagi. Przy zamówieniach o wartości produktów od 200,00 zł dostawa InPost Paczkomat 24/7 jest bezpłatna.',
         ],
         table: {
-          caption: 'Cennik dostawy InPost w sklepie pycshop',
+          caption: 'Cennik dostawy InPost w sklepie pyclab',
           headers: ['Gabaryt i limity', 'Paczkomat 24/7', 'Kurier pod adres'],
           rows: [
             ['Mini XS (4 × 23 × 40 cm, do 3 kg)', '11,99 zł', '14,99 zł'],
@@ -347,7 +347,7 @@ export const legalDocuments: Record<LegalSlug, LegalDocument> = {
         id: 'zwroty-14-dni',
         heading: '3. Zwrot — odstąpienie od umowy w ciągu 14 dni',
         items: [
-          'Wyślij oświadczenie o odstąpieniu od umowy (np. korzystając z poniższego wzoru) na adres e-mail: [UZUPEŁNIJ: kontakt@twojadomena.pl] w ciągu 14 dni od otrzymania przesyłki.',
+          'Wyślij oświadczenie o odstąpieniu od umowy (np. korzystając z poniższego wzoru) na adres e-mail: [UZUPEŁNIJ: kontakt@pyclab.pl] w ciągu 14 dni od otrzymania przesyłki.',
           'Odeślij bezpiecznie zapakowany produkt w ciągu 14 dni od złożenia oświadczenia na adres: [UZUPEŁNIJ: nazwa JDG, ulica i numer, kod pocztowy, miejscowość — lub kod zwrotu Paczkomat po uzgodnieniu].',
           'Koszt odesłania przesyłki ponosi kupujący. Środki zwrócimy niezwłocznie (nie później niż w ciągu 14 dni) tą samą metodą płatności, której użyto podczas zakupu.',
         ],
@@ -356,7 +356,7 @@ export const legalDocuments: Record<LegalSlug, LegalDocument> = {
         id: 'reklamacje',
         heading: '4. Reklamacje (2-letnia odpowiedzialność ustawowa)',
         paragraphs: [
-          'Jeżeli produkt dotarł uszkodzony lub ma wadę (niezgodność towaru z umową), napisz na adres [UZUPEŁNIJ: kontakt@twojadomena.pl], podając numer zamówienia, krótki opis problemu i zdjęcia.',
+          'Jeżeli produkt dotarł uszkodzony lub ma wadę (niezgodność towaru z umową), napisz na adres [UZUPEŁNIJ: kontakt@pyclab.pl], podając numer zamówienia, krótki opis problemu i zdjęcia.',
           'Na reklamację odpowiadamy w terminie 14 dni kalendarzowych. Odpowiedzialność ustawowa za zgodność towaru z umową trwa 2 lata od dnia dostarczenia.',
         ],
       },
@@ -368,7 +368,7 @@ export const legalDocuments: Record<LegalSlug, LegalDocument> = {
         ],
         copyBlock: {
           title: 'Wzór formularza odstąpienia od umowy (skopiuj i wyślij e-mailem)',
-          body: `Adresat: [UZUPEŁNIJ: pełna nazwa JDG, adres, e-mail: kontakt@twojadomena.pl]
+          body: `Adresat: [UZUPEŁNIJ: pełna nazwa JDG, adres, e-mail: kontakt@pyclab.pl]
 
 Ja/My(*) niniejszym informuję/informujemy(*) o moim/naszym odstąpieniu od umowy sprzedaży następujących rzeczy(*):
 - Numer zamówienia: _______________________

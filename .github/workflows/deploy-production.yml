@@ -1,0 +1,222 @@
+name: Deploy Production
+
+on:
+  push:
+    branches: [production]
+  workflow_dispatch:
+    inputs:
+      force_live_deploy:
+        description: 'Allow deploying while a drop is currently live (emergency only)'
+        required: false
+        type: boolean
+        default: false
+      allow_live_catalog_changes:
+        description: 'Allow catalog sync to modify prices/edition sizes after opens_at'
+        required: false
+        type: boolean
+        default: false
+      reason:
+        description: 'Written reason (required when overriding live freeze guards)'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      PROD_URL: ${{ vars.PROD_URL || 'https://pyclab.pl' }}
+      PROD_D1_DATABASE_ID: ${{ vars.PROD_D1_DATABASE_ID }}
+    steps:
+      - name: Validate required production configuration
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          BACKUP_AGE_PUBLIC_KEY: ${{ secrets.BACKUP_AGE_PUBLIC_KEY }}
+          FORCE_LIVE: ${{ inputs.force_live_deploy || 'false' }}
+          ALLOW_LIVE_CATALOG: ${{ inputs.allow_live_catalog_changes || 'false' }}
+          OVERRIDE_REASON: ${{ inputs.reason || '' }}
+        run: |
+          missing=0
+          for name in PROD_D1_DATABASE_ID CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID BACKUP_AGE_PUBLIC_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing required production variable/secret: ${name}"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "::error::Configure all required GitHub 'production' environment vars/secrets (see docs/M19-LAUNCH-CHECKLIST.md)."
+            exit 1
+          fi
+          if { [ "$FORCE_LIVE" = "true" ] || [ "$ALLOW_LIVE_CATALOG" = "true" ]; } && [ -z "$OVERRIDE_REASON" ]; then
+            echo "::error::A written 'reason' is required when using force_live_deploy or allow_live_catalog_changes."
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Live-drop deploy freeze guard
+        env:
+          FORCE_LIVE: ${{ inputs.force_live_deploy || 'false' }}
+          OVERRIDE_REASON: ${{ inputs.reason || '' }}
+        run: |
+          response="$(curl --silent --show-error --max-time 10 "${PROD_URL}/api/v1/drop" || true)"
+          if [ -z "$response" ]; then
+            echo "Production /api/v1/drop is not reachable yet (first launch or DNS pending) — proceeding."
+            exit 0
+          fi
+
+          state="$(node -e 'try { const d = JSON.parse(process.argv[1]); console.log(d.state ?? ""); } catch { console.log(""); }' "$response")"
+          echo "Current production drop state: ${state:-unknown}"
+
+          if [ "$state" = "live" ] && [ "$FORCE_LIVE" != "true" ]; then
+            echo "::error::Refusing to deploy production while a drop is LIVE. Wait until closed/paused or re-run manually with force_live_deploy=true and a reason."
+            exit 1
+          fi
+
+          if [ "$state" = "live" ] && [ "$FORCE_LIVE" = "true" ]; then
+            echo "::warning::Proceeding with forced deploy during LIVE drop. Reason: ${OVERRIDE_REASON}"
+          fi
+
+      - name: Install age CLI
+        run: sudo apt-get update && sudo apt-get install -y age
+
+      - name: Pre-migration encrypted D1 backup
+        id: backup
+        env:
+          BACKUP_AGE_PUBLIC_KEY: ${{ secrets.BACKUP_AGE_PUBLIC_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          table_count_raw="$(pnpm exec cf d1 query "$PROD_D1_DATABASE_ID" -m production --sql "SELECT COUNT(*) AS cnt FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'" 2>/dev/null || echo '[]')"
+          table_count="$(node -e 'try { const p = JSON.parse(process.argv[1]); const r = Array.isArray(p) ? p[0]?.results?.[0] : p?.results?.[0]; console.log(Number(r?.cnt ?? 0)); } catch { console.log(0); }' "$table_count_raw")"
+          echo "Existing production table count: ${table_count}"
+
+          if [ "$table_count" -eq 0 ]; then
+            echo "Production D1 database is empty (first launch) — skipping pre-migration backup."
+            echo "skipped=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          STAMP="$(date -u +%Y-%m-%dT%H%M%SZ)"
+          PLAIN="backup-prod-pre-deploy-${STAMP}.sql"
+          ENC="pyclab-d1-prod-pre-deploy-${STAMP}.sql.age"
+
+          pnpm db:export -- --remote --db-id "$PROD_D1_DATABASE_ID" --output "$PLAIN"
+          age -r "$BACKUP_AGE_PUBLIC_KEY" -o "$ENC" "$PLAIN"
+          rm -f "$PLAIN"
+
+          if [ ! -s "$ENC" ]; then
+            echo "::error::Encrypted pre-deploy backup file is empty."
+            exit 1
+          fi
+          if grep -q "CREATE TABLE" "$ENC"; then
+            echo "::error::Encrypted pre-deploy backup appears to contain plaintext SQL!"
+            rm -f "$ENC"
+            exit 1
+          fi
+
+          echo "artifact_file=$ENC" >> "$GITHUB_OUTPUT"
+          echo "skipped=false" >> "$GITHUB_OUTPUT"
+
+      - name: Upload pre-migration encrypted backup artifact (60 days)
+        if: steps.backup.outputs.skipped == 'false'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: d1-pre-deploy-backup-prod-${{ github.run_id }}
+          path: ${{ steps.backup.outputs.artifact_file }}
+          retention-days: 60
+          if-no-files-found: error
+
+      - name: Build for production (published Sanity content only)
+        run: pnpm build
+        env:
+          SITE_URL: ${{ vars.PROD_URL || 'https://pyclab.pl' }}
+          SANITY_PROJECT_ID: ${{ vars.SANITY_PROJECT_ID }}
+          SANITY_DATASET: ${{ vars.SANITY_DATASET }}
+          PUBLIC_INPOST_GEOWIDGET_ID: ${{ vars.PUBLIC_INPOST_GEOWIDGET_ID }}
+          CSP_UPGRADE_INSECURE: '1'
+
+      - name: Verify production bundle & transfer budgets
+        run: pnpm check:budgets
+
+      - name: Apply production D1 migrations
+        run: pnpm exec cf d1 migrations apply "$PROD_D1_DATABASE_ID" -m production
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Sync published catalog to production D1
+        env:
+          SANITY_PROJECT_ID: ${{ vars.SANITY_PROJECT_ID }}
+          SANITY_DATASET: ${{ vars.SANITY_DATASET }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ALLOW_LIVE_CATALOG: ${{ inputs.allow_live_catalog_changes || 'false' }}
+          OVERRIDE_REASON: ${{ inputs.reason || '' }}
+        run: |
+          args=(--remote --mode production --db-id "$PROD_D1_DATABASE_ID")
+          if [ "$ALLOW_LIVE_CATALOG" = "true" ]; then
+            args+=(--allow-live-changes --reason "$OVERRIDE_REASON")
+          fi
+          pnpm sync:catalog -- "${args[@]}"
+
+      - name: Deploy to Cloudflare Workers (production)
+        run: pnpm exec cf deploy -m production --prebuilt --force
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Production smoke test & invariant check
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          curl --fail --silent --show-error --max-time 15 "${PROD_URL}/" > /dev/null
+          curl --fail --silent --show-error --max-time 15 "${PROD_URL}/api/health" | grep -q '"ok":true'
+
+          robots="$(curl --fail --silent --show-error --max-time 15 "${PROD_URL}/robots.txt")"
+          echo "$robots" | grep -q '^Allow: /'
+          echo "$robots" | grep -q '^Sitemap: '
+
+          admin_status="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 15 "${PROD_URL}/admin")"
+          echo "/admin HTTP status: ${admin_status}"
+          if [ "$admin_status" = "200" ]; then
+            echo "::error::/admin returned HTTP 200 without authentication! Verify Cloudflare Access policy and ADMIN_EMAILS."
+            exit 1
+          fi
+
+          pnpm check:invariants -- --remote --mode production --db-id "$PROD_D1_DATABASE_ID"
+
+      - name: Send failure webhook alert
+        if: failure()
+        env:
+          OWNER_ALERT_WEBHOOK_URL: ${{ secrets.OWNER_ALERT_WEBHOOK_URL }}
+        run: |
+          if [ -n "$OWNER_ALERT_WEBHOOK_URL" ]; then
+            curl --fail --silent --show-error -X POST \
+              -H 'Content-Type: application/json' \
+              -d "{\"source\":\"pyclab\",\"event\":\"production_deploy_failed\",\"runUrl\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}" \
+              "$OWNER_ALERT_WEBHOOK_URL" || true
+          fi

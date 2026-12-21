@@ -537,13 +537,17 @@ flowchart TD
   - [x] Zero oversells (`check-invariants` clean), error rate `0%` (`< 1%`), p95 latency targets met and recorded in `docs/M18-DRESS-REHEARSAL.md`, free-tier extrapolation verified (`fitsFreeTier: true`).
 
 #### `M19`: Production launch
-- **Goal & Spec Refs:** Provision production domain/DNS, Access policy, production secrets & migrations, soft-launch waitlist, monitor the first live drop, and capture post-mortem notes. (`SPEC.md` §§6.1–6.2, 6.6, 7.3 M19)
+- **Goal & Spec Refs:** Provision production domain/DNS (`pyclab.pl`), Access policy, production secrets & migrations, soft-launch waitlist, monitor the first live drop, and capture post-mortem notes. (`SPEC.md` §§6.1–6.2, 6.6, 7.3 M19)
+- **Brand Decision (resolved):** Customer-facing storefront rebranded from `pycshop` to **`pyclab`** (`https://pyclab.pl`, registered on VH.pl, DNS delegated to Cloudflare). Monogram `P`, order prefix `PYC-2026-0001`, repo `Pycio94/pycshop`, and staging resource names stay untouched.
 - **Dependencies:** `M14`, `M18`.
 - **Ordered Steps:**
-  - [ ] Configure production custom domain DNS, Cloudflare SSL/TLS (`Always Use HTTPS`, TLS 1.2+), Cloudflare Access policy on `/admin/*` & `/api/admin/*`, and all Wrangler production secrets (`[V1]`–`[V20]` zero unresolved tags).
-  - [ ] Promote `main` -> `production` via `promote-production` workflow; verify `deploy-production` runs D1 backup -> migrations -> build -> `sync-catalog` -> deploy -> smoke test.
+  - [x] Rebrand customer-facing UI copy, legal templates, email templates, fixtures, payment descriptions, and dev sender defaults from `pycshop` to `pyclab` (`kontakt@pyclab.pl`); point production Worker/D1 bindings in `cloudflare.config.ts` to `pyclab` / `pyclab-prod`.
+  - [x] Add `.github/workflows/promote-production.yml` (`PROMOTE` guard, fast-forward `production` to `main`) and `.github/workflows/deploy-production.yml` (required config check, live-drop deploy freeze, pre-migration `age` backup, published-only build + `check:budgets`, migrations, catalog sync, deploy, smoke test + invariants, failure webhook).
+  - [x] Author [`docs/M19-LAUNCH-CHECKLIST.md`](./docs/M19-LAUNCH-CHECKLIST.md) tailored to `pyclab.pl`.
+  - [ ] **Owner cloud setup:** Activate `pyclab.pl` DNS, Cloudflare Email Routing (`kontakt@pyclab.pl`), Resend SPF/DKIM/DMARC, `pyclab-prod` EU D1, Access app, Turnstile, InPost Geowidget token, Stripe Live keys, `age-keygen`, UptimeRobot, and replace `[UZUPEŁNIJ: ...]` in `src/i18n/legal-pl.ts`.
+  - [ ] Promote `main` -> `production` via `promote-production` workflow; verify `deploy-production` passes end-to-end.
   - [ ] Soft launch in portfolio + waitlist mode (`none` / `upcoming`), verify email deliverability and uptime monitor, then run Drop #01 following `SPEC.md` §6.6.
-  - [ ] On `T+1d`, run `check-invariants`, export/fulfil orders, and append retrospective notes to `SPEC.md`.
+  - [ ] After 7 clean days, ramp HSTS `300 -> 31536000`; on `T+1d`, run `check-invariants`, export/fulfil orders, and append retrospective notes to `SPEC.md`.
 - **Verification & Acceptance Gate:**
   - Production launch checklist 100% complete, first live drop monitored with zero oversells, and retrospective notes appended to `SPEC.md`.
 

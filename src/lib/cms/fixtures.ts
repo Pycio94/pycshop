@@ -26,7 +26,7 @@ function makePhoto(
 
 export const APPENDIX_C_RAW_CATALOG = {
   siteSettings: {
-    brandName: 'pycshop',
+    brandName: 'pyclab',
     heroEyebrow: 'Edycja limitowana · PLA',
     heroHeadline: 'Rzeźby i reliefy 3D w krótkich, numerowanych seriach.',
     heroLead:
@@ -37,7 +37,7 @@ export const APPENDIX_C_RAW_CATALOG = {
       'Relief Mikołaj Crash zamontowany na jasnym tle jako okładka pierwszego dropu.',
       'Drop #01 — Świąteczny Crash',
     ),
-    seoDefaultTitle: 'pycshop — autorskie druki 3D w krótkich seriach',
+    seoDefaultTitle: 'pyclab — autorskie druki 3D w krótkich seriach',
     seoDefaultDescription:
       'Portfolio druków 3D oraz minimalistyczny sklep dropowy z krótkimi, limitowanymi seriami dekoracji PLA.',
   },
@@ -397,7 +397,7 @@ export const APPENDIX_C_RAW_CATALOG = {
       body: [
         'Projektuję i drukuję w krótkich, limitowanych seriach. Każdy egzemplarz przechodzi kontrolę warstw i mocowania przed wysyłką.',
       ],
-      seoDescription: 'Kim jestem i jak powstają krótkie serie druków 3D w pycshop.',
+      seoDescription: 'Kim jestem i jak powstają krótkie serie druków 3D w pyclab.',
     },
   ],
 } as const;

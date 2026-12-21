@@ -34,7 +34,7 @@ export function renderOrderConfirmationEmail(
   const safeNum = escapeHtml(payload.publicNumber);
   const safeUrl = escapeHtml(payload.statusUrl);
   const totalFormatted = formatPln(payload.totalMinor);
-  const subject = `Potwierdzenie zamówienia ${payload.publicNumber} — pycshop`;
+  const subject = `Potwierdzenie zamówienia ${payload.publicNumber} — pyclab`;
 
   const bodyHtml = `<h1 style="margin:0 0 12px;font-size:22px;line-height:1.25;color:#16182e;">Dziękujemy za zamówienie ${safeNum}</h1>
 <p style="margin:0 0 12px;color:#48506c;">Twoja płatność została zaksięgowana. Łączna kwota: <strong>${escapeHtml(totalFormatted)}</strong>.</p>
@@ -45,7 +45,7 @@ export function renderOrderConfirmationEmail(
   const footerHtml = `<p style="margin:0;">Wiadomość transakcyjna dotycząca zamówienia ${safeNum}.</p>`;
 
   const text = [
-    `Potwierdzenie zamówienia ${payload.publicNumber} — pycshop`,
+    `Potwierdzenie zamówienia ${payload.publicNumber} — pyclab`,
     '',
     `Twoja płatność została zaksięgowana. Kwota: ${totalFormatted}.`,
     `Status zamówienia: ${payload.statusUrl}`,
@@ -70,7 +70,7 @@ export function renderOrderShippedEmail(payload: OrderShippedPayload): RenderedE
   const safeNum = escapeHtml(payload.publicNumber);
   const safeTracking = escapeHtml(payload.trackingNumber);
   const safeUrl = escapeHtml(payload.statusUrl);
-  const subject = `Zamówienie ${payload.publicNumber} zostało wysłane — pycshop`;
+  const subject = `Zamówienie ${payload.publicNumber} zostało wysłane — pyclab`;
 
   const bodyHtml = `<h1 style="margin:0 0 12px;font-size:22px;line-height:1.25;color:#16182e;">Paczka jest w drodze!</h1>
 <p style="margin:0 0 12px;color:#48506c;">Twoje zamówienie <strong>${safeNum}</strong> zostało nadane.</p>
@@ -82,7 +82,7 @@ export function renderOrderShippedEmail(payload: OrderShippedPayload): RenderedE
   const footerHtml = `<p style="margin:0;">Wiadomość transakcyjna dotycząca wysyłki zamówienia ${safeNum}.</p>`;
 
   const text = [
-    `Zamówienie ${payload.publicNumber} zostało wysłane — pycshop`,
+    `Zamówienie ${payload.publicNumber} zostało wysłane — pyclab`,
     '',
     `Numer przesyłki: ${payload.trackingNumber}`,
     `Szczegóły zamówienia: ${payload.statusUrl}`,
@@ -107,7 +107,7 @@ export function renderOrderCancelledEmail(payload: OrderCancelledPayload): Rende
   const safeNum = escapeHtml(payload.publicNumber);
   const safeUrl = escapeHtml(payload.statusUrl);
   const safeReason = payload.reason ? escapeHtml(payload.reason) : '';
-  const subject = `Aktualizacja zamówienia ${payload.publicNumber} — pycshop`;
+  const subject = `Aktualizacja zamówienia ${payload.publicNumber} — pyclab`;
 
   const bodyHtml = `<h1 style="margin:0 0 12px;font-size:22px;line-height:1.25;color:#16182e;">Zamówienie ${safeNum} zostało anulowane</h1>
 <p style="margin:0 0 12px;color:#48506c;">Informujemy o anulowaniu Twojego zamówienia${safeReason ? `: ${safeReason}` : '.'}</p>
@@ -118,7 +118,7 @@ export function renderOrderCancelledEmail(payload: OrderCancelledPayload): Rende
   const footerHtml = `<p style="margin:0;">Wiadomość transakcyjna dotycząca zamówienia ${safeNum}.</p>`;
 
   const text = [
-    `Zamówienie ${payload.publicNumber} zostało anulowane — pycshop`,
+    `Zamówienie ${payload.publicNumber} zostało anulowane — pyclab`,
     '',
     payload.reason ? `Powód: ${payload.reason}` : 'Zamówienie zostało anulowane.',
     `Podsumowanie: ${payload.statusUrl}`,
@@ -143,13 +143,13 @@ export function renderOwnerAlertEmail(payload: OwnerAlertPayload): RenderedEmail
   const safeTitle = escapeHtml(payload.title);
   const safeMessage = escapeHtml(payload.message);
   const safeDetails = payload.details ? escapeHtml(JSON.stringify(payload.details, null, 2)) : '';
-  const subject = `[pycshop alert] ${payload.title}`;
+  const subject = `[pyclab alert] ${payload.title}`;
 
   const bodyHtml = `<h1 style="margin:0 0 12px;font-size:20px;line-height:1.25;color:#9f1c2c;">${safeTitle}</h1>
 <p style="margin:0 0 12px;color:#16182e;">${safeMessage}</p>
 ${safeDetails ? `<pre style="margin:0;padding:12px;background-color:#eceff7;border-radius:8px;font-size:12px;overflow:auto;">${safeDetails}</pre>` : ''}`;
 
-  const footerHtml = `<p style="margin:0;">Automatyczne powiadomienie systemowe pycshop.</p>`;
+  const footerHtml = `<p style="margin:0;">Automatyczne powiadomienie systemowe pyclab.</p>`;
 
   const text = [
     subject,

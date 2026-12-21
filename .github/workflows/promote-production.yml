@@ -1,0 +1,52 @@
+name: Promote to Production
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type PROMOTE to fast-forward the production branch to main'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: promote-production
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Validate confirmation input
+        env:
+          CONFIRM_VALUE: ${{ inputs.confirm }}
+        run: |
+          if [ "$CONFIRM_VALUE" != "PROMOTE" ]; then
+            echo "::error::Confirmation must equal PROMOTE (got '${CONFIRM_VALUE}'). Aborting promotion."
+            exit 1
+          fi
+
+      - name: Checkout full repository history
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          ref: main
+
+      - name: Fast-forward production branch to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if git ls-remote --exit-code --heads origin production > /dev/null 2>&1; then
+            git fetch origin production:production
+            git checkout production
+            git merge --ff-only origin/main
+          else
+            echo "Branch 'production' does not exist yet — creating it at origin/main."
+            git checkout -b production origin/main
+          fi
+
+          git push origin production

@@ -82,7 +82,7 @@ describe('Polish email templates (HTML + text, XSS escaping, RFC 8058 headers)',
         details: { id: '01X' },
       }),
     );
-    expect(ownerAlert.subject).toContain('[pycshop alert]');
+    expect(ownerAlert.subject).toContain('[pyclab alert]');
     expect(ownerAlert.html).toContain('01X');
 
     expect(escapeHtml(`a&b<c>"d"'e'`)).toBe('a&amp;b&lt;c&gt;&quot;d&quot;&#39;e&#39;');
@@ -101,7 +101,7 @@ describe('ResendEmailProvider', () => {
     const provider = new ResendEmailProvider({ apiKey: 're_test_key', fetchImpl: fetchMock });
     const msg = {
       to: 'jan@example.pl',
-      from: 'pycshop <noreply@pycshop.pl>',
+      from: 'pyclab <noreply@pyclab.pl>',
       subject: 'Test',
       html: '<p>Hi</p>',
       text: 'Hi',
@@ -133,7 +133,7 @@ describe('ResendEmailProvider', () => {
     const provider = new ResendEmailProvider({ apiKey: 're_test_key', fetchImpl: fetchMock });
     const messages = Array.from({ length: RESEND_MAX_BATCH_SIZE + 5 }, (_, i) => ({
       to: `u${i}@example.pl`,
-      from: 'pycshop <noreply@pycshop.pl>',
+      from: 'pyclab <noreply@pyclab.pl>',
       subject: 'Alert',
       html: '<p>Drop</p>',
       text: 'Drop',
@@ -154,7 +154,7 @@ describe('LocalEmailProvider & token/PII scrubbing', () => {
     const provider = new LocalEmailProvider();
     const res = await provider.send({
       to: 'buyer@example.pl',
-      from: 'pycshop <noreply@pycshop.local>',
+      from: 'pyclab <noreply@pyclab.local>',
       subject: 'Hello',
       html: '<p>Test</p>',
       text: 'Test',

@@ -1,6 +1,6 @@
 export const pl = {
-  siteName: 'pycshop',
-  placeholderTitle: 'pycshop — wkrótce startujemy',
+  siteName: 'pyclab',
+  placeholderTitle: 'pyclab — wkrótce startujemy',
   placeholderMetaDescription:
     'Krótkie serie druków 3D i archiwum projektów. Strona w przygotowaniu.',
   placeholderEyebrow: 'W przygotowaniu',
@@ -132,7 +132,7 @@ export const pl = {
     emailHint: 'Wyślemy wiadomość z przyciskiem potwierdzającym zapis (podwójne opt-in).',
     emailPlaceholder: 'imie@domena.pl',
     consentPrefix:
-      'Zapisując się, wyrażasz zgodę na otrzymywanie powiadomień e-mail o starcie nowych dropów pycshop (double opt-in, wersja 2026-12-21-v1). Możesz wypisać się jednym kliknięciem. Szczegóły:',
+      'Zapisując się, wyrażasz zgodę na otrzymywanie powiadomień e-mail o starcie nowych dropów pyclab (double opt-in, wersja 2026-12-21-v1). Możesz wypisać się jednym kliknięciem. Szczegóły:',
     consentPrivacyLink: 'Polityka prywatności',
     consentSuffix: '.',
     submitCta: 'Zapisz się na listę',
@@ -144,10 +144,10 @@ export const pl = {
     rateLimited: 'Zbyt wiele prób zapisu. Spróbuj ponownie za godzinę.',
     networkError: 'Nie udało się połączyć z serwerem. Spróbuj ponownie za chwilę.',
     confirmPage: {
-      title: 'Potwierdź zapis na listę — pycshop',
+      title: 'Potwierdź zapis na listę — pyclab',
       eyebrow: 'Lista oczekujących',
       heading: 'Potwierdź zapis na listę oczekujących',
-      body: 'Kliknij przycisk poniżej, aby potwierdzić swój adres e-mail i otrzymywać powiadomienia o kolejnych dropach pycshop.',
+      body: 'Kliknij przycisk poniżej, aby potwierdzić swój adres e-mail i otrzymywać powiadomienia o kolejnych dropach pyclab.',
       button: 'Potwierdzam zapis',
       submitting: 'Potwierdzam…',
       successHeading: 'Adres potwierdzony!',
@@ -158,10 +158,10 @@ export const pl = {
       backHome: 'Wróć na stronę główną',
     },
     unsubscribePage: {
-      title: 'Wypisz się z listy — pycshop',
+      title: 'Wypisz się z listy — pyclab',
       eyebrow: 'Lista oczekujących',
       heading: 'Wypisz się z powiadomień o dropach',
-      body: 'Kliknij przycisk poniżej, aby przestać otrzymywać powiadomienia o nowych dropach pycshop.',
+      body: 'Kliknij przycisk poniżej, aby przestać otrzymywać powiadomienia o nowych dropach pyclab.',
       button: 'Wypisz mnie',
       submitting: 'Wypisuję…',
       successHeading: 'Zostałeś wypisany',
@@ -189,7 +189,7 @@ export const pl = {
     liveAnnounce: 'Drop został otwarty — możesz wybrać wariant.',
   },
   devStates: {
-    title: 'Stany dropu (DEV) — pycshop',
+    title: 'Stany dropu (DEV) — pyclab',
     eyebrow: 'DEV · M3',
     heading: 'Przegląd wszystkich stanów dropu',
     lead: 'Widok deweloperski poza produkcją. Renderuje wszystkie 6 stanów maszyny getDropState() oraz wariant onlyHeld na danych z Dodatku C.',
@@ -210,9 +210,9 @@ export const pl = {
     stickyCta: 'Wybierz wariant',
   },
   archive: {
-    title: 'Archiwum dropów i projektów — pycshop',
+    title: 'Archiwum dropów i projektów — pyclab',
     metaDescription:
-      'Zakończone serie i portfolio projektów druku 3D. Przejrzyj wcześniejsze dropy i testy materiałowe pycshop.',
+      'Zakończone serie i portfolio projektów druku 3D. Przejrzyj wcześniejsze dropy i testy materiałowe pyclab.',
     eyebrow: 'Archiwum i portfolio',
     heading: 'Zakończone dropy i wcześniejsze projekty',
     lead: 'Każda seria powstaje tylko raz w małym nakładzie. Tutaj zostają jej zdjęcia, wymiary i historia.',
@@ -227,9 +227,9 @@ export const pl = {
     yearLabel: 'Rok',
   },
   about: {
-    title: 'O mnie — pycshop',
+    title: 'O mnie — pyclab',
     metaDescription:
-      'Poznaj pracownię druku 3D pycshop: jak projektuję i drukuję krótkie, numerowane serie dekoracji PLA.',
+      'Poznaj pracownię druku 3D pyclab: jak projektuję i drukuję krótkie, numerowane serie dekoracji PLA.',
     eyebrow: 'Pracownia',
     heading: 'O mnie',
     fallbackBody: [
@@ -259,25 +259,25 @@ export const pl = {
   legal: {
     pages: {
       regulamin: {
-        title: 'Regulamin sklepu — pycshop',
+        title: 'Regulamin sklepu — pyclab',
         description:
-          'Regulamin sprzedaży limitowanych serii druków 3D w sklepie pycshop: płatności, dostawa, 14-dniowe odstąpienie, reklamacje i bezpieczeństwo GPSR.',
-        heading: 'Regulamin sklepu pycshop',
+          'Regulamin sprzedaży limitowanych serii druków 3D w sklepie pyclab: płatności, dostawa, 14-dniowe odstąpienie, reklamacje i bezpieczeństwo GPSR.',
+        heading: 'Regulamin sklepu pyclab',
       },
       'polityka-prywatnosci': {
-        title: 'Polityka prywatności (RODO) — pycshop',
+        title: 'Polityka prywatności (RODO) — pyclab',
         description:
-          'Informacja o przetwarzaniu danych osobowych w sklepie pycshop: cele, podstawy prawne, lista procesorów, okresy retencji i prawa użytkownika.',
+          'Informacja o przetwarzaniu danych osobowych w sklepie pyclab: cele, podstawy prawne, lista procesorów, okresy retencji i prawa użytkownika.',
         heading: 'Polityka prywatności (RODO)',
       },
       cookies: {
-        title: 'Informacje o plikach cookies — pycshop',
+        title: 'Informacje o plikach cookies — pyclab',
         description:
-          'Sklep pycshop w wersji v1 korzysta wyłącznie z niezbędnych mechanizmów przeglądarkowych — bez cookies analitycznych, reklamowych i śledzących.',
+          'Sklep pyclab w wersji v1 korzysta wyłącznie z niezbędnych mechanizmów przeglądarkowych — bez cookies analitycznych, reklamowych i śledzących.',
         heading: 'Informacje o plikach cookies i pamięci przeglądarki',
       },
       'dostawa-i-zwroty': {
-        title: 'Dostawa i zwroty — pycshop',
+        title: 'Dostawa i zwroty — pyclab',
         description:
           'Cennik dostawy InPost (XS, A, B, C), darmowy Paczkomat od 200,00 zł, zasady 14-dniowego zwrotu, reklamacji i gotowy wzór formularza odstąpienia.',
         heading: 'Dostawa, zwroty i reklamacje',
@@ -285,19 +285,19 @@ export const pl = {
     },
   },
   errors: {
-    notFoundTitle: 'Nie znaleziono strony — pycshop',
+    notFoundTitle: 'Nie znaleziono strony — pyclab',
     notFoundCode: '404',
     notFoundHeading: 'Ta strona nie istnieje lub została przeniesiona.',
     notFoundBody:
       'Sprawdź adres lub wróć na stronę główną, aby zobaczyć aktualne dropy i archiwum.',
-    serverErrorTitle: 'Wystąpił błąd serwera — pycshop',
+    serverErrorTitle: 'Wystąpił błąd serwera — pyclab',
     serverErrorCode: '500',
     serverErrorHeading: 'Coś poszło nie tak po naszej stronie.',
     serverErrorBody: 'Spróbuj odświeżyć stronę za chwilę albo wróć na stronę główną.',
     backHome: 'Wróć na stronę główną',
   },
   dev: {
-    componentsTitle: 'Galeria komponentów (DEV) — pycshop',
+    componentsTitle: 'Galeria komponentów (DEV) — pyclab',
     componentsHeading: 'System projektowy i komponenty bazowe',
     componentsLead:
       'Widok deweloperski poza produkcją. Testuje paletę, kontrast WCAG 2.1 AA, polską typografię oraz zachowanie fokusu.',
@@ -360,7 +360,7 @@ export const pl = {
     },
   },
   checkout: {
-    pageTitle: 'Kasa — pycshop',
+    pageTitle: 'Kasa — pyclab',
     eyebrow: 'Finalizacja zamówienia',
     heading: 'Kasa',
     loading: 'Sprawdzam aktywną rezerwację…',
@@ -455,7 +455,7 @@ export const pl = {
   },
   admin: {
     eyebrow: 'Panel operacyjny',
-    titleSuffix: 'Admin — pycshop',
+    titleSuffix: 'Admin — pyclab',
     devBypassBadge: 'TRYB LOCAL DEV',
     nav: {
       label: 'Nawigacja panelu administratora',
@@ -581,7 +581,7 @@ export const pl = {
     },
   },
   orderStatus: {
-    pageTitle: 'Status zamówienia — pycshop',
+    pageTitle: 'Status zamówienia — pyclab',
     eyebrow: 'Status zamówienia',
     trackingLabel: 'Numer przesyłki',
     trackParcelCta: 'Śledź przesyłkę w InPost →',

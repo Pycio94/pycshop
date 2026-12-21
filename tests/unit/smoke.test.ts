@@ -19,7 +19,7 @@ describe('M0 smoke: server env & Polish dictionary', () => {
   });
 
   it('exposes Polish copy in src/i18n/pl.ts', () => {
-    expect(pl.siteName).toBe('pycshop');
+    expect(pl.siteName).toBe('pyclab');
     expect(pl.placeholderHeading.length).toBeGreaterThan(0);
   });
 });

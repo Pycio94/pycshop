@@ -162,7 +162,7 @@ export type PaymentRuntimeConfig =
 const DEV_SESSION_SECRET = 'local-dev-session-hmac-secret-not-for-prod';
 const DEV_IP_SECRET = 'local-dev-ip-hmac-secret-not-for-prod';
 const TEST_TURNSTILE_PASS_SECRET = '1x00000000000000000000AA';
-const DEV_EMAIL_FROM = 'pycshop <noreply@pycshop.local>';
+const DEV_EMAIL_FROM = 'pyclab <noreply@pyclab.local>';
 const DEFAULT_STAGING_SITE_URL = 'https://pycshop-staging.krepiec15.workers.dev';
 
 /**

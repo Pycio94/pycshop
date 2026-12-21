@@ -18,10 +18,10 @@ export interface DropAlertPayload {
 export function renderWaitlistConfirmEmail(payload: WaitlistConfirmPayload): RenderedEmailContent {
   const safeUrl = escapeHtml(payload.confirmUrl);
   const hours = payload.expiresHours ?? 48;
-  const subject = 'Potwierdź zapis na listę oczekujących — pycshop';
+  const subject = 'Potwierdź zapis na listę oczekujących — pyclab';
 
   const bodyHtml = `<h1 style="margin:0 0 12px;font-size:22px;line-height:1.25;color:#16182e;">Potwierdź swój adres e-mail</h1>
-<p style="margin:0 0 16px;color:#48506c;">Otrzymaliśmy prośbę o zapis na listę oczekujących na kolejne krótkie serie druków 3D w pycshop.</p>
+<p style="margin:0 0 16px;color:#48506c;">Otrzymaliśmy prośbę o zapis na listę oczekujących na kolejne krótkie serie druków 3D w pyclab.</p>
 <p style="margin:0 0 20px;">
   <a href="${safeUrl}" style="display:inline-block;background-color:#16182e;color:#f6f8fc;text-decoration:none;font-weight:600;font-size:14px;padding:12px 22px;border-radius:999px;">Potwierdzam zapis</a>
 </p>
@@ -31,9 +31,9 @@ export function renderWaitlistConfirmEmail(payload: WaitlistConfirmPayload): Ren
   const footerHtml = `<p style="margin:0;">Jeśli to nie Ty się zapisywałeś, zignoruj tę wiadomość — adres nie zostanie dodany bez potwierdzenia.</p>`;
 
   const text = [
-    'Potwierdź swój adres e-mail — pycshop',
+    'Potwierdź swój adres e-mail — pyclab',
     '',
-    'Otrzymaliśmy prośbę o zapis na listę oczekujących na kolejne dropy pycshop.',
+    'Otrzymaliśmy prośbę o zapis na listę oczekujących na kolejne dropy pyclab.',
     `Potwierdź zapis (ważny ${hours} godz.): ${payload.confirmUrl}`,
     '',
     'Jeśli to nie Ty się zapisywałeś, zignoruj tę wiadomość.',
@@ -58,7 +58,7 @@ export function renderDropAlertEmail(payload: DropAlertPayload): RenderedEmailCo
   const safeTitle = escapeHtml(payload.dropTitle);
   const safeDropUrl = escapeHtml(payload.dropUrl);
   const safeUnsubUrl = escapeHtml(payload.unsubscribeUrl);
-  const subject = `Startuje ${payload.dropTitle} — pycshop`;
+  const subject = `Startuje ${payload.dropTitle} — pyclab`;
 
   const bodyHtml = `<h1 style="margin:0 0 12px;font-size:22px;line-height:1.25;color:#16182e;">${safeTitle}</h1>
 <p style="margin:0 0 16px;color:#48506c;">Nowa krótka seria druków 3D jest już gotowa. Liczba sztuk jest ograniczona.</p>
@@ -67,11 +67,11 @@ export function renderDropAlertEmail(payload: DropAlertPayload): RenderedEmailCo
 </p>
 <p style="margin:0;font-size:12px;word-break:break-all;color:#555e7b;">${safeDropUrl}</p>`;
 
-  const footerHtml = `<p style="margin:0 0 6px;">Otrzymujesz tę wiadomość, ponieważ zapisałeś się na listę oczekujących pycshop.</p>
+  const footerHtml = `<p style="margin:0 0 6px;">Otrzymujesz tę wiadomość, ponieważ zapisałeś się na listę oczekujących pyclab.</p>
 <p style="margin:0;"><a href="${safeUnsubUrl}" style="color:#4338ca;">Wypisz się z powiadomień o dropach</a></p>`;
 
   const text = [
-    `${payload.dropTitle} — pycshop`,
+    `${payload.dropTitle} — pyclab`,
     '',
     'Nowa krótka seria druków 3D jest już dostępna.',
     `Zobacz drop: ${payload.dropUrl}`,
@@ -83,7 +83,7 @@ export function renderDropAlertEmail(payload: DropAlertPayload): RenderedEmailCo
     subject,
     html: renderBaseEmailLayout({
       title: subject,
-      preheader: `Nowa krótka seria ${payload.dropTitle} startuje w pycshop.`,
+      preheader: `Nowa krótka seria ${payload.dropTitle} startuje w pyclab.`,
       bodyHtml,
       footerHtml,
     }),

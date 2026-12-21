@@ -18,7 +18,7 @@ export interface RenderedEmailContent {
 }
 
 /**
- * Wraps email body HTML in a lightweight inline-CSS layout matching pycshop's palette.
+ * Wraps email body HTML in a lightweight inline-CSS layout matching pyclab's palette.
  * Zero external fonts, trackers, or scripts to stay fast and privacy-safe.
  */
 export function renderBaseEmailLayout(input: {
@@ -45,7 +45,7 @@ export function renderBaseEmailLayout(input: {
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;background-color:#f6f8fc;border:1px solid #d5dceb;border-radius:16px;padding:28px;">
           <tr>
             <td style="padding-bottom:16px;border-bottom:1px solid #d5dceb;">
-              <span style="display:inline-block;background-color:#16182e;color:#f6f8fc;font-weight:700;font-size:13px;line-height:1;padding:8px 12px;border-radius:999px;letter-spacing:0.02em;">pycshop</span>
+              <span style="display:inline-block;background-color:#16182e;color:#f6f8fc;font-weight:700;font-size:13px;line-height:1;padding:8px 12px;border-radius:999px;letter-spacing:0.02em;">pyclab</span>
             </td>
           </tr>
           <tr>

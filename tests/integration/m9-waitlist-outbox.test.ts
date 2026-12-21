@@ -82,7 +82,7 @@ describe('M9 waitlist & email_outbox on real workerd + D1', () => {
     // Send confirmation email via LocalEmailProvider to extract confirm token
     const proc = await processEmailOutbox(env.DB, {
       provider: new LocalEmailProvider(),
-      from: 'pycshop <noreply@pycshop.local>',
+      from: 'pyclab <noreply@pyclab.local>',
       environment: 'local',
       nowMs: baseNow + 60_000,
     });
@@ -171,7 +171,7 @@ describe('M9 waitlist & email_outbox on real workerd + D1', () => {
     // Attempt 1 -> pending +1m
     const a1 = await processEmailOutbox(env.DB, {
       provider: failingProvider,
-      from: 'pycshop <noreply@pycshop.local>',
+      from: 'pyclab <noreply@pyclab.local>',
       environment: 'staging',
       ownerAlertWebhookUrl: 'https://alerts.example.com/hook',
       alertFetchImpl: alertFetch,
@@ -183,7 +183,7 @@ describe('M9 waitlist & email_outbox on real workerd + D1', () => {
     // Attempt 2 (+1m) -> pending +5m
     const a2 = await processEmailOutbox(env.DB, {
       provider: failingProvider,
-      from: 'pycshop <noreply@pycshop.local>',
+      from: 'pyclab <noreply@pyclab.local>',
       environment: 'staging',
       ownerAlertWebhookUrl: 'https://alerts.example.com/hook',
       alertFetchImpl: alertFetch,
@@ -195,7 +195,7 @@ describe('M9 waitlist & email_outbox on real workerd + D1', () => {
     const t3 = baseNow + OUTBOX_BACKOFF_MS[0] + OUTBOX_BACKOFF_MS[1];
     const a3 = await processEmailOutbox(env.DB, {
       provider: failingProvider,
-      from: 'pycshop <noreply@pycshop.local>',
+      from: 'pyclab <noreply@pyclab.local>',
       environment: 'staging',
       ownerAlertWebhookUrl: 'https://alerts.example.com/hook',
       alertFetchImpl: alertFetch,
@@ -207,7 +207,7 @@ describe('M9 waitlist & email_outbox on real workerd + D1', () => {
     const t4 = t3 + OUTBOX_BACKOFF_MS[2];
     const a4 = await processEmailOutbox(env.DB, {
       provider: failingProvider,
-      from: 'pycshop <noreply@pycshop.local>',
+      from: 'pyclab <noreply@pyclab.local>',
       environment: 'staging',
       ownerAlertWebhookUrl: 'https://alerts.example.com/hook',
       alertFetchImpl: alertFetch,
