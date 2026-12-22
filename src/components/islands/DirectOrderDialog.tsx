@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { pl } from '../../i18n/pl';
-import { getDirectContactEmail } from '../../lib/client/contact-mode';
+import { buildDirectOrderMailto, getDirectContactEmail } from '../../lib/client/contact-mode';
 import {
   getTurnstileSiteKey,
   loadTurnstileScript,
@@ -173,6 +173,15 @@ export default function DirectOrderDialog() {
   }
 
   const maxQty = Math.max(1, target?.maxPerOrder ?? 1);
+  const directMailtoHref = target
+    ? buildDirectOrderMailto({
+        productTitle: target.productTitle,
+        variantLabel: target.variantLabel,
+        priceFormatted: target.priceFormatted,
+        sku: target.sku,
+        contactEmail,
+      })
+    : `mailto:${contactEmail}`;
 
   return (
     <dialog
@@ -340,7 +349,13 @@ export default function DirectOrderDialog() {
 
             <p class="text-center text-xs text-[var(--text-muted)]">
               {pl.directContact.directEmailNotePrefix}{' '}
-              <span class="font-medium text-[var(--text-secondary)]">{contactEmail}</span>
+              <a
+                href={directMailtoHref}
+                data-direct-order-mailto
+                class="font-medium text-[var(--accent)] underline underline-offset-4"
+              >
+                {contactEmail}
+              </a>
             </p>
           </form>
         )}

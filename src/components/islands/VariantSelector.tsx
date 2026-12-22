@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'preact/hooks';
 import { pl } from '../../i18n/pl';
-import { getDirectContactEmail, isDirectContactMode } from '../../lib/client/contact-mode';
+import {
+  buildDirectOrderMailto,
+  getDirectContactEmail,
+  isDirectContactMode,
+} from '../../lib/client/contact-mode';
 import { subscribeLiveDrop, type LiveDropSnapshot } from '../../lib/client/live-drop-store';
 import type { DropState } from '../../lib/domain/drop-state';
 import { formatPln } from '../../lib/domain/money';
@@ -75,6 +79,13 @@ export default function VariantSelector({
   const maxItemsPerOrder = live ? liveSnapshot?.drop?.maxItemsPerOrder : undefined;
   const directContactMode = isDirectContactMode();
   const contactEmail = getDirectContactEmail();
+  const directMailtoHref = buildDirectOrderMailto({
+    productTitle,
+    variantLabel: selected.label,
+    priceFormatted: formatPln(displayPriceMinor),
+    sku: selected.sku,
+    contactEmail,
+  });
 
   function openDirectOrder(event: MouseEvent) {
     if (typeof window === 'undefined') return;
@@ -182,7 +193,13 @@ export default function VariantSelector({
           </button>
           <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
             {pl.directContact.hintPrefix}{' '}
-            <span class="font-medium text-[var(--text-primary)]">{contactEmail}</span>
+            <a
+              href={directMailtoHref}
+              data-direct-order-mailto
+              class="font-medium text-[var(--accent)] underline underline-offset-4"
+            >
+              {contactEmail}
+            </a>
             {pl.directContact.hintSuffix}
           </p>
         </div>
