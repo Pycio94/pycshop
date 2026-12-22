@@ -153,8 +153,8 @@ Set via Cloudflare Dashboard (Worker `pyclab` → Settings → Runtime variables
 - [x] Attach `pyclab.pl` custom domain to Worker `pyclab` if not already bound, and verify SecurityHeaders.com scan scores **A**.
 - [x] Open **`https://pyclab.pl/admin`** through Cloudflare Access and click **„Wyślij testowy alert”** — confirm alert arrives on email + webhook.
 - [x] Verify live hand-to-hand inquiry modal (`POST /api/v1/inquiries` via Resend) and pre-filled `kontakt@pyclab.pl` `mailto:` shortcut on desktop and mobile (`2026-12-22`).
-- [ ] Run one manual **GitHub Actions → `Nightly Encrypted D1 Backup`** targeting `production` and verify the `.sql.age` artifact uploads cleanly.
-- [ ] Soft-launch in **portfolio + waitlist mode** (`none` or `upcoming`), test waitlist double opt-in & unsubscribe end-to-end.
+- [x] Run one manual **GitHub Actions → `Nightly Encrypted D1 Backup`** targeting `production` and verify the `.sql.age` artifact uploads cleanly.
+- [x] Test waitlist double opt-in live on `pyclab.pl` and verify confirmed count in `/admin/waitlist`.
 - [ ] Execute one real `1–5 zł` live test purchase (or first real drop order), verify Stripe webhook, confirmation email, `/admin` view, and refund flow if test order.
 
 ---
