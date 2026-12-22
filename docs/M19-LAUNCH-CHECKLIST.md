@@ -95,20 +95,20 @@ This checklist covers every owner action required to promote **`pyclab`** (`http
 
 _Recommended:_ Enable **Required reviewers** (yourself) on the `production` environment.
 
-| Type     | Name                         | Value / Notes                                                                                        |
-| -------- | ---------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Variable | `PROD_URL`                   | `https://pyclab.pl`                                                                                  |
-| Variable | `PROD_D1_DATABASE_ID`        | UUID of EU D1 `pyclab-prod`                                                                          |
-| Variable | `SANITY_PROJECT_ID`          | `wbbjqt44`                                                                                           |
-| Variable | `SANITY_DATASET`             | `production`                                                                                         |
-| Variable | `PUBLIC_INPOST_GEOWIDGET_ID` | Production Geowidget token for `pyclab.pl`                                                           |
-| Variable | `PUBLIC_TURNSTILE_SITE_KEY`  | Production Turnstile **Site Key** (public) for `pyclab.pl`                                           |
-| Variable | `PUBLIC_DIRECT_CONTACT_MODE` | Optional (`'1'` default in workflow = hand-to-hand mailto mode; set `'0'` when enabling Stripe Live) |
-| Variable | `PUBLIC_CONTACT_EMAIL`       | Optional (defaults to `kontakt@pyclab.pl`)                                                           |
-| Secret   | `CLOUDFLARE_API_TOKEN`       | Account token: Workers Scripts Edit + D1 Edit                                                        |
-| Secret   | `CLOUDFLARE_ACCOUNT_ID`      | Cloudflare account ID                                                                                |
-| Secret   | `BACKUP_AGE_PUBLIC_KEY`      | Public key (`age1...`) from offline `age-keygen`                                                     |
-| Secret   | `OWNER_ALERT_WEBHOOK_URL`    | Optional Discord/ntfy/phone webhook for failed deploys/backups                                       |
+| Type     | Name                         | Value / Notes                                                                                                                  |
+| -------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Variable | `PROD_URL`                   | `https://pyclab.pl`                                                                                                            |
+| Variable | `PROD_D1_DATABASE_ID`        | UUID of EU D1 `pyclab-prod`                                                                                                    |
+| Variable | `SANITY_PROJECT_ID`          | `wbbjqt44`                                                                                                                     |
+| Variable | `SANITY_DATASET`             | `production`                                                                                                                   |
+| Variable | `PUBLIC_INPOST_GEOWIDGET_ID` | Production Geowidget token for `pyclab.pl`                                                                                     |
+| Variable | `PUBLIC_TURNSTILE_SITE_KEY`  | Production Turnstile **Site Key** (public) for `pyclab.pl`                                                                     |
+| Variable | `PUBLIC_DIRECT_CONTACT_MODE` | Optional (`'1'` default in workflow = built-in inquiry modal + pre-filled `mailto:` mode; set `'0'` when enabling Stripe Live) |
+| Variable | `PUBLIC_CONTACT_EMAIL`       | Optional (defaults to `kontakt@pyclab.pl`)                                                                                     |
+| Secret   | `CLOUDFLARE_API_TOKEN`       | Account token: Workers Scripts Edit + D1 Edit                                                                                  |
+| Secret   | `CLOUDFLARE_ACCOUNT_ID`      | Cloudflare account ID                                                                                                          |
+| Secret   | `BACKUP_AGE_PUBLIC_KEY`      | Public key (`age1...`) from offline `age-keygen`                                                                               |
+| Secret   | `OWNER_ALERT_WEBHOOK_URL`    | Optional Discord/ntfy/phone webhook for failed deploys/backups                                                                 |
 
 _(Note: Do **NOT** add `SANITY_READ_TOKEN` to `production` — production builds strictly read published Sanity content.)_
 
@@ -152,6 +152,7 @@ Set via Cloudflare Dashboard (Worker `pyclab` → Settings → Runtime variables
   - Smoke test passes: `/`, `/api/health` (`"ok":true`), `/robots.txt` (`Allow: /` + `Sitemap:`), `/admin` (non-200), `pnpm check:invariants`.
 - [x] Attach `pyclab.pl` custom domain to Worker `pyclab` if not already bound, and verify SecurityHeaders.com scan scores **A**.
 - [x] Open **`https://pyclab.pl/admin`** through Cloudflare Access and click **„Wyślij testowy alert”** — confirm alert arrives on email + webhook.
+- [x] Verify live hand-to-hand inquiry modal (`POST /api/v1/inquiries` via Resend) and pre-filled `kontakt@pyclab.pl` `mailto:` shortcut on desktop and mobile (`2026-12-22`).
 - [ ] Run one manual **GitHub Actions → `Nightly Encrypted D1 Backup`** targeting `production` and verify the `.sql.age` artifact uploads cleanly.
 - [ ] Soft-launch in **portfolio + waitlist mode** (`none` or `upcoming`), test waitlist double opt-in & unsubscribe end-to-end.
 - [ ] Execute one real `1–5 zł` live test purchase (or first real drop order), verify Stripe webhook, confirmation email, `/admin` view, and refund flow if test order.

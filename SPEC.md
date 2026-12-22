@@ -1088,17 +1088,17 @@ Standard commands (defined in M0): `pnpm dev`, `pnpm check` (lint, typecheck, te
 | M6 | Drop state and live stock | M3, M5 | M | Done |
 | M7 | Reservation engine | M5 | L | Done |
 | M8 | Cart and slide-over checkout shell | M3, M6, M7 | L | Done |
-| M9 | Waitlist and email foundation | M1, M5 | M | Done (DNS pending domain) |
-| M10 | Admin (operations) area | M5, M7 | L | Done (Access app setup pending dashboard) |
+| M9 | Waitlist and email foundation | M1, M5 | M | Done (SPF/DKIM/DMARC & Resend live on pyclab.pl) |
+| M10 | Admin (operations) area | M5, M7 | L | Done (Cloudflare Access live on pyclab.pl) |
 | M11 | Order lifecycle with the fake payment provider | M7, M8, M9, M10 | L | Done |
 | G1, M12 | Payments: planning, then implementation | M11 | L | Done (live-verified on staging) |
 | G2, M13 | Shipping: planning, then implementation | M11 | M | Done (live-verified on staging) |
-| G3, M14 | Legal and compliance pack | M4, M9, M11 | L | Done (templates pending owner JDG details & legal sign-off before M19) |
+| G3, M14 | Legal and compliance pack | M4, M9, M11 | L | Done (JDG details live on pyclab.pl; legal/accountant review before online payments) |
 | M15 | Security hardening | M12, M13, M14 | M | Done (live SecurityHeaders grade A confirmed 2026-12-21) |
 | M16 | Backups, alerts, and runbook | M5, M11 | M | Done (timed restore drill 121 ms; owner UptimeRobot/age key setup in RUNBOOK.md) |
 | M17 | Performance and accessibility pass on real devices | M4, M8, M10 | M | Done (automated gates & 4x-CPU CLS fix complete; owner real-device QA in docs/M17-QA-CHECKLIST.md) |
 | M18 | Load test and dress rehearsal | M12, M13, M15, M16, M17 | M | Done (100-VU load test 0% errors, 0 oversell, 12.5% free-tier cap; human staging rehearsal before M19) |
-| M19 | Production launch | M14, M18 | M | Live in hand-to-hand direct-contact mode (`PUBLIC_DIRECT_CONTACT_MODE=1`; Stripe Live deferred) |
+| M19 | Production launch | M14, M18 | M | Done (live on https://pyclab.pl in hand-to-hand direct-contact mode 2026-12-22; Stripe Live deferred) |
 
 Size: S is under one working session, M is one to two, L is two to four. The default order is numeric. Front-end and back-end tracks (M1 to M4 and M5 to M7) can be swapped.
 
@@ -1180,12 +1180,13 @@ Size: S is under one working session, M is one to two, L is two to four. The def
 **M19. Production launch**
 - *Deliverables:* domain and DNS, Access policy, production secrets, production migrations, smoke test, soft launch (waitlist only), first drop, post-drop review.
 - *Acceptance:* the launch checklist is complete, the first live drop is monitored, and retrospective notes are added to this file.
+- *Status / Launch summary (2026-12-22):* `https://pyclab.pl` is live on Cloudflare Worker `pyclab` + EU D1 `pyclab-prod`, with Cloudflare Email Routing + Resend (`kontakt@pyclab.pl`), Cloudflare Access (`/admin`), Turnstile, SecurityHeaders.com Grade A, 2 UptimeRobot Free monitors (`/` and `/api/health`), real `Drop #01 - ŚWIĄTECZNY PLASK` (5 products), and reversible hand-to-hand direct-contact mode (`PUBLIC_DIRECT_CONTACT_MODE=1`) offering both the built-in Resend inquiry modal (`POST /api/v1/inquiries`) and pre-filled `mailto:` links on `kontakt@pyclab.pl` (verified live on desktop and mobile). Stripe Live (`PUBLIC_DIRECT_CONTACT_MODE=0`), the 7-day HSTS ramp (`300 -> 31536000`), and `T+1d` Drop #01 retrospective notes remain scheduled post-launch follow-ups.
 
 ### 7.4 Ideas for later (not scheduled)
 
 Numbered editions ("No. 7 of 20") assigned at fulfilment; randomized lottery window at opening; per-customer caps across drops; dark mode; English version and EUR; discount codes; back-in-stock alerts; carrier API automation; R2 video offload; buyer accounts; free merchant listings in search; generated Open Graph images; interactive 3D viewer (declined for now).
 
-**Next step:** start M0. Before that, decide the brand name and domain (Appendix B, question 1) and create the GitHub and Cloudflare accounts.
+**Next steps (post-launch):** after 7 clean days (`~2026-12-29`), ramp HSTS `max-age=300 -> 31536000`; append `T+1d` Drop #01 retrospective notes; and when moving beyond hand-to-hand sales, complete accountant/lawyer legal review, enable Stripe Live, and set `PUBLIC_DIRECT_CONTACT_MODE=0`.
 
 ---
 
