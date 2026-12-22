@@ -7,7 +7,7 @@ const ASSETS_DIR = path.resolve('.cloudflare/output/v1/workers/default/assets');
 const BUDGETS = {
   homeJsGzipBytes: 70 * 1024,
   homeCssGzipBytes: 25 * 1024,
-  reelJsGzipBytes: 4 * 1024,
+  stageJsGzipBytes: 4 * 1024,
   galleryJsGzipBytes: 10 * 1024,
   fontsRawBytes: 60 * 1024,
   fontsMaxFiles: 2,
@@ -83,8 +83,8 @@ function main() {
     ? fs.readdirSync(astroDir).filter((name) => name.endsWith('.js'))
     : [];
 
-  const reelFile = astroJsFiles.find((name) => /reel/i.test(name));
-  const reelJsGzip = reelFile ? gzipSize(fs.readFileSync(path.join(astroDir, reelFile))) : 0;
+  const stageFile = astroJsFiles.find((name) => /(?:product-stage|stage)/i.test(name));
+  const stageJsGzip = stageFile ? gzipSize(fs.readFileSync(path.join(astroDir, stageFile))) : 0;
 
   const galleryFile = astroJsFiles.find((name) => /galleryviewer/i.test(name));
   const galleryJsGzip = galleryFile
@@ -120,7 +120,7 @@ function main() {
   const results = [
     checkRow('Home transitive JS (gzip)', homeJsGzip, BUDGETS.homeJsGzipBytes),
     checkRow('Home CSS (gzip)', homeCssGzip, BUDGETS.homeCssGzipBytes),
-    checkRow(`Reel chunk (${reelFile ?? 'none'}) gz`, reelJsGzip, BUDGETS.reelJsGzipBytes),
+    checkRow(`ProductStage (${stageFile ?? 'none'}) gz`, stageJsGzip, BUDGETS.stageJsGzipBytes),
     checkRow(
       `GalleryViewer (${galleryFile ?? 'none'}) gz`,
       galleryJsGzip,

@@ -1,7 +1,14 @@
 ---
 import { pl } from '../../i18n/pl';
-import type { CmsDrop, CmsSiteSettings } from '../../lib/cms/schemas';
+import type {
+  CmsDrop,
+  CmsSiteSettings,
+  MediaPhoto,
+  MediaVideo as MediaVideoData,
+} from '../../lib/cms/schemas';
 import type { DropStateResult } from '../../lib/domain/drop-state';
+import MediaImage from '../media/MediaImage.astro';
+import MediaVideo from '../media/MediaVideo.astro';
 import Badge from '../ui/Badge.astro';
 import Button from '../ui/Button.astro';
 import Icon from '../ui/Icon.astro';
@@ -13,38 +20,99 @@ interface Props {
   stateResult: DropStateResult;
   availableUnits?: number;
   hasProducts: boolean;
+  heroPhoto: MediaPhoto;
+  heroVideo: MediaVideoData | null;
+  heroAspectRatio: number;
 }
 
-const { siteSettings, drop, stateResult, availableUnits, hasProducts } = Astro.props;
+const {
+  siteSettings,
+  drop,
+  stateResult,
+  availableUnits,
+  hasProducts,
+  heroPhoto,
+  heroVideo,
+  heroAspectRatio,
+} = Astro.props;
 const targetHref = hasProducts ? '#drop-stage' : '#waitlist';
 const cueLabel = hasProducts ? pl.hero.scrollToDrop : pl.hero.scrollToWaitlist;
+const heroSizes = '(min-width: 1024px) 48vw, 94vw';
+const isLandscape = heroAspectRatio > 1;
+const caption = heroPhoto.caption ?? '';
 ---
 
 <section
-  class="space-y-6 py-4 sm:py-8 lg:flex lg:min-h-[calc(100svh-var(--header-h)-4rem)] lg:flex-col lg:justify-center"
-  data-reel-chapter="hero"
+  class="mx-auto max-w-[var(--container-max)] px-4 pt-6 pb-8 sm:px-6 sm:pt-10 sm:pb-12"
+  data-hero-section
 >
-  <div class="space-y-4">
-    <Badge tone="accent">{siteSettings.heroEyebrow}</Badge>
-    <h1 class="text-[var(--text-3xl)] leading-[1.1] font-bold tracking-tight text-[var(--text-primary)]">
-      {siteSettings.heroHeadline}
-    </h1>
-    <p class="max-w-[54ch] text-[var(--text-lg)] leading-relaxed text-[var(--text-secondary)]">
-      {siteSettings.heroLead}
-    </p>
-  </div>
+  <div class="grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-12">
+    <div class="order-1 lg:order-2">
+      {heroVideo ? (
+        <div
+          class:list={[
+            'surface-raised mx-auto w-full overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border-subtle)]',
+            !isLandscape && 'max-w-[32rem]',
+          ]}
+        >
+          <MediaVideo
+            video={heroVideo}
+            priority={true}
+            aspectRatio={heroAspectRatio}
+            sizes={heroSizes}
+            class="rounded-none"
+          />
+        </div>
+      ) : (
+        <figure class="space-y-2">
+          <div
+            class:list={[
+              'surface-raised mx-auto w-full overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-sunken)]',
+              isLandscape ? 'aspect-video' : 'max-w-[32rem] aspect-[4/5]',
+            ]}
+          >
+            <MediaImage
+              photo={heroPhoto}
+              aspectRatio={heroAspectRatio}
+              priority={true}
+              sizes={heroSizes}
+              data-hero-lcp="true"
+              class="h-full w-full object-cover"
+            />
+          </div>
+          {caption && (
+            <figcaption class="text-center text-xs text-[var(--text-secondary)] lg:text-left">
+              {caption}
+            </figcaption>
+          )}
+        </figure>
+      )}
+    </div>
 
-  <div class="max-w-lg">
-    <DropHeader drop={drop} stateResult={stateResult} availableUnits={availableUnits} />
-  </div>
+    <div class="order-2 space-y-6 lg:order-1">
+      <div class="space-y-4">
+        <Badge tone="accent">{siteSettings.heroEyebrow}</Badge>
+        <h1 class="text-[var(--text-3xl)] leading-[1.1] font-bold tracking-tight text-[var(--text-primary)]">
+          {siteSettings.heroHeadline}
+        </h1>
+        <p class="max-w-[54ch] text-[var(--text-lg)] leading-relaxed text-[var(--text-secondary)]">
+          {siteSettings.heroLead}
+        </p>
+      </div>
 
-  <div class="flex flex-wrap items-center gap-3 pt-1">
-    <Button href={targetHref} variant="primary">
-      <span>{cueLabel}</span>
-      <Icon name="arrow-down" size={18} />
-    </Button>
-    <Button href="/archiwum" variant="secondary">
-      <span>{pl.hero.viewArchive}</span>
-    </Button>
+      <div class="max-w-lg">
+        <DropHeader drop={drop} stateResult={stateResult} availableUnits={availableUnits} />
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3 pt-1">
+        <Button href={targetHref} variant="primary">
+          <span>{cueLabel}</span>
+          <Icon name="arrow-down" size={18} />
+        </Button>
+        <Button href="/archiwum" variant="secondary">
+          <span>{pl.hero.viewArchive}</span>
+        </Button>
+      </div>
+    </div>
   </div>
 </section>

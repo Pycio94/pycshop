@@ -16,7 +16,7 @@ const ALL_TEMPLATES = [
   '/lista/wypisz',
 ] as const;
 
-test('4x CPU throttled mobile scroll keeps CLS <= 0.02, sticky frame <= 300px, and idle animations = 0', async ({
+test('4x CPU throttled mobile scroll keeps static hero, CLS <= 0.02, LCP <= 2000ms, and idle animations = 0', async ({
   page,
 }) => {
   const cdp = await page.context().newCDPSession(page);
@@ -69,11 +69,14 @@ test('4x CPU throttled mobile scroll keeps CLS <= 0.02, sticky frame <= 300px, a
     await page.goto(route);
     await page.waitForTimeout(300);
 
-    const frameHeight = await page
-      .locator('.pyc-reel-frame')
-      .first()
-      .evaluate((el) => el.getBoundingClientRect().height);
-    expect(frameHeight, `sticky frame cap on ${route}`).toBeLessThanOrEqual(302);
+    const hasStickyStage = await page.evaluate(() => {
+      const hero = document.querySelector('[data-hero-section]');
+      const stage = document.querySelector('[data-product-stage]');
+      const heroSticky = hero ? getComputedStyle(hero).position === 'sticky' : false;
+      const stageSticky = stage ? getComputedStyle(stage).position === 'sticky' : false;
+      return heroSticky || stageSticky;
+    });
+    expect(hasStickyStage, `sticky media stage on ${route}`).toBe(false);
 
     const maxScroll = await page.evaluate(() =>
       Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
@@ -104,7 +107,7 @@ test('4x CPU throttled mobile scroll keeps CLS <= 0.02, sticky frame <= 300px, a
   }
 });
 
-test('short viewport (< 600px / 200% zoom) disables sticky reel stage and keeps zero overflow', async ({
+test('short viewport (< 600px / 200% zoom) keeps hero/product stages static and zero overflow', async ({
   page,
 }) => {
   const viewports = [
@@ -119,14 +122,19 @@ test('short viewport (< 600px / 200% zoom) disables sticky reel stage and keeps 
       await page.waitForTimeout(250);
 
       const result = await page.evaluate(() => {
-        const stage = document.querySelector('.pyc-reel-stage');
-        const position = stage ? getComputedStyle(stage).position : 'none';
+        const hero = document.querySelector('[data-hero-section]');
+        const stage = document.querySelector('[data-product-stage]');
+        const heroPos = hero ? getComputedStyle(hero).position : 'none';
+        const stagePos = stage ? getComputedStyle(stage).position : 'none';
         const overflow =
           document.documentElement.scrollWidth - document.documentElement.clientWidth;
-        return { position, overflow };
+        return { heroPos, stagePos, overflow };
       });
 
-      expect(result.position, `reel position at ${vp.width}x${vp.height} on ${route}`).not.toBe(
+      expect(result.heroPos, `hero position at ${vp.width}x${vp.height} on ${route}`).not.toBe(
+        'sticky',
+      );
+      expect(result.stagePos, `stage position at ${vp.width}x${vp.height} on ${route}`).not.toBe(
         'sticky',
       );
       expect(

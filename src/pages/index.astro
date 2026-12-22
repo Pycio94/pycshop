@@ -1,8 +1,8 @@
 ---
 import Hero from '../components/sections/Hero.astro';
 import ProductChapter from '../components/sections/ProductChapter.astro';
-import Reel from '../components/sections/Reel.astro';
 import WaitlistCta from '../components/sections/WaitlistCta.astro';
+import { pl } from '../i18n/pl';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { buildImageSrcSet, buildImageUrl } from '../lib/cms/media';
 import {
@@ -12,6 +12,7 @@ import {
   getSanityImageConfig,
 } from '../lib/cms/queries';
 import { getDropState } from '../lib/domain/drop-state';
+import { resolveHeroMedia } from '../lib/motion/product-stage';
 import { buildOrganizationJsonLd, buildWebSiteJsonLd } from '../lib/seo/structured-data';
 
 const siteUrl = Astro.site?.toString() ?? 'https://pycshop-staging.krepiec15.workers.dev';
@@ -32,11 +33,19 @@ const dropStateResult = getDropState(currentDrop, Date.now(), {
 });
 
 const sanityCfg = getSanityImageConfig();
-const heroPhoto = catalog.siteSettings.heroCoverPhoto;
-const heroSizes = '(min-width: 1024px) 44vw, 94vw';
+const {
+  photo: heroPhoto,
+  video: heroVideo,
+  aspectRatio: heroAspectRatio,
+} = resolveHeroMedia(currentDrop, catalog.siteSettings);
+const heroSizes = '(min-width: 1024px) 48vw, 94vw';
 const lcpPreload = {
-  href: buildImageUrl(heroPhoto, { width: 1280, height: 1600 }, sanityCfg),
-  srcset: buildImageSrcSet(heroPhoto, sanityCfg, 4 / 5),
+  href: buildImageUrl(
+    heroPhoto,
+    { width: 1280, height: Math.round(1280 / heroAspectRatio) },
+    sanityCfg,
+  ),
+  srcset: buildImageSrcSet(heroPhoto, sanityCfg, heroAspectRatio),
   sizes: heroSizes,
 };
 ---
@@ -52,25 +61,41 @@ const lcpPreload = {
   ]}
   lcpPreload={lcpPreload}
 >
-  <Reel coverPhoto={heroPhoto} hasSteps={products.length > 0}>
-    <Hero
-      slot="hero"
-      siteSettings={catalog.siteSettings}
-      drop={currentDrop}
-      stateResult={dropStateResult}
-      availableUnits={totalEditionUnits}
-      hasProducts={products.length > 0}
-    />
+  <Hero
+    siteSettings={catalog.siteSettings}
+    drop={currentDrop}
+    stateResult={dropStateResult}
+    availableUnits={totalEditionUnits}
+    hasProducts={products.length > 0}
+    heroPhoto={heroPhoto}
+    heroVideo={heroVideo}
+    heroAspectRatio={heroAspectRatio}
+  />
 
-    {products.map((product, index) => (
-      <ProductChapter
-        product={product}
-        dropState={dropStateResult.state}
-        onlyHeld={dropStateResult.onlyHeld}
-        chapterIndex={index}
-      />
-    ))}
-  </Reel>
+  {products.length > 0 && (
+    <section
+      id="drop-stage"
+      aria-label={currentDrop?.title ?? pl.siteName}
+      class="mx-auto max-w-[46rem] space-y-10 px-4 py-6 sm:space-y-14 sm:px-6 sm:py-10"
+    >
+      {products.map((product, index) => (
+        <ProductChapter
+          product={product}
+          dropState={dropStateResult.state}
+          onlyHeld={dropStateResult.onlyHeld}
+          chapterIndex={index}
+        />
+      ))}
+    </section>
+  )}
 
   <WaitlistCta />
 </BaseLayout>
+
+<script>
+  import { initGalleryTriggers } from '../lib/motion/gallery-loader';
+  import { initProductStages } from '../lib/motion/product-stage';
+
+  initGalleryTriggers();
+  initProductStages();
+</script>

@@ -26,141 +26,34 @@ html.reveal-fallback [data-reveal] {
   transition-delay: 240ms;
 }
 
-/* Photo Reel: plain vertical flow by default, sticky stage only when enhanced (SPEC.md §2.12) */
-.pyc-reel {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--space-5);
-}
-
-.pyc-reel-stage {
-  display: block;
-}
-
-.pyc-reel-frame {
-  position: relative;
-  overflow: hidden;
-  width: 100%;
-  aspect-ratio: var(--reel-aspect);
-  border-radius: var(--radius-lg);
-  background-color: var(--bg-sunken);
-  border: 1px solid var(--border-subtle);
-  box-shadow: var(--shadow-raised);
-}
-
-.pyc-reel-layer {
+/* Product lead photo stage & hero video fade-in (SPEC.md §2.5 & §2.12) */
+.pyc-stage-layer {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
   opacity: 0;
-  transform: none;
   pointer-events: none;
-}
-
-.pyc-reel-layer[data-active='true'] {
-  opacity: 1;
-  transform: scale(1);
-}
-
-.pyc-reel-layer[data-transition='intra'] {
   transition: opacity var(--dur-slow) var(--ease-standard);
 }
 
-.pyc-reel-layer[data-transition='chapter'] {
-  transition:
-    opacity var(--dur-chapter) var(--ease-standard),
-    transform var(--dur-chapter) var(--ease-standard);
+.pyc-stage-layer[data-active='true'] {
+  opacity: 1;
 }
 
-.pyc-reel-layer[data-entering='chapter'] {
+.pyc-video-overlay {
   opacity: 0;
-  transform: scale(1.03);
+  pointer-events: none;
+  transition: opacity var(--dur-slow) var(--ease-standard);
 }
 
-.pyc-reel-layer[data-transitioning='true'] {
-  will-change: opacity, transform;
+.pyc-video-overlay[data-playing='true'] {
+  opacity: 1;
 }
 
-.pyc-reel-open-btn {
-  position: absolute;
-  right: 0.75rem;
-  bottom: 0.75rem;
-  z-index: 3;
-}
-
-.pyc-reel-caption {
-  margin-top: var(--space-2);
-  min-height: 1.5rem;
-  font-size: var(--text-xs);
-  color: var(--text-secondary);
-}
-
-@media (prefers-reduced-motion: no-preference) and (min-height: 600px) {
-  /* Reserve final sticky stage geometry from first paint when JS is active so mobile/desktop CLS = 0. */
-  html.js .pyc-reel {
-    align-items: start;
-  }
-
-  html.js .pyc-reel-frame {
-    max-height: min(42svh, 300px);
-    aspect-ratio: var(--reel-aspect);
-    margin-inline: auto;
-  }
-
-  html.js .pyc-reel[data-reel-mode='sticky'] .pyc-reel-stage {
-    position: sticky;
-    top: calc(var(--header-h) + 0.5rem);
-    z-index: 20;
-    padding-bottom: var(--space-2);
-    background-color: var(--bg-canvas);
-  }
-
-  html.js .pyc-reel[data-reel-mode='sticky'] .pyc-reel-inline-figure {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-  }
-
-  html.js:has(.pyc-reel[data-reel-mode='sticky']) {
-    scroll-padding-top: calc(var(--header-h) + min(42svh, 300px) + 2rem);
-  }
-
-  @media (min-width: 1024px) {
-    html.js .pyc-reel {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr);
-      gap: var(--space-7);
-    }
-
-    html.js .pyc-reel .pyc-reel-stage {
-      order: 2;
-    }
-
-    html.js .pyc-reel[data-reel-mode='sticky'] .pyc-reel-stage {
-      top: calc(var(--header-h) + 1.5rem);
-      padding-bottom: 0;
-      background-color: transparent;
-    }
-
-    html.js .pyc-reel .pyc-reel-flow {
-      order: 1;
-    }
-
-    html.js .pyc-reel-frame {
-      max-height: calc(100svh - var(--header-h) - 5.5rem);
-    }
-
-    html.js:has(.pyc-reel[data-reel-mode='sticky']) {
-      scroll-padding-top: calc(var(--header-h) + 1.5rem);
-    }
-  }
+[data-stage-thumb][aria-current='true'] {
+  border-color: var(--accent);
 }
 
 /* GalleryViewer native dialog & scroll-snap strip (SPEC.md §2.12) */
@@ -345,16 +238,14 @@ dialog.pyc-drawer[open]::backdrop {
   [data-reveal='visible'][data-reveal-stagger='1'],
   [data-reveal='visible'][data-reveal-stagger='2'],
   [data-reveal='visible'][data-reveal-stagger='3'],
-  .pyc-reel-layer,
-  .pyc-reel-layer[data-transition='intra'],
-  .pyc-reel-layer[data-transition='chapter'] {
-    opacity: 1;
+  .pyc-stage-layer,
+  .pyc-video-overlay {
     transform: none;
     transition: none;
     transition-delay: 0ms;
   }
 
-  .pyc-reel-layer:not([data-active='true']) {
+  .pyc-stage-layer:not([data-active='true']) {
     opacity: 0;
   }
 

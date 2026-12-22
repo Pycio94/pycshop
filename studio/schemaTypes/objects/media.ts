@@ -1,6 +1,6 @@
 import { defineField, defineType } from 'sanity';
 
-const MAX_VIDEO_BYTES = 3 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 6 * 1024 * 1024;
 
 export const mediaPhotoType = defineType({
   name: 'mediaPhoto',
@@ -56,12 +56,12 @@ export const mediaPhotoType = defineType({
 
 export const mediaVideoType = defineType({
   name: 'mediaVideo',
-  title: 'Short silent video (<= 8 s, <= 3 MB MP4)',
+  title: 'Short silent video (<= 10 s, <= 6 MB MP4)',
   type: 'object',
   fields: [
     defineField({
       name: 'fileMobile',
-      title: 'Mobile MP4 (720p, <= 3 MB)',
+      title: 'Mobile MP4 (720p, <= 6 MB)',
       type: 'file',
       options: { accept: 'video/mp4' },
       validation: (Rule) =>
@@ -72,12 +72,12 @@ export const mediaVideoType = defineType({
           const size = await client.fetch<number | null>('*[_id == $id][0].size', { id: ref });
           return !size || size <= MAX_VIDEO_BYTES
             ? true
-            : `Video exceeds 3 MB hard limit (${size} bytes).`;
+            : `Video exceeds 6 MB hard limit (${size} bytes).`;
         }),
     }),
     defineField({
       name: 'fileDesktop',
-      title: 'Desktop MP4 (1080p, <= 3 MB, optional)',
+      title: 'Desktop MP4 (1080p, <= 6 MB, optional)',
       type: 'file',
       options: { accept: 'video/mp4' },
       validation: (Rule) =>
@@ -88,7 +88,7 @@ export const mediaVideoType = defineType({
           const size = await client.fetch<number | null>('*[_id == $id][0].size', { id: ref });
           return !size || size <= MAX_VIDEO_BYTES
             ? true
-            : `Video exceeds 3 MB hard limit (${size} bytes).`;
+            : `Video exceeds 6 MB hard limit (${size} bytes).`;
         }),
     }),
     defineField({
@@ -99,9 +99,9 @@ export const mediaVideoType = defineType({
     }),
     defineField({
       name: 'durationSec',
-      title: 'Duration (seconds, max 8)',
+      title: 'Duration (seconds, target <= 10, max 11)',
       type: 'number',
-      validation: (Rule) => Rule.required().positive().max(8),
+      validation: (Rule) => Rule.required().positive().max(11),
     }),
     defineField({
       name: 'isDecorative',

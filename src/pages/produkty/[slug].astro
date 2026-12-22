@@ -3,7 +3,6 @@ import VariantSelector from '../../components/islands/VariantSelector';
 import MediaImage from '../../components/media/MediaImage.astro';
 import MediaVideo from '../../components/media/MediaVideo.astro';
 import PhotoGrid from '../../components/sections/PhotoGrid.astro';
-import Reel from '../../components/sections/Reel.astro';
 import Badge, { type BadgeTone } from '../../components/ui/Badge.astro';
 import Button from '../../components/ui/Button.astro';
 import Icon from '../../components/ui/Icon.astro';
@@ -71,11 +70,11 @@ if (dropStateResult.state === 'live') {
 }
 
 const leadPhoto = product.photos[0];
-const reelSizes = '(min-width: 1024px) 44vw, 94vw';
+const stageSizes = '(min-width: 768px) 480px, 92vw';
 const lcpPreload = {
   href: buildImageUrl(leadPhoto, { width: 1280, height: 1600 }, sanityCfg),
   srcset: buildImageSrcSet(leadPhoto, sanityCfg, 4 / 5),
-  sizes: reelSizes,
+  sizes: stageSizes,
 };
 
 const pageTitle = product.seoTitle ?? `${product.title} — ${pl.siteName}`;
@@ -106,26 +105,72 @@ const jsonLd = [
   jsonLd={jsonLd}
   lcpPreload={lcpPreload}
 >
-  <Reel coverPhoto={leadPhoto} hasSteps={product.photos.length > 1}>
-    <article slot="hero" class="space-y-6 py-2 sm:py-4">
-      <nav aria-label={pl.breadcrumbs.label} class="text-xs text-[var(--text-muted)]">
-        <ol class="m-0 flex list-none flex-wrap items-center gap-1.5 p-0">
-          <li>
-            <a
-              href="/"
-              class="inline-flex min-h-[44px] items-center text-[var(--text-secondary)] underline-offset-4 hover:underline"
-            >
-              {pl.breadcrumbs.home}
-            </a>
-          </li>
-          <li aria-hidden="true">/</li>
-          <li aria-current="page" class="font-semibold text-[var(--text-primary)]">
-            {product.title}
-          </li>
-        </ol>
-      </nav>
+  <article class="mx-auto max-w-[46rem] space-y-6 px-4 pt-4 pb-24 sm:px-6 sm:pt-6 lg:pb-16">
+    <nav aria-label={pl.breadcrumbs.label} class="text-xs text-[var(--text-muted)]">
+      <ol class="m-0 flex list-none flex-wrap items-center gap-1.5 p-0">
+        <li>
+          <a
+            href="/"
+            class="inline-flex min-h-[44px] items-center text-[var(--text-secondary)] underline-offset-4 hover:underline"
+          >
+            {pl.breadcrumbs.home}
+          </a>
+        </li>
+        <li aria-hidden="true">/</li>
+        <li aria-current="page" class="font-semibold text-[var(--text-primary)]">
+          {product.title}
+        </li>
+      </ol>
+    </nav>
 
-      <div class="space-y-3">
+    <div class="surface-raised space-y-6 rounded-[var(--radius-lg)] p-5 sm:p-8">
+      <figure
+        class="mx-auto w-full max-w-[30rem] space-y-2"
+        data-product-stage
+        data-product-id={product.id}
+      >
+        <div class="relative aspect-[4/5] w-full overflow-hidden rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-sunken)]">
+          <MediaImage
+            photo={leadPhoto}
+            aspectRatio={4 / 5}
+            priority={true}
+            sizes={stageSizes}
+            class="pyc-stage-layer"
+            data-hero-lcp="true"
+            data-stage-layer="0"
+            data-active="true"
+          />
+          <img
+            alt=""
+            class="pyc-stage-layer"
+            data-stage-layer="1"
+            data-active="false"
+            decoding="async"
+          />
+          <button
+            type="button"
+            data-gallery-trigger
+            data-stage-open
+            data-gallery-id="photos"
+            data-gallery-index="0"
+            aria-label={`${pl.product.openFullscreen}: ${product.title}`}
+            class="absolute inset-0 z-10 flex cursor-pointer items-end justify-end p-3 focus-visible:outline-offset-[-3px]"
+          >
+            <span class="btn-press surface-raised-sm inline-flex h-[44px] w-[44px] items-center justify-center rounded-full text-[var(--text-primary)]">
+              <Icon name="expand" size={18} />
+            </span>
+          </button>
+        </div>
+        <figcaption
+          data-stage-caption
+          hidden={!leadPhoto.caption}
+          class="text-center text-xs text-[var(--text-secondary)]"
+        >
+          {leadPhoto.caption ?? ''}
+        </figcaption>
+      </figure>
+
+      <header class="space-y-3">
         <div class="flex flex-wrap items-center gap-2">
           <Badge tone={badgeTone}>{badgeLabel}</Badge>
           {drop && <span class="text-xs font-medium text-[var(--text-muted)]">{drop.title}</span>}
@@ -136,7 +181,7 @@ const jsonLd = [
         <p class="max-w-[56ch] text-[var(--text-base)] leading-relaxed text-[var(--text-secondary)]">
           {product.shortStory}
         </p>
-      </div>
+      </header>
 
       {dropStateResult.state === 'closed' && (
         <p class="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-sunken)] px-4 py-3 text-sm text-[var(--text-secondary)]">
@@ -144,7 +189,7 @@ const jsonLd = [
         </p>
       )}
 
-      <div id="buy-box" class="surface-raised rounded-[var(--radius-lg)] p-5 sm:p-6">
+      <div id="buy-box" class="border-t border-[var(--border-subtle)] pt-5">
         <VariantSelector
           client:visible
           productId={product.id}
@@ -154,105 +199,74 @@ const jsonLd = [
           onlyHeld={dropStateResult.onlyHeld}
         />
       </div>
-
-      <div class="flex flex-wrap items-center gap-3">
-        <Button href="#photos" variant="secondary">
-          <span>{pl.productPage.jumpToPhotos}</span>
-          <Icon name="arrow-down" size={16} />
-        </Button>
-        <Button href="/" variant="ghost">
-          <span>{pl.productPage.backToDrop}</span>
-        </Button>
-      </div>
-
-      {product.specs.length > 0 && (
-        <div class="space-y-2 border-t border-[var(--border-subtle)] pt-4">
-          <h2 class="text-xs font-semibold tracking-wide text-[var(--text-secondary)] uppercase">
-            {pl.product.specsHeading}
-          </h2>
-          <dl class="grid gap-2 sm:grid-cols-2">
-            {product.specs.map((spec) => (
-              <div class="rounded-[var(--radius-sm)] bg-[var(--bg-surface)] px-3 py-2 border border-[var(--border-subtle)]">
-                <dt class="text-xs font-medium text-[var(--text-muted)]">{spec.label}</dt>
-                <dd class="text-sm font-semibold text-[var(--text-primary)]">{spec.value}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      )}
-
-      <section
-        aria-labelledby="gpsr-safety-heading"
-        data-gpsr-safety
-        class="space-y-2 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-sunken)] px-3.5 py-3 text-xs leading-relaxed text-[var(--text-secondary)]"
-      >
-        <h2
-          id="gpsr-safety-heading"
-          class="text-xs font-semibold tracking-wide text-[var(--text-primary)] uppercase"
-        >
-          {pl.product.safetyHeading}
-        </h2>
-        <p>{pl.product.generalSafetyNote}</p>
-        {hasMagnetVariant && (
-          <p
-            data-gpsr-magnet-warning
-            class="rounded-[var(--radius-sm)] border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-2 font-medium text-[var(--text-primary)]"
-          >
-            {pl.product.magnetSafetyNote}
-          </p>
-        )}
-      </section>
-
-      {product.videos.length > 0 && (
-        <div class="space-y-3">
-          {product.videos.map((video) => (
-            <MediaVideo video={video} />
-          ))}
-        </div>
-      )}
-    </article>
-
-    {product.photos.slice(1).map((photo, offset) => {
-      const photoIndex = offset + 1;
-      const stepSrc = buildImageUrl(photo, { width: 1280, height: 1600 }, sanityCfg);
-      const stepSrcSet = buildImageSrcSet(photo, sanityCfg, 4 / 5);
-      return (
-        <div
-          data-reel-step
-          data-reel-chapter={product.id}
-          data-reel-product-id={product.id}
-          data-reel-photo-key={photo.key}
-          data-reel-src={stepSrc}
-          data-reel-srcset={stepSrcSet}
-          data-reel-sizes={reelSizes}
-          data-reel-alt={photo.isDecorative ? '' : photo.alt}
-          data-reel-caption={photo.caption ?? photo.alt}
-          data-reel-color={photo.asset.dominantColor ?? ''}
-          data-reel-lqip={photo.asset.lqip ?? ''}
-          data-reel-gallery-id="photos"
-          data-reel-gallery-index={photoIndex}
-          class="space-y-2 py-2 lg:min-h-[34svh] lg:py-6"
-        >
-          <figure class="pyc-reel-inline-figure space-y-2">
-            <div class="overflow-hidden rounded-[var(--radius-md)]">
-              <MediaImage photo={photo} aspectRatio={4 / 5} sizes={reelSizes} />
-            </div>
-            {(photo.caption || photo.alt) && (
-              <figcaption class="text-xs text-[var(--text-secondary)]">
-                {photo.caption || photo.alt}
-              </figcaption>
-            )}
-          </figure>
-        </div>
-      );
-    })}
-  </Reel>
-
-  <section class="mx-auto max-w-[var(--container-max)] px-4 pt-4 pb-24 sm:px-6 lg:pb-16">
-    <div class="surface-raised rounded-[var(--radius-lg)] p-6 sm:p-8">
-      <PhotoGrid galleryId="photos" title={product.title} photos={product.photos} />
     </div>
-  </section>
+
+    <section class="surface-raised rounded-[var(--radius-lg)] p-5 sm:p-8">
+      <PhotoGrid
+        mode="inline"
+        productId={product.id}
+        galleryId="photos"
+        title={product.title}
+        photos={product.photos}
+      />
+    </section>
+
+    {(product.specs.length > 0 || product.videos.length > 0) && (
+      <div class="surface-raised space-y-6 rounded-[var(--radius-lg)] p-5 sm:p-8">
+        {product.specs.length > 0 && (
+          <div class="space-y-2">
+            <h2 class="text-xs font-semibold tracking-wide text-[var(--text-secondary)] uppercase">
+              {pl.product.specsHeading}
+            </h2>
+            <dl class="grid gap-2 sm:grid-cols-2">
+              {product.specs.map((spec) => (
+                <div class="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2">
+                  <dt class="text-xs font-medium text-[var(--text-muted)]">{spec.label}</dt>
+                  <dd class="text-sm font-semibold text-[var(--text-primary)]">{spec.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
+
+        {product.videos.length > 0 && (
+          <div class="space-y-3">
+            {product.videos.map((video) => (
+              <MediaVideo video={video} />
+            ))}
+          </div>
+        )}
+      </div>
+    )}
+
+    <section
+      aria-labelledby="gpsr-safety-heading"
+      data-gpsr-safety
+      class="space-y-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-sunken)] px-4 py-3.5 text-xs leading-relaxed text-[var(--text-secondary)]"
+    >
+      <h2
+        id="gpsr-safety-heading"
+        class="text-xs font-semibold tracking-wide text-[var(--text-primary)] uppercase"
+      >
+        {pl.product.safetyHeading}
+      </h2>
+      <p>{pl.product.generalSafetyNote}</p>
+      {hasMagnetVariant && (
+        <p
+          data-gpsr-magnet-warning
+          class="rounded-[var(--radius-sm)] border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-2 font-medium text-[var(--text-primary)]"
+        >
+          {pl.product.magnetSafetyNote}
+        </p>
+      )}
+    </section>
+
+    <div class="pt-1">
+      <Button href="/" variant="ghost">
+        <span>{pl.productPage.backToDrop}</span>
+      </Button>
+    </div>
+  </article>
 
   <div class="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-sm lg:hidden">
     <div class="mx-auto flex max-w-[var(--container-max)] items-center justify-between gap-3">
@@ -266,3 +280,11 @@ const jsonLd = [
     </div>
   </div>
 </BaseLayout>
+
+<script>
+  import { initGalleryTriggers } from '../../lib/motion/gallery-loader';
+  import { initProductStages } from '../../lib/motion/product-stage';
+
+  initGalleryTriggers();
+  initProductStages();
+</script>

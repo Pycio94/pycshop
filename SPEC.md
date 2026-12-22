@@ -215,7 +215,7 @@ pycshop/
 │  │  ├─ cms/                      Sanity client, typed queries, Zod schemas
 │  │  ├─ http/                     handler wrapper, error format, cache, session
 │  │  ├─ security/                 access-jwt, hmac, csp
-│  │  └─ motion/                   reduced-motion, reveal, reel
+│  │  └─ motion/                   reduced-motion, reveal, product-stage, video, gallery-loader
 │  ├─ db/                          schema.ts, client.ts
 │  ├─ i18n/pl.ts                   all UI strings
 │  ├─ styles/                      tokens.css, base.css, motion.css
@@ -232,14 +232,13 @@ Rule: only `src/lib/domain/inventory.ts` may change `reserved` or `sold`. Nothin
 | Component | Kind | Hydration | Responsibility |
 | --- | --- | --- | --- |
 | `SiteHeader`, `SiteFooter`, `SkipLink` | Static | None | Navigation, landmarks, footer slots (legal links, consent slot) |
-| `Hero` | Static | None | The landing chapter: brand intro, drop status block, scroll cue. Its cover photo is the first layer of the reel and the LCP image |
+| `Hero` | Static | None | Decoupled static Split Hero at top of `/`: brand intro, drop status block, CTA, and per-drop presentation photo or optional poster-first silent video (`coverPhoto`/`coverVideo` with fallback to `siteSettings.heroCoverPhoto`). Never sticky |
 | `DropHeader` | Static | None | Server-rendered drop name, schedule text, and state wording at build time |
 | `DropStatus` | Island | `client:idle` | Upgrades `DropHeader` into a live countdown and state (upcoming, live, sold out, closed). Fixed dimensions, so no layout shift |
-| `Reel` | Static markup plus a small vanilla script | Starts at idle. No framework. At most 4 KB gzip | The continuous scroll experience: the landing page flows into the product photos, and every photo flows into the next (section 2.12) |
-| `ProductChapter` | Static | None | The text steps of one product: story, details, price, buy box, photo captions. Its photos are layers of the reel. Its entrance animation is started by `Reveal` (section 2.5) |
-| `PhotoGrid` | Static | None | Thumbnail grid on product pages (`#photos`). Each tile opens the gallery viewer |
+| `ProductChapter` | Static plus tiny vanilla stage script | Starts immediately. No framework. At most 4 KB gzip | Self-contained single-column Picture-First product card (`max-w-[46rem]`): Lead Photo first (`data-product-stage`), then title, story, `VariantSelector`, inline `PhotoGrid`, specs, GPSR safety, optional video, and product link |
+| `PhotoGrid` | Static | None | Thumbnail grid on home product cards (`mode="inline"`, swaps lead photo in place) and product/archive pages (`#photos`, opens `GalleryViewer`) |
 | `GalleryViewer` | Island | On demand: loaded the first time it opens. At most 10 KB gzip | The classic gallery: thumbnail grid, large view, swipe, arrows (section 2.12) |
-| `VariantSelector` | Island | `client:visible` | Switches active variant on product/chapter views and syncs price, `StockBadge`, `AddToCart`, and linked `Reel`/`GalleryViewer` photo |
+| `VariantSelector` | Island | `client:visible` | Switches active variant on product/chapter views and syncs price, `StockBadge`, `AddToCart`/direct-contact CTA, and linked product stage / `GalleryViewer` photo |
 | `StockBadge` | Island | `client:visible` | "Last piece", "2 left", "All pieces on hold", "Sold out" |
 | `AddToCart` | Island | `client:visible` | Quantity and add button; honors `max_per_order` |
 | `CartButton` | Island | `client:idle` | Header cart icon and count |
@@ -251,28 +250,27 @@ Rule: only `src/lib/domain/inventory.ts` may change `reserved` or `sold`. Nothin
 | `Seo` | Static | None | Meta tags, Open Graph, JSON-LD |
 | `Reveal` | Static helper | One shared observer script | Marks elements with `data-reveal`. Plays their one-time entrance animation when they scroll into view |
 
-Shared client modules: `cart-store` (zero-dependency pub-sub store with `localStorage` under `cart:v1`, matching `live-drop-store.ts` to avoid extra dependencies per section 6.7 rule 7), `server-clock` (offset between server and browser time), `reduced-motion`, `reveal`, `reel`.
+Shared client modules: `cart-store` (zero-dependency pub-sub store with `localStorage` under `cart:v1`, matching `live-drop-store.ts` to avoid extra dependencies per section 6.7 rule 7), `server-clock` (offset between server and browser time), `reduced-motion`, `reveal`, `product-stage`, `video`, `gallery-loader`.
 
 ### 2.5 Scrollytelling and animation strategy
 
-**Intent: minimal, not dull.** The design is clean and quiet, but it is not static. Motion is concentrated in one place, **the photo reel**: the landing page flows smoothly into the product photos, every photo flows smoothly into the next, and each new product enters gently. The gallery viewer also switches photos smoothly. Everything else stays almost still. We add no sparkle, and we use no effect that loads the phone's processor or graphics chip.
+**Intent: minimal, not dull.** *(Updated `2026-12-22` after live launch review.)* The landing page opens with a **static Split Hero** that presents the current drop (photo or short poster-first silent loop video) and scrolls away naturally — never floating into the product list. Below it, each product is a self-contained **Picture-First** card: its lead photo appears first, immediately followed by description, ordering controls, inline thumbnail switcher, specs, and safety info. Motion is limited to subtle one-shot `Reveal` entrances, `300 ms` opacity crossfades when switching photos/videos, and the lazy-loaded `GalleryViewer` / `CartDrawer`.
 
-**Narrative.** The landing page flows into the photos of the first product, then through every photo of every product, then into the waitlist and archive. Section 2.12 has the full behavior.
+**Narrative.** Static Drop Presentation Hero → vertical single-column Picture-First Product Cards (and matching `/produkty/[slug]` detail layout) → waitlist and archive. Section 2.12 has the full behavior.
 
 **Layouts**
 
-- **Landing chapter (hero).** Brand statement, drop status block, and a scroll cue, next to the reel's frame, which shows the cover photo. The cover photo is the LCP image and is never animated on load. The scroll cue does not loop.
-- **The reel, large screens.** Two columns: text on one side, a sticky photo frame on the other.
-- **The reel, phones.** The frame is sticky at the top (capped at `min(42svh, 300px)`, falling back to plain vertical flow on short viewports or high zoom) and the text steps scroll beneath it.
-- **No JavaScript, or reduced motion.** A plain vertical flow of text and photos, with no sticky frame and no fades.
-- **Page changes.** Normal navigation, no page transition in v1. A plain crossfade through cross-document View Transitions (Chromium + Safari 18.2+; progressive enhancement) may be evaluated in M4, and is kept only if it passes the motion budget below.
+- **Drop Presentation Hero (static Split Hero).** Desktop (`>= 1024px`): greeting, drop status block, and CTAs on the left; per-drop `coverPhoto` or optional poster-first `coverVideo` on the right (falls back to `siteSettings.heroCoverPhoto`). Mobile (`< 1024px`): drop photo/video first on top, greeting and drop status directly below. Scrolls away normally (`position: static`). The hero photo/poster is the eager LCP image (`fetchpriority="high"`) and is never hidden or animated on load.
+- **Product cards (`/` and `/produkty/[slug]`).** Single vertical column (`max-w-[46rem]`) on both mobile and desktop: Lead Photo Stage FIRST → Title & Description → `VariantSelector` & order button → `PhotoGrid` inline thumbnail switcher → Specs, GPSR safety, optional product video.
+- **No JavaScript, or reduced motion.** Full static hero photo/poster and plain vertical product cards. Clicking a thumbnail falls back to opening the full-resolution photo directly. Videos do not autoplay under reduced motion or `Save-Data`.
+- **Page changes.** Normal navigation, no page transition in v1.
 
 **What moves (the complete list)**
 
 | Moment | Effect | Duration | How |
 | --- | --- | --- | --- |
-| Landing page into the first product, and every later product | The hero text scrolls away as usual while the frame crossfades from the cover photo to the first photo of the product. The incoming photo settles in with a very slight scale from 1.03 to 1. The title, short text, price, and buy box rise a few pixels and fade in one after another (at most 4 items, 80 ms apart). Plays once per product and never reverses on scroll up | 600 to 700 ms | Layer `opacity` and `transform` transitions, started by one shared IntersectionObserver |
-| Photo to photo inside a product | Plain crossfade. The frame never changes size, so nothing jumps | 300 to 350 ms | Stacked layers with an opacity transition. The scroll position starts the fade but does not drive it, so there is never a half-faded photo |
+| Product card header & buy box entrance | Title, story, and buy box rise a few pixels and fade in once when scrolled into view (never reverses on scroll up) | 600 to 700 ms | One-shot `opacity` and `transform` via `Reveal` |
+| Lead photo swap (thumbnail or variant) & hero video fade-in | Plain opacity crossfade after decode / video `playing` event; frame never changes size | 300 to 350 ms | Stacked layers with `opacity` transition (instant under reduced motion) |
 | Gallery viewer opens, photos switch | The overlay fades in. Photos move by native swipe or smooth scroll | 150 to 200 ms for the overlay | Native `<dialog>` and a native scroll-snap strip. No auto-advancing slideshow |
 | Cart opens and closes | Drawer slides in, backdrop fades | 250 ms | `transform` and `opacity` |
 | Small confirmations | Button press (scale 0.98), cart count bump on add, stock badge color change | 120 to 200 ms | CSS transitions, no size changes |
@@ -344,12 +342,12 @@ Sparkles, glitter, particles, confetti, glow or neon effects; animated gradients
 - Alt text is required for every image in the CMS. Decorative images are flagged explicitly.
 - `MediaImage` renders `<img>` with `srcset`, `sizes`, `width`, `height`, `alt`, a placeholder, and `loading` and `fetchpriority` chosen by position on the page.
 
-**Short videos**
-
-- Silent loops of 8 seconds or less, no audio track. MP4 (H.264) in a 720p version for mobile and a 1080p version for desktop. Target 1.5 MB, hard cap 3 MB. WebM or AV1 may be added later.
-- Markup: `muted playsinline loop preload="none"` with a `poster` (first frame as AVIF or WebP). An IntersectionObserver starts playback when at least 50 percent visible and pauses it when off-screen, which saves CPU and battery.
+- **Short videos** *(updated `2026-12-22`)*
+- Silent loops targeting **10 seconds or less** (schema tolerance `<= 11 s` for MP4 container rounding such as `10.03 s`), no audio track. MP4 (H.264) in a 720p version for mobile and optional 1080p version for desktop. **Hard cap `6 MB`**. WebM or AV1 may be added later.
+- Markup: `muted playsinline loop preload="none"` with a `poster` (`>= 2000 px` long edge). An `IntersectionObserver` starts playback when at least 50 percent visible and pauses it when off-screen.
+- When used in the **Hero (`priority={true}`)**, the static poster `<MediaImage>` renders eagerly (`fetchpriority="high"`) as the LCP element, and the silent `<video>` fades smoothly over it (`opacity: 0 -> 1`, `300 ms`) only after the browser fires `playing` — guaranteeing instant LCP and zero CLS.
 - Any autoplaying video longer than 5 seconds has a visible pause and play button (WCAG 2.2.2). No autoplay under reduced motion or `Save-Data`.
-- At most one video plays at a time, and the hero never contains a video.
+- At most one video plays at a time.
 - Decorative videos are `aria-hidden`. Informative videos get a nearby text alternative.
 - Hosting: Sanity file assets (`sanity.fileAsset`, supports HTTP `Range` requests) in v1. Move to R2 behind the custom domain if Sanity bandwidth becomes a limit `[V19]`.
 
@@ -398,46 +396,16 @@ Not in v1: interactive 3D viewer (owner decision), Cloudflare Stream, proxying i
 - Flow: add to cart (no server call, no hold), open drawer, "Checkout" calls `POST /api/v1/reservations`, `/kasa` shows the hold timer, payment (DEFERRED), order page.
 - Designed error states: sold out in the meantime, hold expired, price changed, network failure, rate limited, drop closed.
 
-### 2.12 Photo reel and gallery viewer
+### 2.12 Static drop hero, product photo stage, and gallery viewer
 
-The site presents product photography in two complementary ways:
+*(Updated `2026-12-22`: replaced the cross-product sticky reel with a decoupled static Split Hero and self-contained Picture-First product cards on both `/` and `/produkty/[slug]`.)*
 
-- **The photo reel (`Reel`)** on `/` and `/produkty/[slug]`: a continuous, scroll-driven reading flow with one sticky media frame.
-- **The photo grid (`PhotoGrid`) and gallery viewer (`GalleryViewer`)** on `/produkty/[slug]` (`#photos`): a static thumbnail grid and an on-demand full-screen viewer for inspecting individual photos directly.
-
-Both follow the motion budget in section 2.5 and the media budgets in section 2.7.
-
-#### Photo reel (`Reel`)
-
-**Progressive enhancement (one DOM, two modes)**
-
-- The static HTML renders a plain vertical flow of chapters (`Hero`, then each `ProductChapter`) with semantic `<figure>` elements, images, captions, and alt text in natural reading order.
-- Only when JavaScript runs **and** `prefers-reduced-motion: no-preference` **and** the viewport height is at least `600px` does `src/lib/motion/reel.ts` activate the sticky stage mode.
-- Without JavaScript, under `prefers-reduced-motion: reduce`, or on very short viewports (landscape phones, 200 percent browser zoom), the page stays in the plain vertical flow with no sticky frame and no fades.
-
-**Layout and fixed frame geometry**
-
-- **One fixed frame shape.** The sticky stage uses a single aspect ratio token (`--reel-aspect`, e.g. `4 / 5`) across every photo in the reel. Portrait and landscape originals are cropped through the Sanity hotspot so the frame never changes height and CLS stays `0`.
-- **Large screens (`>= 1024px`).** Two columns: scrolling text steps (`ProductChapter`) on one side, sticky media frame on the other.
-- **Phones (`< 1024px`).** Sticky media frame pinned at the top, capped at `min(42svh, 300px)` so the header, sticky frame, and mobile sticky action bar still leave comfortable reading space. `scroll-padding-top` and `scroll-padding-bottom` match the sticky chrome so anchors and focused controls are never covered.
-- Clicking or tapping the sticky frame opens `GalleryViewer` at the currently displayed photo (on product pages) or links to that product (on `/`).
-
-**Scroll triggering and transitions**
-
-- Driven by one shared `IntersectionObserver` watching step markers (`data-reel-step`) inside a centered viewport band (for example `rootMargin: "-40% 0px -40% 0px"`). No `scroll` event listeners.
-- **Discrete transitions, never scrubbed.** Entering a step starts a CSS transition; scroll position never controls intermediate progress, so a photo is never left half-faded.
-  - Inside a product: `300 to 350 ms` opacity crossfade.
-  - Across a product boundary (including Hero into the first product): `600 to 700 ms` opacity crossfade with incoming `scale(1.03)` to `scale(1)`.
-- **Fast-scroll coalescing.** If the visitor scrolls quickly past multiple steps, intermediate transitions are skipped and only the latest active step transitions in.
-- **LCP rule.** The first layer (Hero cover photo on `/`, lead photo on `/produkty/[slug]`) is rendered in static HTML with `fetchpriority="high"`, visible on first paint, and never animated on load.
-- **Variant sync.** Selecting a variant in the buy box switches the reel frame to that variant's linked photo (when configured in Sanity) without jumping scroll position.
-
-**Layer budget and decode-before-fade**
-
-- The sticky stage holds **at most 3 populated media layers** at once: `previous` (fading out), `current` (visible), and `next` (preloaded one step ahead in the current scroll direction). Earlier layers are cleared to bound GPU memory on low-RAM phones.
-- **Fade only after decode.** Before promoting an incoming photo to `current`, wait for `img.decode()` (with a short timeout fallback so a stalled network shows the LQIP/dominant-color placeholder rather than freezing). A blank or half-decoded frame must never flash during a crossfade.
-- **Short videos in the reel** follow section 2.7: poster shown first, play only while the step is active and at least 50 percent visible, pause immediately on exit, at most one playing at a time, never in the hero, and no autoplay under `prefers-reduced-motion: reduce` or `Save-Data`.
-- **Bundle and GPU budget.** `src/lib/motion/reel.ts` is vanilla TypeScript, initialized at idle, **at most 4 KB gzip**. `will-change: opacity, transform` is set only while a transition is running and cleared on `transitionend`.
+- **Static Drop Presentation Hero (`Hero`)** on `/`: per-drop optional `coverPhoto` / `coverVideo` (falling back to `siteSettings.heroCoverPhoto`). Poster-first LCP (`16/9` for landscape posters, `4/5` otherwise). Scrolls away naturally with zero sticky positioning.
+- **Product Photo Stage (`ProductChapter` + `/produkty/[slug]`)**: single vertical column (`max-w-[46rem]`). Each product displays its **lead photo first** (`4/5` fixed frame), followed by description, ordering (`VariantSelector`), and inline thumbnail gallery (`PhotoGrid`, `mode="inline"`).
+  - Clicking a thumbnail swaps the lead photo inline (`300 ms` `opacity` crossfade via 2 stacked layers after `img.decode()` with `250 ms` fallback, instant under reduced motion) without jumping scroll position.
+  - Selecting a variant with `linkedPhotoKey` triggers the same inline swap via `pyc:variant-photo`.
+  - Clicking the lead photo (or its `44×44 px` expand button / the `"Otwórz pełną galerię"` button) opens the lazy-loaded full-screen `GalleryViewer` at the currently active photo index.
+  - Budget: `src/lib/motion/product-stage.ts` is vanilla TypeScript, zero deps, **at most 4 KB gzip**.
 
 #### Photo grid (`PhotoGrid`) and gallery viewer (`GalleryViewer`)
 

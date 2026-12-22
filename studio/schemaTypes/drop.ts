@@ -69,5 +69,19 @@ export const dropType = defineType({
       type: 'boolean',
       initialValue: false,
     }),
+    defineField({
+      name: 'coverPhoto',
+      title: 'Drop presentation photo (optional)',
+      description:
+        'Shown in the top hero on the home page. Falls back to Site Settings cover photo if empty.',
+      type: 'mediaPhoto',
+    }),
+    defineField({
+      name: 'coverVideo',
+      title: 'Drop presentation video (optional, <= 10 s MP4)',
+      description:
+        'Optional silent hero loop for this drop. Its poster is used as the instant hero LCP image.',
+      type: 'mediaVideo',
+    }),
   ],
 });

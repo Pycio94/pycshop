@@ -77,19 +77,55 @@ describe('CMS Zod schema validation', () => {
     expect(() => parseCmsCatalog(raw)).toThrow(/overlaps/);
   });
 
-  it('rejects videos exceeding 3 MB or 8 seconds', () => {
-    const raw = cloneCatalog();
-    raw.products[0].videos = [
+  it('accepts <= 10.03 s / 4.71 MB videos and rejects videos exceeding 6 MB or 11 seconds', () => {
+    const valid = cloneCatalog();
+    valid.products[0].videos = [
       {
-        key: 'v1',
-        mobileUrl: '/demo.mp4',
-        sizeBytes: 3 * 1024 * 1024 + 1,
-        durationSec: 9,
-        poster: raw.products[0].photos[0],
+        key: 'v-drop',
+        mobileUrl: '/drop.mp4',
+        sizeBytes: 4_933_566,
+        durationSec: 10.03,
+        poster: valid.products[0].photos[0],
         isDecorative: true,
       },
     ];
-    expect(() => parseCmsCatalog(raw)).toThrow(CmsValidationError);
+    expect(() => parseCmsCatalog(valid)).not.toThrow();
+
+    const oversized = cloneCatalog();
+    oversized.products[0].videos = [
+      {
+        key: 'v1',
+        mobileUrl: '/demo.mp4',
+        sizeBytes: 6 * 1024 * 1024 + 1,
+        durationSec: 12,
+        poster: oversized.products[0].photos[0],
+        isDecorative: true,
+      },
+    ];
+    expect(() => parseCmsCatalog(oversized)).toThrow(CmsValidationError);
+  });
+
+  it('parses optional drop coverPhoto and coverVideo and normalizes nulls to undefined', () => {
+    const withMedia = cloneCatalog();
+    withMedia.drops[0].coverPhoto = withMedia.products[0].photos[0];
+    withMedia.drops[0].coverVideo = {
+      key: 'drop-video',
+      mobileUrl: '/drop.mp4',
+      sizeBytes: 4_933_566,
+      durationSec: 10.03,
+      poster: withMedia.products[0].photos[0],
+      isDecorative: true,
+    };
+    const parsedWithMedia = parseCmsCatalog(withMedia);
+    expect(parsedWithMedia.drops[0].coverPhoto?.key).toBeTruthy();
+    expect(parsedWithMedia.drops[0].coverVideo?.durationSec).toBe(10.03);
+
+    const withNulls = cloneCatalog();
+    withNulls.drops[0].coverPhoto = null;
+    withNulls.drops[0].coverVideo = null;
+    const parsedNulls = parseCmsCatalog(withNulls);
+    expect(parsedNulls.drops[0].coverPhoto).toBeUndefined();
+    expect(parsedNulls.drops[0].coverVideo).toBeUndefined();
   });
 
   it('normalizes Sanity GROQ null optional fields to undefined', () => {

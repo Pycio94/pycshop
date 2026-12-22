@@ -20,7 +20,9 @@ export function initMediaVideos(): () => void {
     return () => {};
   }
 
-  const wrappers = Array.from(document.querySelectorAll<HTMLElement>('[data-media-video]'));
+  const wrappers = Array.from(document.querySelectorAll<HTMLElement>('[data-media-video]')).filter(
+    (wrapper) => wrapper.dataset.videoBound !== 'true',
+  );
   if (wrappers.length === 0) {
     return () => {};
   }
@@ -49,20 +51,41 @@ export function initMediaVideos(): () => void {
   };
 
   for (const wrapper of wrappers) {
+    wrapper.dataset.videoBound = 'true';
     const video = wrapper.querySelector<HTMLVideoElement>('video');
+    if (!video) continue;
+
+    video.addEventListener('playing', () => {
+      video.dataset.playing = 'true';
+      syncButton(wrapper, true);
+    });
+    video.addEventListener('pause', () => {
+      video.dataset.playing = 'false';
+      syncButton(wrapper, false);
+    });
+    video.addEventListener('ended', () => {
+      video.dataset.playing = 'false';
+      syncButton(wrapper, false);
+    });
+    video.addEventListener('error', () => {
+      video.dataset.playing = 'false';
+      syncButton(wrapper, false);
+    });
+
     const button = wrapper.querySelector<HTMLButtonElement>('[data-video-toggle]');
-    if (!video || !button) continue;
+    if (!button) continue;
 
     button.addEventListener('click', () => {
       if (video.paused) {
         userPaused.delete(video);
         pauseOthers(video);
-        void video.play().catch(() => {});
-        syncButton(wrapper, true);
+        void video.play().catch(() => {
+          video.dataset.playing = 'false';
+          syncButton(wrapper, false);
+        });
       } else {
         userPaused.add(video);
         video.pause();
-        syncButton(wrapper, false);
       }
     });
   }
@@ -83,15 +106,16 @@ export function initMediaVideos(): () => void {
         if (entry.isIntersecting && entry.intersectionRatio >= 0.5) {
           if (canAutoplay() && !userPaused.has(video)) {
             pauseOthers(video);
-            void video.play().catch(() => {});
-            syncButton(wrapper, true);
+            void video.play().catch(() => {
+              video.dataset.playing = 'false';
+              syncButton(wrapper, false);
+            });
           }
         } else if (!video.paused) {
           video.pause();
           if (activeVideo === video) {
             activeVideo = null;
           }
-          syncButton(wrapper, false);
         }
       }
     },
@@ -104,7 +128,10 @@ export function initMediaVideos(): () => void {
 
   const unsubscribeMotion = onReducedMotionChange((reduced) => {
     if (reduced && activeVideo && !activeVideo.paused) {
+      const wrapper = activeVideo.closest<HTMLElement>('[data-media-video]');
+      activeVideo.dataset.playing = 'false';
       activeVideo.pause();
+      if (wrapper) syncButton(wrapper, false);
       activeVideo = null;
     }
   });

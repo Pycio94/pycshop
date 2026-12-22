@@ -76,6 +76,7 @@ test('add to cart persists across reload, prunes tampered localStorage, lazy-loa
   expect(requestedScripts.some((url) => url.toLowerCase().includes('cartdrawerbody'))).toBe(false);
 
   const addBtn = page.locator('[data-variant-action]').first();
+  await addBtn.scrollIntoViewIfNeeded();
   const variantIsland = addBtn.locator('xpath=ancestor::astro-island');
   await expect(variantIsland).not.toHaveAttribute('ssr', '');
   await expect(addBtn).toBeEnabled({ timeout: 5000 });
@@ -198,6 +199,7 @@ test('CartDrawer handles PRICE_CHANGED and INSUFFICIENT_STOCK recovery inline', 
 
   await page.goto('/produkty/mikolaj-crash');
   const addBtn = page.locator('[data-variant-action]').first();
+  await addBtn.scrollIntoViewIfNeeded();
   const variantIsland = addBtn.locator('xpath=ancestor::astro-island');
   await expect(variantIsland).not.toHaveAttribute('ssr', '');
   await expect(addBtn).toBeEnabled({ timeout: 5000 });

@@ -16,9 +16,7 @@ export function initGalleryTriggers(): void {
 
   document.addEventListener('click', (event) => {
     const target = event.target as Element | null;
-    const trigger = target?.closest<HTMLElement>(
-      '[data-gallery-trigger], [data-reel-open-gallery]',
-    );
+    const trigger = target?.closest<HTMLElement>('[data-gallery-trigger]');
     if (!trigger) return;
 
     const galleryId = trigger.dataset.galleryId;

@@ -46,7 +46,54 @@ const CATALOG_GROQ_QUERY = `{
     announceAt,
     maxItemsPerOrder,
     holdMinutes,
-    "isArchived": coalesce(isArchived, false)
+    "isArchived": coalesce(isArchived, false),
+    "coverPhoto": select(
+      defined(coverPhoto.asset) => coverPhoto{
+        "key": coalesce(_key, "drop-cover"),
+        alt,
+        caption,
+        "isDecorative": coalesce(isDecorative, false),
+        hotspot,
+        crop,
+        "asset": asset->{
+          _id,
+          url,
+          "width": metadata.dimensions.width,
+          "height": metadata.dimensions.height,
+          "lqip": metadata.lqip,
+          "dominantColor": metadata.palette.dominant.background
+        }
+      },
+      null
+    ),
+    "coverVideo": select(
+      defined(coverVideo.fileMobile.asset) && defined(coverVideo.poster.asset) => coverVideo{
+        "key": coalesce(_key, "drop-video"),
+        "mobileUrl": fileMobile.asset->url,
+        "desktopUrl": fileDesktop.asset->url,
+        "sizeBytes": fileMobile.asset->size,
+        durationSec,
+        "isDecorative": coalesce(isDecorative, true),
+        textAlternative,
+        "poster": poster{
+          "key": coalesce(_key, "drop-video-poster"),
+          alt,
+          caption,
+          "isDecorative": coalesce(isDecorative, false),
+          hotspot,
+          crop,
+          "asset": asset->{
+            _id,
+            url,
+            "width": metadata.dimensions.width,
+            "height": metadata.dimensions.height,
+            "lqip": metadata.lqip,
+            "dominantColor": metadata.palette.dominant.background
+          }
+        }
+      },
+      null
+    )
   },
   "products": *[_type == "product"] | order(position asc){
     "id": _id,

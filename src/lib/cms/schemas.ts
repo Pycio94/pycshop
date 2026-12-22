@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
-export const MAX_VIDEO_BYTES = 3 * 1024 * 1024;
-export const MAX_VIDEO_DURATION_SEC = 8;
+export const MAX_VIDEO_BYTES = 6 * 1024 * 1024;
+export const MAX_VIDEO_DURATION_SEC = 11;
 export const MIN_PHOTO_LONG_EDGE_PX = 2000;
 
 const optionalFromNullish = <T extends z.ZodType>(schema: T) =>
@@ -125,6 +125,8 @@ export const DropSchema = z
     maxItemsPerOrder: z.number().int().min(1).default(3),
     holdMinutes: z.number().int().min(3).max(30).default(10),
     isArchived: z.boolean().default(false),
+    coverPhoto: optionalFromNullish(MediaPhotoSchema),
+    coverVideo: optionalFromNullish(MediaVideoSchema),
   })
   .superRefine((drop, ctx) => {
     if (drop.closesAt && Date.parse(drop.closesAt) <= Date.parse(drop.opensAt)) {

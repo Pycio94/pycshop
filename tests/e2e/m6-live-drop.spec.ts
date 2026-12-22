@@ -78,6 +78,9 @@ test('upcoming drop flips to live within ~2s without reload and shows StockBadge
   await page.goto('/produkty/mikolaj-crash');
 
   const actionBtn = page.locator('[data-variant-action]').first();
+  await actionBtn.scrollIntoViewIfNeeded();
+  const variantIsland = actionBtn.locator('xpath=ancestor::astro-island');
+  await expect(variantIsland).not.toHaveAttribute('ssr', '');
   await expect(actionBtn).toBeDisabled();
 
   // Wait for automatic live transition without page reload

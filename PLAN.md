@@ -553,6 +553,7 @@ flowchart TD
   - [ ] *(Post-launch)* After 7 clean days (`~2026-12-29`), ramp HSTS `300 -> 31536000`; on `T+1d` after Drop #01, run `check-invariants` and append retrospective notes to `SPEC.md`.
 - **Verification & Acceptance Gate:**
   - [x] Hand-to-hand v1 launch live at `https://pyclab.pl` and verified on desktop & mobile (`2026-12-22`); post-drop retrospective & Stripe Live online checkout remain deferred.
+- **Post-launch UI Upgrade (`2026-12-22`):** Decoupled static Split Hero (`1A` per-drop optional `coverPhoto`/`coverVideo` fallback to `siteSettings.heroCoverPhoto`, `2A` static split layout, `6A` poster-first silent loop video up to `10 s` / `11 s` tolerance & `6 MB`) and single-column Picture-First product cards on both `/` and `/produkty/[slug]` (`3B` Lead Photo → Description → Ordering → Inline Thumbnail Gallery, `4A` inline lead-photo swap + click-to-lightbox, `5A` applied to product detail pages too; zero changes to ordering/inventory/API logic).
 
 ---
 

@@ -9,7 +9,8 @@ interface Props {
   aspectRatio?: number;
   priority?: boolean;
   class?: string;
-  'data-reel-layer'?: string;
+  'data-hero-lcp'?: string;
+  'data-stage-layer'?: string;
   'data-active'?: string;
 }
 
@@ -19,7 +20,8 @@ const {
   aspectRatio,
   priority = false,
   class: className = '',
-  'data-reel-layer': dataReelLayer,
+  'data-hero-lcp': dataHeroLcp,
+  'data-stage-layer': dataStageLayer,
   'data-active': dataActive,
 } = Astro.props;
 
@@ -59,7 +61,8 @@ const placeholderStyles = [
   fetchpriority={priority ? 'high' : undefined}
   decoding="async"
   style={placeholderStyles}
-  data-reel-layer={dataReelLayer}
+  data-hero-lcp={dataHeroLcp}
+  data-stage-layer={dataStageLayer}
   data-active={dataActive}
   class:list={['block h-auto w-full object-cover', className]}
 />

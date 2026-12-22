@@ -4,16 +4,29 @@ import { buildImageSrcSet, buildImageUrl } from '../../lib/cms/media';
 import { getSanityImageConfig } from '../../lib/cms/queries';
 import type { MediaPhoto } from '../../lib/cms/schemas';
 import MediaImage from '../media/MediaImage.astro';
+import Icon from '../ui/Icon.astro';
 
 interface Props {
   galleryId: string;
   title: string;
   photos: MediaPhoto[];
   heading?: string;
+  mode?: 'lightbox' | 'inline';
+  productId?: string;
+  hideWhenSingle?: boolean;
 }
 
-const { galleryId, title, photos, heading = pl.product.photosHeading } = Astro.props;
+const {
+  galleryId,
+  title,
+  photos,
+  mode = 'lightbox',
+  productId,
+  hideWhenSingle = false,
+  heading = mode === 'inline' ? pl.product.morePhotosHeading : pl.product.photosHeading,
+} = Astro.props;
 const sanityCfg = getSanityImageConfig();
+const stageSizes = '(min-width: 768px) 480px, 92vw';
 
 const serializedPayload = JSON.stringify({
   title,
@@ -30,36 +43,90 @@ const serializedPayload = JSON.stringify({
     lqip: photo.asset.lqip ?? '',
   })),
 }).replace(/</g, '\\u003c');
+
+const suppressVisibleGrid = mode === 'inline' && hideWhenSingle && photos.length <= 1;
 ---
 
-<div id={galleryId} class="space-y-3">
-  <p class="text-xs font-semibold tracking-wide text-[var(--text-secondary)] uppercase">
-    {heading}
-  </p>
-  <ul class="grid list-none grid-cols-3 gap-2 p-0 sm:grid-cols-4">
-    {photos.map((photo, index) => {
-      const fullUrl = buildImageUrl(photo, { width: 1280 }, sanityCfg);
-      const label = `${pl.product.openPhotoPrefix} ${index + 1} ${pl.product.ofWord} ${photos.length}${photo.alt ? `: ${photo.alt}` : ''}`;
-      return (
-        <li>
-          <a
-            href={fullUrl}
+<div id={galleryId} class:list={[!suppressVisibleGrid && 'space-y-3']}>
+  {!suppressVisibleGrid && (
+    <>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <p class="text-xs font-semibold tracking-wide text-[var(--text-secondary)] uppercase">
+          {heading}
+        </p>
+        {mode === 'inline' && (
+          <button
+            type="button"
             data-gallery-trigger
             data-gallery-id={galleryId}
-            data-gallery-index={index}
-            aria-label={label}
-            class="btn-press block min-h-[44px] min-w-[44px] overflow-hidden rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-sunken)]"
+            data-gallery-index="0"
+            class="btn-press inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 text-xs font-semibold text-[var(--text-primary)]"
           >
-            <MediaImage
-              photo={photo}
-              aspectRatio={1}
-              sizes="(min-width: 1024px) 110px, 24vw"
-              class="h-full w-full object-cover"
-            />
-          </a>
-        </li>
-      );
-    })}
-  </ul>
+            <Icon name="expand" size={14} />
+            <span>{pl.product.openGalleryCta}</span>
+          </button>
+        )}
+      </div>
+
+      {(mode === 'lightbox' || photos.length > 1) && (
+        <ul class="grid list-none grid-cols-3 gap-2 p-0 sm:grid-cols-4">
+          {photos.map((photo, index) => {
+            const fullUrl = buildImageUrl(photo, { width: 1280 }, sanityCfg);
+            const stageSrc = buildImageUrl(photo, { width: 1280, height: 1600 }, sanityCfg);
+            const stageSrcSet = buildImageSrcSet(photo, sanityCfg, 4 / 5);
+            const prefix =
+              mode === 'inline' ? pl.product.selectPhotoPrefix : pl.product.openPhotoPrefix;
+            const label = `${prefix} ${index + 1} ${pl.product.ofWord} ${photos.length}${photo.alt ? `: ${photo.alt}` : ''}`;
+            return (
+              <li>
+                {mode === 'inline' ? (
+                  <a
+                    href={fullUrl}
+                    data-stage-thumb
+                    data-product-id={productId}
+                    data-photo-index={index}
+                    data-photo-key={photo.key}
+                    data-photo-src={stageSrc}
+                    data-photo-srcset={stageSrcSet}
+                    data-photo-sizes={stageSizes}
+                    data-photo-alt={photo.isDecorative ? '' : photo.alt}
+                    data-photo-caption={photo.caption ?? ''}
+                    data-photo-color={photo.asset.dominantColor ?? ''}
+                    data-photo-lqip={photo.asset.lqip ?? ''}
+                    aria-current={index === 0 ? 'true' : undefined}
+                    aria-label={label}
+                    class="btn-press block min-h-[44px] min-w-[44px] overflow-hidden rounded-[var(--radius-sm)] border-2 border-[var(--border-subtle)] bg-[var(--bg-sunken)] transition-opacity"
+                  >
+                    <MediaImage
+                      photo={photo}
+                      aspectRatio={1}
+                      sizes="(min-width: 768px) 140px, 28vw"
+                      class="h-full w-full object-cover"
+                    />
+                  </a>
+                ) : (
+                  <a
+                    href={fullUrl}
+                    data-gallery-trigger
+                    data-gallery-id={galleryId}
+                    data-gallery-index={index}
+                    aria-label={label}
+                    class="btn-press block min-h-[44px] min-w-[44px] overflow-hidden rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-sunken)]"
+                  >
+                    <MediaImage
+                      photo={photo}
+                      aspectRatio={1}
+                      sizes="(min-width: 1024px) 110px, 24vw"
+                      class="h-full w-full object-cover"
+                    />
+                  </a>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </>
+  )}
   <script type="application/json" data-gallery-data={galleryId} set:html={serializedPayload} />
 </div>
