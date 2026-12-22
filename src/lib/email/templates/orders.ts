@@ -25,6 +25,18 @@ export interface OwnerAlertPayload {
   details?: Record<string, unknown>;
 }
 
+export interface DirectOrderInquiryPayload {
+  productTitle: string;
+  variantLabel: string;
+  sku: string;
+  qty: number;
+  unitPriceMinor: number;
+  totalMinor: number;
+  buyerName: string;
+  buyerContact: string;
+  note?: string;
+}
+
 /**
  * Transactional order confirmation email (no marketing copy or List-Unsubscribe header).
  */
@@ -163,6 +175,67 @@ ${safeDetails ? `<pre style="margin:0;padding:12px;background-color:#eceff7;bord
     html: renderBaseEmailLayout({
       title: subject,
       preheader: payload.message,
+      bodyHtml,
+      footerHtml,
+    }),
+    text,
+  };
+}
+
+/**
+ * Direct hand-to-hand order inquiry email sent to the owner via Resend outbox.
+ */
+export function renderDirectOrderInquiryEmail(
+  payload: DirectOrderInquiryPayload,
+): RenderedEmailContent {
+  const safeProduct = escapeHtml(payload.productTitle);
+  const safeVariant = escapeHtml(payload.variantLabel);
+  const safeSku = escapeHtml(payload.sku);
+  const safeBuyerName = escapeHtml(payload.buyerName);
+  const safeBuyerContact = escapeHtml(payload.buyerContact);
+  const safeNote = payload.note ? escapeHtml(payload.note) : '';
+  const unitFormatted = formatPln(payload.unitPriceMinor);
+  const totalFormatted = formatPln(payload.totalMinor);
+  const subject = `[pyclab zapytanie] ${payload.productTitle} × ${payload.qty} — ${payload.buyerName}`;
+
+  const bodyHtml = `<h1 style="margin:0 0 12px;font-size:20px;line-height:1.25;color:#16182e;">Nowe zapytanie o zamówienie bezpośrednie</h1>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 16px;background-color:#eceff7;border-radius:10px;padding:12px 14px;font-size:14px;color:#16182e;">
+  <tr><td style="padding:3px 0;"><strong>Model:</strong> ${safeProduct}</td></tr>
+  <tr><td style="padding:3px 0;"><strong>Wariant:</strong> ${safeVariant}</td></tr>
+  <tr><td style="padding:3px 0;"><strong>SKU:</strong> ${safeSku}</td></tr>
+  <tr><td style="padding:3px 0;"><strong>Liczba sztuk:</strong> ${payload.qty} (cena szt.: ${escapeHtml(unitFormatted)})</td></tr>
+  <tr><td style="padding:3px 0;"><strong>Łącznie:</strong> ${escapeHtml(totalFormatted)}</td></tr>
+</table>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 16px;font-size:14px;color:#16182e;">
+  <tr><td style="padding:3px 0;"><strong>Imię:</strong> ${safeBuyerName}</td></tr>
+  <tr><td style="padding:3px 0;"><strong>Kontakt:</strong> ${safeBuyerContact}</td></tr>
+  ${safeNote ? `<tr><td style="padding:8px 0 0;"><strong>Wiadomość:</strong><br/>${safeNote.replaceAll('\n', '<br/>')}</td></tr>` : ''}
+</table>
+<p style="margin:0;font-size:13px;color:#48506c;">Po sprzedaży odejmij sztukę w panelu <strong>/admin/stock</strong> (powód: „Sprzedaż bezpośrednia”).</p>`;
+
+  const footerHtml = `<p style="margin:0;">Wiadomość wysłana z formularza zamówienia bezpośredniego pyclab.</p>`;
+
+  const text = [
+    subject,
+    '',
+    `Model: ${payload.productTitle}`,
+    `Wariant: ${payload.variantLabel}`,
+    `SKU: ${payload.sku}`,
+    `Liczba sztuk: ${payload.qty} (cena szt.: ${unitFormatted})`,
+    `Łącznie: ${totalFormatted}`,
+    '',
+    `Imię: ${payload.buyerName}`,
+    `Kontakt: ${payload.buyerContact}`,
+    ...(payload.note ? [`Wiadomość: ${payload.note}`] : []),
+    '',
+    'Po sprzedaży odejmij sztukę w panelu /admin/stock.',
+  ].join('\n');
+
+  return {
+    subject,
+    html: renderBaseEmailLayout({
+      title: subject,
+      preheader: `${payload.buyerName} pyta o ${payload.productTitle} (${payload.qty} szt., ${totalFormatted}).`,
       bodyHtml,
       footerHtml,
     }),

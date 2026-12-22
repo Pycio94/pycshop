@@ -68,7 +68,7 @@ This checklist covers every owner action required to promote **`pyclab`** (`http
   - Generate offline on your PC (never commit): `age-keygen -o pyclab-backup.key`
   - Store `pyclab-backup.key` safely offline (password manager / encrypted USB).
   - Copy the **public key** (`age1...`) into GitHub secret **`BACKUP_AGE_PUBLIC_KEY`**.
-- [ ] **UptimeRobot Free**:
+- [x] **UptimeRobot Free**:
   - Monitor 1: `https://pyclab.pl/` (HTTP 200, 5-min).
   - Monitor 2: `https://pyclab.pl/api/health` (Keyword `"ok":true`, 5-min).
   - Alerts: email + mobile push.
@@ -150,7 +150,7 @@ Set via Cloudflare Dashboard (Worker `pyclab` → Settings → Runtime variables
   - `pnpm build` + `pnpm check:budgets` pass.
   - D1 migrations applied & published Sanity catalog synced to `pyclab-prod`.
   - Smoke test passes: `/`, `/api/health` (`"ok":true`), `/robots.txt` (`Allow: /` + `Sitemap:`), `/admin` (non-200), `pnpm check:invariants`.
-- [x] Attach `pyclab.pl` custom domain to Worker `pyclab` if not already bound, and verify SecurityHeaders.com scan scores **A**. _(Scan check pending owner)_
+- [x] Attach `pyclab.pl` custom domain to Worker `pyclab` if not already bound, and verify SecurityHeaders.com scan scores **A**.
 - [x] Open **`https://pyclab.pl/admin`** through Cloudflare Access and click **„Wyślij testowy alert”** — confirm alert arrives on email + webhook.
 - [ ] Run one manual **GitHub Actions → `Nightly Encrypted D1 Backup`** targeting `production` and verify the `.sql.age` artifact uploads cleanly.
 - [ ] Soft-launch in **portfolio + waitlist mode** (`none` or `upcoming`), test waitlist double opt-in & unsubscribe end-to-end.

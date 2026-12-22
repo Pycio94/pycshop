@@ -2,6 +2,7 @@
 import '../styles/base.css';
 import CartButton from '../components/islands/CartButton';
 import CartDrawer from '../components/islands/CartDrawer';
+import DirectOrderDialog from '../components/islands/DirectOrderDialog';
 import Seo from '../components/Seo.astro';
 import SiteFooter from '../components/sections/SiteFooter.astro';
 import SiteHeader from '../components/sections/SiteHeader.astro';
@@ -117,7 +118,7 @@ const directContactMode = isDirectContactMode();
         </a>
       </slot>
     </SiteFooter>
-    {!directContactMode && <CartDrawer client:idle />}
+    {directContactMode ? <DirectOrderDialog client:idle /> : <CartDrawer client:idle />}
     <script>
       import { initReveal } from '../lib/motion/reveal';
 

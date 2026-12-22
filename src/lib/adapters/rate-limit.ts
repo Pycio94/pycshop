@@ -173,3 +173,30 @@ export async function enforceHealthRateLimit(input: {
     });
   }
 }
+
+/**
+ * Enforces direct-order inquiry limit: 5 requests per hour per IP hash.
+ */
+export async function enforceInquiryRateLimit(input: {
+  ipHash: string;
+  nowMs?: number;
+  ipBinding?: WorkersRateLimitBinding;
+}): Promise<void> {
+  const nowMs = input.nowMs ?? Date.now();
+  const windowMs = 3_600_000;
+
+  if (input.ipBinding) {
+    const res = await input.ipBinding.limit({ key: `inquiry:ip:${input.ipHash}` });
+    if (!res.success) {
+      throw new ApiError('RATE_LIMITED', 'Zbyt wiele zapytań. Spróbuj ponownie za godzinę.', 429);
+    }
+    return;
+  }
+
+  const res = checkMemoryRateLimit(`inquiry:ip:${input.ipHash}`, 5, windowMs, nowMs);
+  if (!res.success) {
+    throw new ApiError('RATE_LIMITED', 'Zbyt wiele zapytań. Spróbuj ponownie za godzinę.', 429, {
+      retryAfterSec: res.retryAfterSec,
+    });
+  }
+}

@@ -33,13 +33,11 @@ const contactEmail = getDirectContactEmail();
         <p class="text-[var(--text-base)] leading-relaxed text-[var(--text-secondary)]">
           {pl.directContact.kasaBody}
         </p>
-        <div class="flex flex-wrap gap-3">
-          <Button href={`mailto:${contactEmail}`} variant="primary">
-            {pl.directContact.kasaEmailCta}
-          </Button>
-          <Button href="/" variant="secondary">
+        <div class="flex flex-wrap items-center gap-3">
+          <Button href="/" variant="primary">
             {pl.directContact.kasaBackCta}
           </Button>
+          <span class="text-sm font-medium text-[var(--text-secondary)]">{contactEmail}</span>
         </div>
       </div>
     ) : (

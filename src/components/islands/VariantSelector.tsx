@@ -1,14 +1,11 @@
 import { useEffect, useState } from 'preact/hooks';
 import { pl } from '../../i18n/pl';
-import {
-  buildDirectOrderMailto,
-  getDirectContactEmail,
-  isDirectContactMode,
-} from '../../lib/client/contact-mode';
+import { getDirectContactEmail, isDirectContactMode } from '../../lib/client/contact-mode';
 import { subscribeLiveDrop, type LiveDropSnapshot } from '../../lib/client/live-drop-store';
 import type { DropState } from '../../lib/domain/drop-state';
 import { formatPln } from '../../lib/domain/money';
 import AddToCart from './AddToCart';
+import type { DirectOrderEventDetail } from './DirectOrderDialog';
 import StockBadge from './StockBadge';
 
 export interface SelectableVariant {
@@ -78,13 +75,20 @@ export default function VariantSelector({
   const maxItemsPerOrder = live ? liveSnapshot?.drop?.maxItemsPerOrder : undefined;
   const directContactMode = isDirectContactMode();
   const contactEmail = getDirectContactEmail();
-  const directMailtoHref = buildDirectOrderMailto({
-    productTitle,
-    variantLabel: selected.label,
-    priceFormatted: formatPln(displayPriceMinor),
-    sku: selected.sku,
-    contactEmail,
-  });
+
+  function openDirectOrder(event: MouseEvent) {
+    if (typeof window === 'undefined') return;
+    const detail: DirectOrderEventDetail = {
+      variantId: selected.id,
+      productTitle,
+      variantLabel: selected.label,
+      sku: selected.sku,
+      priceFormatted: formatPln(displayPriceMinor),
+      maxPerOrder: liveVariant?.maxPerOrder ?? selected.maxPerOrder,
+      opener: event.currentTarget as HTMLElement | null,
+    };
+    window.dispatchEvent(new CustomEvent('pyc:open-direct-order', { detail }));
+  }
 
   function handleSelect(index: number) {
     const next = variants[index];
@@ -168,21 +172,17 @@ export default function VariantSelector({
 
       {directContactMode && canAddToCart ? (
         <div class="space-y-2">
-          <a
-            href={directMailtoHref}
+          <button
+            type="button"
+            onClick={openDirectOrder}
             data-direct-contact-cta
-            class="btn-press inline-flex min-h-[44px] w-full items-center justify-center rounded-full border border-transparent bg-[var(--bg-ink)] px-5 py-2.5 text-center text-sm font-semibold text-[var(--text-on-ink)] no-underline shadow-[var(--shadow-ink)]"
+            class="btn-press inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-full border border-transparent bg-[var(--bg-ink)] px-5 py-2.5 text-center text-sm font-semibold text-[var(--text-on-ink)] shadow-[var(--shadow-ink)]"
           >
             {pl.directContact.cta}
-          </a>
+          </button>
           <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
             {pl.directContact.hintPrefix}{' '}
-            <a
-              href={`mailto:${contactEmail}`}
-              class="font-medium text-[var(--accent)] underline underline-offset-4"
-            >
-              {contactEmail}
-            </a>
+            <span class="font-medium text-[var(--text-primary)]">{contactEmail}</span>
             {pl.directContact.hintSuffix}
           </p>
         </div>

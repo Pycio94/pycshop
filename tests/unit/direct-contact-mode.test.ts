@@ -4,6 +4,8 @@ import {
   getDirectContactEmail,
   isDirectContactMode,
 } from '../../src/lib/client/contact-mode';
+import { DirectInquiryInputSchema, isValidBuyerContact } from '../../src/lib/domain/inquiries';
+import { renderOutboxEmail } from '../../src/lib/email/templates/index';
 
 describe('direct-contact (hand-to-hand) mode helpers', () => {
   it('defaults to false and turns on only for explicit 1/true values', () => {
@@ -58,5 +60,57 @@ describe('direct-contact (hand-to-hand) mode helpers', () => {
     expect(href.startsWith('mailto:biuro@pyclab.pl?')).toBe(true);
     const body = decodeURIComponent(href.split('body=')[1] ?? '');
     expect(body).not.toContain('SKU:');
+  });
+
+  it('validates inquiry schema (email or Polish phone) and escapes HTML in inquiry email', () => {
+    expect(isValidBuyerContact('jan@example.pl')).toBe(true);
+    expect(isValidBuyerContact('+48 600 123 456')).toBe(true);
+    expect(isValidBuyerContact('600123456')).toBe(true);
+    expect(isValidBuyerContact('12345')).toBe(false);
+    expect(isValidBuyerContact('not-a-contact')).toBe(false);
+
+    expect(
+      DirectInquiryInputSchema.safeParse({
+        variantId: 'p1:v1',
+        qty: 2,
+        buyerName: 'Anna',
+        buyerContact: '600 111 222',
+        note: 'Odbiór w Świdniku',
+      }).success,
+    ).toBe(true);
+
+    expect(
+      DirectInquiryInputSchema.safeParse({
+        variantId: 'p1:v1',
+        qty: 1,
+        buyerName: 'A',
+        buyerContact: 'bad',
+        extraPriceMinor: 1,
+      }).success,
+    ).toBe(false);
+
+    const rendered = renderOutboxEmail(
+      'direct_order_inquiry',
+      JSON.stringify({
+        productTitle: 'Mikołaj',
+        variantLabel: 'Standard',
+        sku: '0002',
+        qty: 2,
+        unitPriceMinor: 4900,
+        totalMinor: 9800,
+        buyerName: '<script>alert(1)</script>',
+        buyerContact: 'anna@example.pl',
+        note: 'Line 1\n<b>Line 2</b>',
+      }),
+    );
+
+    expect(rendered.subject).toContain('[pyclab zapytanie]');
+    expect(rendered.subject).toContain('Mikołaj × 2');
+    expect(rendered.html).not.toContain('<script>');
+    expect(rendered.html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(rendered.html).toContain('&lt;b&gt;Line 2&lt;/b&gt;');
+    expect(rendered.html).toContain('98,00');
+    expect(rendered.text).toContain('SKU: 0002');
+    expect(rendered.text).toContain('anna@example.pl');
   });
 });
