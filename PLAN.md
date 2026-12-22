@@ -539,15 +539,17 @@ flowchart TD
 #### `M19`: Production launch
 - **Goal & Spec Refs:** Provision production domain/DNS (`pyclab.pl`), Access policy, production secrets & migrations, soft-launch waitlist, monitor the first live drop, and capture post-mortem notes. (`SPEC.md` §§6.1–6.2, 6.6, 7.3 M19)
 - **Brand Decision (resolved):** Customer-facing storefront rebranded from `pycshop` to **`pyclab`** (`https://pyclab.pl`, registered on VH.pl, DNS delegated to Cloudflare). Monogram `P`, order prefix `PYC-2026-0001`, repo `Pycio94/pycshop`, and staging resource names stay untouched.
+- **Launch Mode Decision (resolved `2026-12-22`):** Initial live launch runs in reversible **hand-to-hand direct-contact mode** (`PUBLIC_DIRECT_CONTACT_MODE=1`, `PUBLIC_CONTACT_EMAIL=kontakt@pyclab.pl`): live drop products, prices, and stock badges stay visible, `"Dodaj do koszyka"` becomes a pre-filled `mailto:` button (`"Zamów przez e-mail"`), cart UI is hidden, and `/kasa` displays the direct-order card. Flip `PUBLIC_DIRECT_CONTACT_MODE=0` in GitHub `production` vars when ready to activate Stripe Live.
 - **Dependencies:** `M14`, `M18`.
 - **Ordered Steps:**
   - [x] Rebrand customer-facing UI copy, legal templates, email templates, fixtures, payment descriptions, and dev sender defaults from `pycshop` to `pyclab` (`kontakt@pyclab.pl`); point production Worker/D1 bindings in `cloudflare.config.ts` to `pyclab` / `pyclab-prod`.
   - [x] Add `.github/workflows/promote-production.yml` (`PROMOTE` guard, fast-forward `production` to `main`) and `.github/workflows/deploy-production.yml` (required config check, live-drop deploy freeze, pre-migration `age` backup, published-only build + `check:budgets`, migrations, catalog sync, deploy, smoke test + invariants, failure webhook).
-  - [x] Author [`docs/M19-LAUNCH-CHECKLIST.md`](./docs/M19-LAUNCH-CHECKLIST.md) tailored to `pyclab.pl`.
-  - [ ] **Owner cloud setup:** Activate `pyclab.pl` DNS, Cloudflare Email Routing (`kontakt@pyclab.pl`), Resend SPF/DKIM/DMARC, `pyclab-prod` EU D1, Access app, Turnstile, InPost Geowidget token, Stripe Live keys, `age-keygen`, UptimeRobot, and replace `[UZUPEŁNIJ: ...]` in `src/i18n/legal-pl.ts`.
-  - [ ] Promote `main` -> `production` via `promote-production` workflow; verify `deploy-production` passes end-to-end.
-  - [ ] Soft launch in portfolio + waitlist mode (`none` / `upcoming`), verify email deliverability and uptime monitor, then run Drop #01 following `SPEC.md` §6.6.
-  - [ ] After 7 clean days, ramp HSTS `300 -> 31536000`; on `T+1d`, run `check-invariants`, export/fulfil orders, and append retrospective notes to `SPEC.md`.
+  - [x] Author [`docs/M19-LAUNCH-CHECKLIST.md`](./docs/M19-LAUNCH-CHECKLIST.md) tailored to `pyclab.pl` and [`docs/DROP-MANAGEMENT-GUIDE.md`](./docs/DROP-MANAGEMENT-GUIDE.md).
+  - [x] Provision live `pyclab.pl` DNS, SSL/TLS, Email Routing (`kontakt@pyclab.pl`), Resend DKIM/SPF/DMARC, `pyclab-prod` EU D1, Cloudflare Access, Turnstile, InPost Geowidget, `age` v1.4.0 backup keys, and complete JDG seller details in `src/i18n/legal-pl.ts`.
+  - [x] Add reversible `PUBLIC_DIRECT_CONTACT_MODE` hand-to-hand mode (default `'1'` in `deploy-production.yml`, `'0'`/unset in local/CI/staging).
+  - [ ] Promote & deploy latest `main` (ships cache fix `15affc8` + direct-contact mode) and complete final checks (SecurityHeaders.com, UptimeRobot monitors, accountant/lawyer legal review).
+  - [ ] *(Deferred)* Enable Stripe Poland Live Mode (`sk_live_` + `whsec_`) and set `PUBLIC_DIRECT_CONTACT_MODE=0` when moving from hand-to-hand to online checkout.
+  - [ ] After 7 clean days, ramp HSTS `300 -> 31536000`; on `T+1d` after Drop #01, run `check-invariants` and append retrospective notes to `SPEC.md`.
 - **Verification & Acceptance Gate:**
   - Production launch checklist 100% complete, first live drop monitored with zero oversells, and retrospective notes appended to `SPEC.md`.
 

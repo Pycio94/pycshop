@@ -1,8 +1,10 @@
 ---
 import CheckoutForm from '../components/islands/CheckoutForm';
 import Badge from '../components/ui/Badge.astro';
+import Button from '../components/ui/Button.astro';
 import { pl } from '../i18n/pl';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { getDirectContactEmail, isDirectContactMode } from '../lib/client/contact-mode';
 
 export const prerender = false;
 
@@ -12,6 +14,9 @@ Astro.response.headers.set('Cross-Origin-Opener-Policy', 'same-origin-allow-popu
 Astro.response.headers.set('X-Content-Type-Options', 'nosniff');
 Astro.response.headers.set('X-Frame-Options', 'DENY');
 Astro.response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+
+const directContactMode = isDirectContactMode();
+const contactEmail = getDirectContactEmail();
 ---
 
 <BaseLayout title={pl.checkout.pageTitle} noindex={true}>
@@ -19,10 +24,26 @@ Astro.response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
     <header class="space-y-2">
       <Badge tone="accent">{pl.checkout.eyebrow}</Badge>
       <h1 class="text-[var(--text-2xl)] font-bold tracking-tight text-[var(--text-primary)]">
-        {pl.checkout.heading}
+        {directContactMode ? pl.directContact.kasaHeading : pl.checkout.heading}
       </h1>
     </header>
 
-    <CheckoutForm client:load />
+    {directContactMode ? (
+      <div class="surface-raised max-w-2xl space-y-5 rounded-[var(--radius-lg)] p-6 sm:p-8">
+        <p class="text-[var(--text-base)] leading-relaxed text-[var(--text-secondary)]">
+          {pl.directContact.kasaBody}
+        </p>
+        <div class="flex flex-wrap gap-3">
+          <Button href={`mailto:${contactEmail}`} variant="primary">
+            {pl.directContact.kasaEmailCta}
+          </Button>
+          <Button href="/" variant="secondary">
+            {pl.directContact.kasaBackCta}
+          </Button>
+        </div>
+      </div>
+    ) : (
+      <CheckoutForm client:load />
+    )}
   </section>
 </BaseLayout>

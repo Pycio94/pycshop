@@ -612,4 +612,14 @@ export const pl = {
       refunded: 'Zwrócone',
     },
   },
+  directContact: {
+    cta: 'Zamów przez e-mail',
+    hintPrefix: 'Sprzedaż bezpośrednia — napisz na',
+    hintSuffix: ', aby umówić odbiór lub wysyłkę.',
+    kasaHeading: 'Sprzedaż bezpośrednia',
+    kasaBody:
+      'Aktualnie zamówienia przyjmujemy bezpośrednio — napisz na adres kontakt@pyclab.pl, podając nazwę modelu, wariant i liczbę sztuk, a ustalimy odbiór osobisty lub wysyłkę.',
+    kasaEmailCta: 'Napisz na kontakt@pyclab.pl',
+    kasaBackCta: 'Wróć do dropu',
+  },
 } as const;

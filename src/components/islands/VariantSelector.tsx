@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'preact/hooks';
 import { pl } from '../../i18n/pl';
+import {
+  buildDirectOrderMailto,
+  getDirectContactEmail,
+  isDirectContactMode,
+} from '../../lib/client/contact-mode';
 import { subscribeLiveDrop, type LiveDropSnapshot } from '../../lib/client/live-drop-store';
 import type { DropState } from '../../lib/domain/drop-state';
 import { formatPln } from '../../lib/domain/money';
@@ -71,6 +76,15 @@ export default function VariantSelector({
   const variantUnavailable = liveVariant?.state === 'sold_out' || liveVariant?.state === 'held';
   const canAddToCart = effectiveDropState === 'live' && !variantUnavailable;
   const maxItemsPerOrder = live ? liveSnapshot?.drop?.maxItemsPerOrder : undefined;
+  const directContactMode = isDirectContactMode();
+  const contactEmail = getDirectContactEmail();
+  const directMailtoHref = buildDirectOrderMailto({
+    productTitle,
+    variantLabel: selected.label,
+    priceFormatted: formatPln(displayPriceMinor),
+    sku: selected.sku,
+    contactEmail,
+  });
 
   function handleSelect(index: number) {
     const next = variants[index];
@@ -152,15 +166,37 @@ export default function VariantSelector({
         </div>
       </fieldset>
 
-      <AddToCart
-        variantId={selected.id}
-        variantLabel={selected.label}
-        productTitle={productTitle}
-        maxPerOrder={liveVariant?.maxPerOrder ?? selected.maxPerOrder}
-        maxItemsPerOrder={maxItemsPerOrder}
-        disabled={!canAddToCart}
-        buttonLabel={buttonLabel}
-      />
+      {directContactMode && canAddToCart ? (
+        <div class="space-y-2">
+          <a
+            href={directMailtoHref}
+            data-direct-contact-cta
+            class="btn-press inline-flex min-h-[44px] w-full items-center justify-center rounded-full border border-transparent bg-[var(--bg-ink)] px-5 py-2.5 text-center text-sm font-semibold text-[var(--text-on-ink)] no-underline shadow-[var(--shadow-ink)]"
+          >
+            {pl.directContact.cta}
+          </a>
+          <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
+            {pl.directContact.hintPrefix}{' '}
+            <a
+              href={`mailto:${contactEmail}`}
+              class="font-medium text-[var(--accent)] underline underline-offset-4"
+            >
+              {contactEmail}
+            </a>
+            {pl.directContact.hintSuffix}
+          </p>
+        </div>
+      ) : (
+        <AddToCart
+          variantId={selected.id}
+          variantLabel={selected.label}
+          productTitle={productTitle}
+          maxPerOrder={liveVariant?.maxPerOrder ?? selected.maxPerOrder}
+          maxItemsPerOrder={maxItemsPerOrder}
+          disabled={!canAddToCart}
+          buttonLabel={buttonLabel}
+        />
+      )}
     </div>
   );
 }

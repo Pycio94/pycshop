@@ -7,6 +7,7 @@ import SiteFooter from '../components/sections/SiteFooter.astro';
 import SiteHeader from '../components/sections/SiteHeader.astro';
 import SkipLink from '../components/sections/SkipLink.astro';
 import { pl } from '../i18n/pl';
+import { isDirectContactMode } from '../lib/client/contact-mode';
 import type { MediaPhoto } from '../lib/cms/schemas';
 
 interface Props {
@@ -34,6 +35,8 @@ const {
   jsonLd,
   lcpPreload,
 } = Astro.props;
+
+const directContactMode = isDirectContactMode();
 ---
 
 <!doctype html>
@@ -97,7 +100,7 @@ const {
     <SkipLink />
     <SiteHeader>
       <slot name="header-actions" slot="actions">
-        <CartButton client:idle />
+        {!directContactMode && <CartButton client:idle />}
       </slot>
     </SiteHeader>
     <main id="main-content" class="flex-1">
@@ -114,7 +117,7 @@ const {
         </a>
       </slot>
     </SiteFooter>
-    <CartDrawer client:idle />
+    {!directContactMode && <CartDrawer client:idle />}
     <script>
       import { initReveal } from '../lib/motion/reveal';
 

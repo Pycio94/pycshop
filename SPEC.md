@@ -1098,7 +1098,7 @@ Standard commands (defined in M0): `pnpm dev`, `pnpm check` (lint, typecheck, te
 | M16 | Backups, alerts, and runbook | M5, M11 | M | Done (timed restore drill 121 ms; owner UptimeRobot/age key setup in RUNBOOK.md) |
 | M17 | Performance and accessibility pass on real devices | M4, M8, M10 | M | Done (automated gates & 4x-CPU CLS fix complete; owner real-device QA in docs/M17-QA-CHECKLIST.md) |
 | M18 | Load test and dress rehearsal | M12, M13, M15, M16, M17 | M | Done (100-VU load test 0% errors, 0 oversell, 12.5% free-tier cap; human staging rehearsal before M19) |
-| M19 | Production launch | M14, M18 | M | In progress (workflows & `pyclab.pl` brand ready; awaiting owner prod cloud setup & launch) |
+| M19 | Production launch | M14, M18 | M | Live in hand-to-hand direct-contact mode (`PUBLIC_DIRECT_CONTACT_MODE=1`; Stripe Live deferred) |
 
 Size: S is under one working session, M is one to two, L is two to four. The default order is numeric. Front-end and back-end tracks (M1 to M4 and M5 to M7) can be swapped.
 

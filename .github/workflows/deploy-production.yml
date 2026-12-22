@@ -168,6 +168,8 @@ jobs:
           SANITY_DATASET: ${{ vars.SANITY_DATASET }}
           PUBLIC_INPOST_GEOWIDGET_ID: ${{ vars.PUBLIC_INPOST_GEOWIDGET_ID }}
           PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.PUBLIC_TURNSTILE_SITE_KEY }}
+          PUBLIC_DIRECT_CONTACT_MODE: ${{ vars.PUBLIC_DIRECT_CONTACT_MODE || '1' }}
+          PUBLIC_CONTACT_EMAIL: ${{ vars.PUBLIC_CONTACT_EMAIL || 'kontakt@pyclab.pl' }}
           CSP_UPGRADE_INSECURE: '1'
 
       - name: Verify production bundle & transfer budgets

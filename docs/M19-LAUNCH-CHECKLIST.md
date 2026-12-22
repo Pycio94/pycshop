@@ -95,18 +95,20 @@ This checklist covers every owner action required to promote **`pyclab`** (`http
 
 _Recommended:_ Enable **Required reviewers** (yourself) on the `production` environment.
 
-| Type     | Name                         | Value / Notes                                                  |
-| -------- | ---------------------------- | -------------------------------------------------------------- |
-| Variable | `PROD_URL`                   | `https://pyclab.pl`                                            |
-| Variable | `PROD_D1_DATABASE_ID`        | UUID of EU D1 `pyclab-prod`                                    |
-| Variable | `SANITY_PROJECT_ID`          | `wbbjqt44`                                                     |
-| Variable | `SANITY_DATASET`             | `production`                                                   |
-| Variable | `PUBLIC_INPOST_GEOWIDGET_ID` | Production Geowidget token for `pyclab.pl`                     |
-| Variable | `PUBLIC_TURNSTILE_SITE_KEY`  | Production Turnstile **Site Key** (public) for `pyclab.pl`     |
-| Secret   | `CLOUDFLARE_API_TOKEN`       | Account token: Workers Scripts Edit + D1 Edit                  |
-| Secret   | `CLOUDFLARE_ACCOUNT_ID`      | Cloudflare account ID                                          |
-| Secret   | `BACKUP_AGE_PUBLIC_KEY`      | Public key (`age1...`) from offline `age-keygen`               |
-| Secret   | `OWNER_ALERT_WEBHOOK_URL`    | Optional Discord/ntfy/phone webhook for failed deploys/backups |
+| Type     | Name                         | Value / Notes                                                                                        |
+| -------- | ---------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Variable | `PROD_URL`                   | `https://pyclab.pl`                                                                                  |
+| Variable | `PROD_D1_DATABASE_ID`        | UUID of EU D1 `pyclab-prod`                                                                          |
+| Variable | `SANITY_PROJECT_ID`          | `wbbjqt44`                                                                                           |
+| Variable | `SANITY_DATASET`             | `production`                                                                                         |
+| Variable | `PUBLIC_INPOST_GEOWIDGET_ID` | Production Geowidget token for `pyclab.pl`                                                           |
+| Variable | `PUBLIC_TURNSTILE_SITE_KEY`  | Production Turnstile **Site Key** (public) for `pyclab.pl`                                           |
+| Variable | `PUBLIC_DIRECT_CONTACT_MODE` | Optional (`'1'` default in workflow = hand-to-hand mailto mode; set `'0'` when enabling Stripe Live) |
+| Variable | `PUBLIC_CONTACT_EMAIL`       | Optional (defaults to `kontakt@pyclab.pl`)                                                           |
+| Secret   | `CLOUDFLARE_API_TOKEN`       | Account token: Workers Scripts Edit + D1 Edit                                                        |
+| Secret   | `CLOUDFLARE_ACCOUNT_ID`      | Cloudflare account ID                                                                                |
+| Secret   | `BACKUP_AGE_PUBLIC_KEY`      | Public key (`age1...`) from offline `age-keygen`                                                     |
+| Secret   | `OWNER_ALERT_WEBHOOK_URL`    | Optional Discord/ntfy/phone webhook for failed deploys/backups                                       |
 
 _(Note: Do **NOT** add `SANITY_READ_TOKEN` to `production` — production builds strictly read published Sanity content.)_
 
