@@ -9,22 +9,23 @@ on:
         description: 'D1 environment to back up'
         type: choice
         options:
-          - staging
           - production
-        default: staging
+          - staging
+        default: production
 
 permissions:
   contents: read
 
 concurrency:
-  group: nightly-backup-${{ github.event.inputs.target || 'staging' }}
+  group: nightly-backup-${{ github.event.inputs.target || 'production' }}
   cancel-in-progress: false
 
 jobs:
   backup:
     runs-on: ubuntu-latest
+    environment: production
     env:
-      BACKUP_TARGET: ${{ github.event.inputs.target || 'staging' }}
+      BACKUP_TARGET: ${{ github.event.inputs.target || 'production' }}
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -108,7 +109,7 @@ jobs:
         if: steps.export.outputs.skipped == 'false'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: d1-backup-${{ github.event.inputs.target || 'staging' }}-${{ github.run_id }}
+          name: d1-backup-${{ github.event.inputs.target || 'production' }}-${{ github.run_id }}
           path: ${{ steps.export.outputs.artifact_file }}
           retention-days: 60
           if-no-files-found: error
