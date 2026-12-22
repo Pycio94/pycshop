@@ -50,6 +50,7 @@ export function buildOrganizationJsonLd(siteUrl: string, brandName: string) {
     '@type': 'Organization',
     name: brandName,
     url: toAbsoluteUrl(siteUrl, '/'),
+    logo: toAbsoluteUrl(siteUrl, '/favicon-192x192.png'),
   };
 }
 
