@@ -80,7 +80,7 @@ export const dropType = defineType({
       name: 'coverVideo',
       title: 'Drop presentation video (optional, <= 10 s MP4)',
       description:
-        'Optional silent hero loop for this drop. Its poster is used as the instant hero LCP image.',
+        'Optional hero loop for this drop. Starts muted with an optional sound button; its poster is the instant LCP image.',
       type: 'mediaVideo',
     }),
   ],

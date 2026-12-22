@@ -343,7 +343,7 @@ Sparkles, glitter, particles, confetti, glow or neon effects; animated gradients
 - `MediaImage` renders `<img>` with `srcset`, `sizes`, `width`, `height`, `alt`, a placeholder, and `loading` and `fetchpriority` chosen by position on the page.
 
 - **Short videos** *(updated `2026-12-22`)*
-- Silent loops targeting **10 seconds or less** (schema tolerance `<= 11 s` for MP4 container rounding such as `10.03 s`), no audio track. MP4 (H.264) in a 720p version for mobile and optional 1080p version for desktop. **Hard cap `6 MB`**. WebM or AV1 may be added later.
+- Loops targeting **10 seconds or less** (schema tolerance `<= 11 s` for MP4 container rounding such as `10.03 s`). Optional audio track (`hasAudio: true` in Sanity): videos always start `muted` (required by browser autoplay policies and polite UX) and display a visible `44×44 px` **`Włącz dźwięk` / `Wycisz`** toggle button alongside Play/Pause. MP4 (H.264) in a 720p version for mobile and optional 1080p version for desktop. **Hard cap `6 MB`**. WebM or AV1 may be added later.
 - Markup: `muted playsinline loop preload="none"` with a `poster` (`>= 2000 px` long edge). An `IntersectionObserver` starts playback when at least 50 percent visible and pauses it when off-screen.
 - When used in the **Hero (`priority={true}`)**, the static poster `<MediaImage>` renders eagerly (`fetchpriority="high"`) as the LCP element, and the silent `<video>` fades smoothly over it (`opacity: 0 -> 1`, `300 ms`) only after the browser fires `playing` — guaranteeing instant LCP and zero CLS.
 - Any autoplaying video longer than 5 seconds has a visible pause and play button (WCAG 2.2.2). No autoplay under reduced motion or `Save-Data`.

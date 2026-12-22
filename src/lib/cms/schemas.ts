@@ -75,6 +75,7 @@ export const MediaVideoSchema = z
     desktopUrl: optionalFromNullish(z.string().min(1)),
     sizeBytes: z.number().int().positive().max(MAX_VIDEO_BYTES),
     durationSec: z.number().positive().max(MAX_VIDEO_DURATION_SEC),
+    hasAudio: z.boolean().default(false),
     poster: MediaPhotoSchema,
     isDecorative: z.boolean().default(true),
     textAlternative: optionalTrimmedFromNullish(),

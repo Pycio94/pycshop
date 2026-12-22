@@ -50,6 +50,19 @@ export function initMediaVideos(): () => void {
     }
   };
 
+  const syncMuteButton = (wrapper: HTMLElement, unmuted: boolean) => {
+    const button = wrapper.querySelector<HTMLButtonElement>('[data-video-mute]');
+    if (!button) return;
+    button.setAttribute('aria-pressed', unmuted ? 'true' : 'false');
+    const unmuteLabel = button.dataset.labelUnmute ?? 'Włącz dźwięk';
+    const muteLabel = button.dataset.labelMute ?? 'Wycisz';
+    button.setAttribute('aria-label', unmuted ? muteLabel : unmuteLabel);
+    const labelNode = button.querySelector('[data-video-mute-text]');
+    if (labelNode) {
+      labelNode.textContent = unmuted ? muteLabel : unmuteLabel;
+    }
+  };
+
   for (const wrapper of wrappers) {
     wrapper.dataset.videoBound = 'true';
     const video = wrapper.querySelector<HTMLVideoElement>('video');
@@ -71,6 +84,26 @@ export function initMediaVideos(): () => void {
       video.dataset.playing = 'false';
       syncButton(wrapper, false);
     });
+    video.addEventListener('volumechange', () => {
+      syncMuteButton(wrapper, !video.muted);
+    });
+
+    const muteButton = wrapper.querySelector<HTMLButtonElement>('[data-video-mute]');
+    if (muteButton) {
+      muteButton.addEventListener('click', () => {
+        const nextMuted = !video.muted;
+        video.muted = nextMuted;
+        syncMuteButton(wrapper, !nextMuted);
+        if (!nextMuted && video.paused) {
+          userPaused.delete(video);
+          pauseOthers(video);
+          void video.play().catch(() => {
+            video.dataset.playing = 'false';
+            syncButton(wrapper, false);
+          });
+        }
+      });
+    }
 
     const button = wrapper.querySelector<HTMLButtonElement>('[data-video-toggle]');
     if (!button) continue;

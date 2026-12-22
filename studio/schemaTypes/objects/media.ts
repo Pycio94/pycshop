@@ -56,7 +56,7 @@ export const mediaPhotoType = defineType({
 
 export const mediaVideoType = defineType({
   name: 'mediaVideo',
-  title: 'Short silent video (<= 10 s, <= 6 MB MP4)',
+  title: 'Short video (<= 10 s, <= 6 MB MP4)',
   type: 'object',
   fields: [
     defineField({
@@ -102,6 +102,14 @@ export const mediaVideoType = defineType({
       title: 'Duration (seconds, target <= 10, max 11)',
       type: 'number',
       validation: (Rule) => Rule.required().positive().max(11),
+    }),
+    defineField({
+      name: 'hasAudio',
+      title: 'Enable sound toggle (video has audio)',
+      description:
+        'Starts muted for browser autoplay compatibility and shows a Sound on/off button.',
+      type: 'boolean',
+      initialValue: false,
     }),
     defineField({
       name: 'isDecorative',

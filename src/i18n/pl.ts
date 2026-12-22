@@ -30,6 +30,8 @@ export const pl = {
   media: {
     playVideo: 'Odtwórz wideo',
     pauseVideo: 'Wstrzymaj wideo',
+    unmuteVideo: 'Włącz dźwięk',
+    muteVideo: 'Wycisz',
   },
   hero: {
     scrollToDrop: 'Zobacz modele w dropie',

@@ -73,6 +73,7 @@ const CATALOG_GROQ_QUERY = `{
         "desktopUrl": fileDesktop.asset->url,
         "sizeBytes": fileMobile.asset->size,
         durationSec,
+        "hasAudio": coalesce(hasAudio, false),
         "isDecorative": coalesce(isDecorative, true),
         textAlternative,
         "poster": poster{
@@ -125,6 +126,7 @@ const CATALOG_GROQ_QUERY = `{
       "desktopUrl": fileDesktop.asset->url,
       "sizeBytes": fileMobile.asset->size,
       durationSec,
+      "hasAudio": coalesce(hasAudio, false),
       "isDecorative": coalesce(isDecorative, true),
       textAlternative,
       "poster": poster{

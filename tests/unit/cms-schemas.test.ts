@@ -113,12 +113,25 @@ describe('CMS Zod schema validation', () => {
       mobileUrl: '/drop.mp4',
       sizeBytes: 4_933_566,
       durationSec: 10.03,
+      hasAudio: true,
       poster: withMedia.products[0].photos[0],
       isDecorative: true,
     };
     const parsedWithMedia = parseCmsCatalog(withMedia);
     expect(parsedWithMedia.drops[0].coverPhoto?.key).toBeTruthy();
     expect(parsedWithMedia.drops[0].coverVideo?.durationSec).toBe(10.03);
+    expect(parsedWithMedia.drops[0].coverVideo?.hasAudio).toBe(true);
+
+    const withoutAudioFlag = cloneCatalog();
+    withoutAudioFlag.drops[0].coverVideo = {
+      key: 'drop-video-muted',
+      mobileUrl: '/drop.mp4',
+      sizeBytes: 4_933_566,
+      durationSec: 10.03,
+      poster: withoutAudioFlag.products[0].photos[0],
+      isDecorative: true,
+    };
+    expect(parseCmsCatalog(withoutAudioFlag).drops[0].coverVideo?.hasAudio).toBe(false);
 
     const withNulls = cloneCatalog();
     withNulls.drops[0].coverPhoto = null;

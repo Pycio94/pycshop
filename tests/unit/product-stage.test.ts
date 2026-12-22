@@ -16,6 +16,7 @@ describe('Product stage & hero media helpers (SPEC.md §2.12)', () => {
     mobileUrl: '/drop.mp4',
     sizeBytes: 4_933_566,
     durationSec: 10.03,
+    hasAudio: true,
     poster: sampleLandscape,
     isDecorative: true,
   };
