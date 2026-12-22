@@ -30,6 +30,8 @@ export async function withEdgeCache(
       if (cached) {
         const headers = new Headers(cached.headers);
         headers.set('X-Cache', 'HIT');
+        // Never leak Cloudflare zone Browser Cache TTL rewrites (e.g. `max-age=14400`) to clients.
+        headers.set('Cache-Control', 'no-store');
         return new Response(cached.body, { status: cached.status, headers });
       }
     } catch {
@@ -39,26 +41,32 @@ export async function withEdgeCache(
 
   const produced = await producer();
   const effectiveTtl = produced.cacheTtlSec ?? ttlSec;
-  const cacheControl =
-    effectiveTtl > 0 ? `public, max-age=0, s-maxage=${effectiveTtl}` : 'no-store';
+  const serialized = JSON.stringify(produced.body);
+  const status = produced.status ?? 200;
 
-  const response = new Response(JSON.stringify(produced.body), {
-    status: produced.status ?? 200,
-    headers: {
-      'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': cacheControl,
-      'X-Content-Type-Options': 'nosniff',
-      'X-Cache': 'MISS',
-    },
-  });
-
-  if (cache && effectiveTtl > 0 && response.status === 200) {
+  if (cache && effectiveTtl > 0 && status === 200) {
     try {
-      await cache.put(cacheKey, response.clone());
+      const edgeResponse = new Response(serialized, {
+        status,
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': `public, s-maxage=${effectiveTtl}`,
+          'X-Content-Type-Options': 'nosniff',
+        },
+      });
+      await cache.put(cacheKey, edgeResponse);
     } catch {
       // Cache write failure is non-fatal (e.g. workers.dev preview or local Miniflare).
     }
   }
 
-  return response;
+  return new Response(serialized, {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'X-Cache': 'MISS',
+    },
+  });
 }

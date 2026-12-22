@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { computeNextPollDelayMs } from '../../src/lib/client/live-drop-store';
 import {
   formatCountdownParts,
@@ -7,6 +7,7 @@ import {
   updateServerClock,
 } from '../../src/lib/client/server-clock';
 import { classifyVariantStock } from '../../src/lib/domain/stock';
+import { withEdgeCache } from '../../src/lib/http/cache';
 
 afterEach(() => {
   resetServerClock();
@@ -143,5 +144,48 @@ describe('server-clock and polling schedule', () => {
         nowMs: 3000,
       }),
     ).toBe(2120);
+  });
+});
+
+describe('withEdgeCache client Cache-Control isolation', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('stores s-maxage in edge cache while returning no-store to clients on MISS and HIT', async () => {
+    const store = new Map<string, Response>();
+    const putMock = vi.fn(async (req: Request, res: Response) => {
+      // Simulate Cloudflare rewriting cached response Cache-Control with zone Browser Cache TTL.
+      const body = await res.text();
+      const rewritten = new Response(body, {
+        status: res.status,
+        headers: {
+          ...Object.fromEntries(res.headers.entries()),
+          'Cache-Control': 'public, max-age=14400, s-maxage=5',
+        },
+      });
+      store.set(req.url, rewritten);
+    });
+    const matchMock = vi.fn(async (req: Request) => store.get(req.url)?.clone());
+    vi.stubGlobal('caches', { default: { match: matchMock, put: putMock } });
+
+    const req = new Request('https://pyclab.pl/api/v1/drop', { method: 'GET' });
+    const miss = await withEdgeCache(req, 5, async () => ({
+      body: { state: 'live' },
+      cacheTtlSec: 5,
+    }));
+
+    expect(miss.headers.get('X-Cache')).toBe('MISS');
+    expect(miss.headers.get('Cache-Control')).toBe('no-store');
+    expect(putMock).toHaveBeenCalledTimes(1);
+    expect(putMock.mock.calls[0]?.[1]?.headers.get('Cache-Control')).toBe('public, s-maxage=5');
+
+    const hit = await withEdgeCache(req, 5, async () => {
+      throw new Error('producer should not be called on HIT');
+    });
+
+    expect(hit.headers.get('X-Cache')).toBe('HIT');
+    expect(hit.headers.get('Cache-Control')).toBe('no-store');
+    expect(await hit.json()).toEqual({ state: 'live' });
   });
 });

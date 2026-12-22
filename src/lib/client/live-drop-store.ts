@@ -135,8 +135,8 @@ export async function refreshLiveDrop(): Promise<LiveDropSnapshot> {
 
   try {
     const [dropRes, stockRes] = await Promise.all([
-      fetch('/api/v1/drop', { headers: { Accept: 'application/json' } }),
-      fetch('/api/v1/stock', { headers: { Accept: 'application/json' } }),
+      fetch('/api/v1/drop', { cache: 'no-store', headers: { Accept: 'application/json' } }),
+      fetch('/api/v1/stock', { cache: 'no-store', headers: { Accept: 'application/json' } }),
     ]);
 
     const receivedAt = Date.now();
